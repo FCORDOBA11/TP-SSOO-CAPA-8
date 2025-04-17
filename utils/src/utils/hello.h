@@ -3,6 +3,9 @@
 
 #include <stdlib.h>
 #include <stdio.h>
+#include <arpa/inet.h>
+#include <sys/socket.h>
+#include <commons/config.h>
 
 /**
 * @brief Imprime un saludo por consola
@@ -10,5 +13,6 @@
 * @return No devuelve nada
 */
 void saludar(char* quien);
+/*void enviar_mensaje(char* mensaje, int socket_cliente);*/
 
 #endif
