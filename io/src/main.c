@@ -1,13 +1,4 @@
-#include <stdio.h>
-#include <stdlib.h>
-#include <string.h>
-#include <commons/log.h>
-#include <commons/config.h>
-#include <commons/string.h>
-#include <sys/socket.h>
-#include <netinet/in.h>
-#include <arpa/inet.h>
-#include <unistd.h>
+#include <utils/hello.h>
 
 #define HANDSHAKE_IO 0xCAFEBABE
 
@@ -45,13 +36,20 @@ int main(int argc, char* argv[]) {
     log_info(logger, "Conectado al Kernel en %s:%d", ip_kernel, puerto_kernel);
 
     // Enviar handshake (nombre del dispositivo)
-    uint32_t size = strlen(nombre_dispositivo) + 1;
-    send(socket_kernel, &size, sizeof(uint32_t), 0);
-    send(socket_kernel, nombre_dispositivo, size, 0);
+    // uint32_t size = strlen(nombre_dispositivo) + 1;
+    // send(socket_kernel, &size, sizeof(uint32_t), 0);
+    // send(socket_kernel, nombre_dispositivo, size, 0);
 
-    log_info(logger, "Handshake enviado con nombre: %s", nombre_dispositivo);
+    // log_info(logger, "Handshake enviado con nombre: %s", nombre_dispositivo);
 
     // Simulación básica: espera eterna
+
+    t_paquete* paquete = crear_paquete();
+    agregar_a_paquete(paquete, "IO", strlen("mensaje de io para kernel") + 1);
+    enviar_paquete(paquete, socket_kernel);
+    eliminar_paquete(paquete);
+
+    
     log_info(logger, "IO listo. Esperando peticiones...");
     while (1) pause();
 
@@ -64,16 +62,18 @@ int main(int argc, char* argv[]) {
 }
 
 int conectar_con_kernel(char* ip, int puerto) {
-    int sock = socket(AF_INET, SOCK_STREAM, 0);
-    if (sock == -1) return -1;
+    int socket_io = socket(AF_INET, SOCK_STREAM, 0);
+    if (socket_io == -1)
+        return -1;
 
     struct sockaddr_in direccion;
     direccion.sin_family = AF_INET;
     direccion.sin_port = htons(puerto);
     direccion.sin_addr.s_addr = inet_addr(ip);
 
-    if (connect(sock, (void*)&direccion, sizeof(direccion)) != 0) {
-        close(sock);
+    if (connect(socket_io, (void *)&direccion, sizeof(direccion)) != 0)
+    {
+        close(socket_io);
         return -1;
     }
 
