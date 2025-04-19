@@ -12,7 +12,7 @@ int main(int argc, char* argv[]) {
     char* id = argv[1];
 
     t_log* logger = log_create("cpu.log", "CPU", true, LOG_LEVEL_INFO); //Crea el .log
-    t_config* config = config_create("/home/utnso/Desktop/tp-1c/tp-2025-1c-Capa-8/cpu/cpu.config"); //lee el .config
+    t_config* config = config_create("config/cpu.config"); //lee el .config
     
     int cpu = 1;
     printf("hola %d", cpu); //test cpu
