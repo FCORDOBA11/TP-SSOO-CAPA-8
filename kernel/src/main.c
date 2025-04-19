@@ -8,9 +8,10 @@
 #include <string.h>
 #include <netinet/in.h>
 #include <unistd.h>
-#include<netdb.h>
+#include <netdb.h>
 
-
+// int conectar(char* ip, int puerto);
+int crear_conexion(char *ip, char *puerto);
 
 int main(int argc, char* argv[]) {
     
@@ -31,29 +32,89 @@ int main(int argc, char* argv[]) {
     saludar("kernel"); //Verificacion
 
 
-    char* puerto_io = config_get_string_value(config, "PUERTO_ESCUCHA_IO"); //Espera IO
-    char* ip_memoria = config_get_string_value(config, "IP_MEMORIA"); //Espera CPU -Dispatch
-    char* puerto_interrupt = config_get_string_value(config, "PUERTO_ESCUCHA_INTERRUPT"); //Espera CPU - Interrupt
-    char* puerto_memoria = config_get_string_value(config, "PUERTO_MEMORIA");
+    int puerto_io = config_get_int_value(config, "PUERTO_ESCUCHA_IO"); //Espera IO
+    char* ip_memoria = config_get_string_value(config, "IP_MEMORIA"); // Recibe IO
+    int puerto_memoria = config_get_int_value(config, "PUERTO_MEMORIA"); //Espera memoria
+    int puerto_interrupt = config_get_int_value(config, "PUERTO_ESCUCHA_INTERRUPT"); //Espera CPU - Interrupt
+    int puerto_dispatch = config_get_int_value(config, "PUERTO_ESCUCHA_DISPATCH"); //Espera CPU -Dispatch
+    
     //printf("hola %d",puerto_io);
-    //enviar_mensaje("kernel", puerto_memoria);
-    //esperar_conexion(puerto_io, logger,"Kernel");
-    log_info(logger, "Kernel esta activo %d", puerto);
+    
 
-    int socket_memoria = crear_conexion(ip_memoria, puerto_memoria);
-    enviar_mensaje("valor", socket_memoria);
-    // REVISAR
-    recibir_mensaje(puerto_memoria, logger); // función que lea del socket
-    log_info(logger, "Se conectó IO: %s");
-    enviar_mensaje("OK", puerto_memoria);
+    //------------------------------
+    
+    //------------------------------
+
+    // log_info(logger, "Kernel esta activo %d");
+    // log_info(logger, puerto_io);
+    
+    
+    //------------------------------------------------------------------------------------------
+    /* MODULO MEMORIA */
+    int socket_memoria = conectar(ip_memoria, puerto_memoria);
+    if (socket_memoria == -1) {
+        log_error(logger, "Fallo la conexión con la memoria.");
+        return EXIT_FAILURE;
+    }
+
+    log_info(logger, "Conectado al memoria en %s:%d", "ip_memoria", puerto_memoria);
+
+    log_info(logger, "Memoria conectada. Esperando peticiones...");
+    char* handshake = "KERNEL";
+    uint32_t size = strlen(handshake) + 1;
+    send(socket_memoria, &size, sizeof(uint32_t), 0);
+    send(socket_memoria, handshake, size, 0);
+    log_info(logger, "Handshake enviado con nombre: %s", "kernel");
+
 
     
-    config_destroy(config);
-    return 0;
-}
+    int servidor_dispatch = iniciar_servidor(puerto_dispatch, logger);
+    int servidor_interrupt = iniciar_servidor(puerto_interrupt, logger);
+    
+    if (servidor_dispatch == -1) {
+        log_error(logger, "No se pudo iniciar servidor");
+        return EXIT_FAILURE;
+    }
 
-int crear_conexion(char *ip, char *puerto)
-{
+    aceptar_conexion(servidor_dispatch, logger, "DISPATCH");
+    aceptar_conexion(servidor_interrupt, logger, "INTERRUPT");
+    esperar_conexion(puerto_io,"IO", logger);
+    config_destroy(config);
+    log_destroy(logger);
+    return 0;
+} 
+
+    
+    //------------------------------------------------------------------------------------------
+
+    // REVISAR------------------------------------
+    // enviar_mensaje("kernel", puerto_memoria);
+    // int socket_memoria = crear_conexion(ip_memoria,puerto_memoria);
+    // enviar_mensaje("valor", socket_memoria);
+    // recibir_mensaje(puerto_memoria, logger);
+     // función que lea del socket
+    //----------------------------------------------------
+    //log_info(logger, "Se conectó IO: %s");
+
+    // enviar_mensaje("OK", puerto_memoria);
+    // int servidor = socket(AF_INET, SOCK_STREAM, 0);
+    // struct sockaddr_in direccion;
+    // direccion.sin_family = AF_INET;
+    // direccion.sin_addr.s_addr = INADDR_ANY;
+    // direccion.sin_port = htons(puerto_io);
+
+    // bind(servidor, (void*)&direccion, sizeof(direccion));
+    // listen(servidor, 10);
+    // while(1) {
+    //      int cliente = accept(servidor, NULL, NULL);
+    //      log_info(logger, "Nueva conexion aceptada");
+
+    //  }
+    // Enviar handshake (nombre del dispositivo)
+    
+
+
+int crear_conexion(char *ip, char *puerto){
     struct addrinfo hints;
 	struct addrinfo *server_info;
 
@@ -77,3 +138,25 @@ int crear_conexion(char *ip, char *puerto)
 
 	return socket_cliente;
 }
+
+// int conectar(char* ip, int puerto) {
+
+//     int socket_io = socket(AF_INET, SOCK_STREAM, 0);
+//     if (socket_io == -1)
+//       return -1;
+
+
+//     struct sockaddr_in direccion;
+//     direccion.sin_family = AF_INET;
+//     direccion.sin_port = htons(puerto);
+//     direccion.sin_addr.s_addr = inet_addr(ip);
+
+//     if (connect(socket_io, (void *)&direccion, sizeof(direccion)) != 0)
+//     {
+//         close(socket_io);
+//         return -1;
+//     }
+
+//     return socket_io;
+// };
+

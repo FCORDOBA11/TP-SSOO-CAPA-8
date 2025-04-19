@@ -1,46 +1,50 @@
 #include <utils/hello.h>
 
-int conectar_con(char* ip, int puerto);
+int conectar(char* ip, int puerto);
 
 int main(int argc, char* argv[]) {
-    saludar("cpu");
+
+    if (argc != 2) {
+        printf("Uso: %s [identificador_cpu]\n", argv[0]);
+        return EXIT_FAILURE;
+    }
+
+    char* id = argv[1];
+
     t_log* logger = log_create("cpu.log", "CPU", true, LOG_LEVEL_INFO); //Crea el .log
-    t_config* config = config_create("cpu.config"); //lee el .config
-    int cpu = config_get_int_value(config, "PUERTO_KERNEL_INTERRUPT");
+    t_config* config = config_create("/home/utnso/Desktop/tp-1c/tp-2025-1c-Capa-8/cpu/cpu.config"); //lee el .config
     
-    
+    int cpu = 1;
     printf("hola %d", cpu); //test cpu
 
 
-    char* ip = config_get_string_value(config, "IP_KERNEL");
+    char* ip_kernel = config_get_string_value(config, "IP_KERNEL");
+    char* ip_memoria = config_get_string_value(config, "IP_MEMORIA");
     int puerto_dispatch = config_get_int_value(config, "PUERTO_KERNEL_DISPATCH");
     int puerto_interrupt = config_get_int_value(config, "PUERTO_KERNEL_INTERRUPT");
+    int puerto_memoria = config_get_int_value(config, "PUERTO_MEMORIA");
 
-    int sock_dispatch = conectar_con(ip, puerto_dispatch);
-    int sock_interrupt = conectar_con(ip, puerto_interrupt);
+    uint32_t size = strlen(id) + 1;
+    // HANDSHAKE KERNEL
+    int sock_dispatch = conectar(ip_kernel, puerto_dispatch);
+    send(sock_dispatch, &size, sizeof(uint32_t), 0);
+    send(sock_dispatch, id, size, 0);
+    // shutdown(sock_dispatch,SHUT_RDWR);
+    
+    int sock_memoria = conectar(ip_memoria, puerto_memoria);
+    send(sock_memoria, &size, sizeof(uint32_t), 0 );
+    send(sock_memoria, id, size, 0);
+    // shutdown(sock_memoria,SHUT_RDWR);
 
-    //handshake
-    // uint32_t size = strlen(id) + 1;
-    // send(sock_dispatch, &size, sizeof(uint32_t), 0);
-    // send(sock_dispatch, id, size, 0);
+    int sock_interrupt = conectar(ip_kernel, puerto_interrupt);
+    send(sock_interrupt, &size, sizeof(uint32_t), 0);
+    send(sock_interrupt, id, size, 0);
+    // shutdown(sock_interrupt,SHUT_RDWR);
+    
 
-    // send(sock_interrupt, &size, sizeof(uint32_t), 0);
-    // send(sock_interrupt, id, size, 0);
+    log_info(logger, "CPU '%s' conectada al Kernel por dispatch (%d) e interrupt (%d)", id, puerto_dispatch, puerto_interrupt);
 
-    // log_info(logger, "CPU '%s' conectada al Kernel por dispatch (%d) e interrupt (%d)", id, puerto_dispatch, puerto_interrupt);
-
-    while (1) pause();
+    //while (1) pause();
 
     return 0;
 }
-
-int conectar_con(char* ip, int puerto) {
-    int sock = socket(AF_INET, SOCK_STREAM, 0);
-    strict sockaddr_in direccion;
-    doreccopm.sin_family = AF_INET;
-    direccion.sin_port = htons(puerto);
-    direccion.sin_addr.s_addr = inet_addr(ip);
-
-    connect(sock, (void*)&direccion, sizeof(direccion));
-    return sock;
-};
