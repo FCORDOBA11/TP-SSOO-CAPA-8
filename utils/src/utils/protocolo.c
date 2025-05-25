@@ -9,24 +9,42 @@ void mandar_prceso_a_cpu(pcb_t* proceso, int modulo){
     return;
 }
 void empaquetar_proceso_ejecucion(t_paquete* paquete,pcb_t* proceso){
+    int i;
     agregar_a_paquete(paquete, &(proceso->pid), sizeof(int)); 
     agregar_a_paquete(paquete, &(proceso->pc), sizeof(int));
+    for(i=0;i<7;i++){
+        agregar_a_paquete(paquete, &(proceso->me[i]), sizeof(int));
+    }
+    for(i=0;i<7;i++){
+        agregar_a_paquete(paquete, &(proceso->mt[i]), sizeof(int));
+    }
+    agregar_a_paquete(paquete, &(proceso->estado), sizeof(estado_proceso));
     return;
 }
 //recibir paquete
+//actualizar pb
 //antes de reci 
 /*pid_y_pc* datos = desempaquetar_pid_y_pc(paquete);
 printf("Recibí pid=%d, pc=%d\n", datos->pid, datos->pc);
 free(datos);*/
-pid_y_pc* desempaquetar_pid_y_pc(t_paquete* paquete) {
-    pid_y_pc* proceso = malloc(sizeof(pid_y_pc));
+pcb_t* desempaquetar_pcb_t(t_paquete* paquete) {
+    pcb_t* proceso = malloc(sizeof(pcb_t));
 
-    int offset = 0;
+    int offset = 0,i;
     memcpy(&(proceso->pid), paquete->buffer->stream + offset, sizeof(int));
     offset += sizeof(int);
-
     memcpy(&(proceso->pc), paquete->buffer->stream + offset, sizeof(int));
     offset += sizeof(int);
+    for(i=0;i<7;i++){
+        memcpy(&(proceso->me[i]),paquete->buffer->stream + offset,sizeof(int));
+        offset+=sizeof(int);
+    }
+    for(i=0;i<7;i++){
+        memcpy(&(proceso->mt[i]),paquete->buffer->stream + offset,sizeof(int));
+        offset+=sizeof(int);
+    }
+    memcpy(&(proceso->estado),paquete->buffer->stream + offset,sizeof(estado_proceso));
+    offset+=sizeof(estado_proceso);
     eliminar_paquete(paquete);
     return proceso;
 }
