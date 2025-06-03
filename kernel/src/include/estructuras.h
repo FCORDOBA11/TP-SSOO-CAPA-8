@@ -34,24 +34,24 @@ typedef struct{
 	int puerto;
 } argumentos_memoria;
 
-t_list* cola_new;
-t_list* cola_ready;
-t_list* cola_exec;
-t_list* cola_blocked;
-t_list* cola_exit;
+extern t_list* cola_new;
+extern t_list* cola_ready;
+extern t_list* cola_exec;
+extern t_list* cola_blocked;
+extern t_list* cola_exit;
 //-----------------------------------------------------------------
 
 //SEMAFOROS
 //-------------------------------------------------------------------------
-pthread_mutex_t mutex_cola_new;
-pthread_mutex_t mutex_cola_ready;
-pthread_mutex_t mutex_cola_exec;
-pthread_mutex_t mutex_cola_blocked;
-pthread_mutex_t mutex_cola_exit;
+extern pthread_mutex_t mutex_cola_new;
+extern pthread_mutex_t mutex_cola_ready;
+extern pthread_mutex_t mutex_cola_exec;
+extern pthread_mutex_t mutex_cola_blocked;
+extern pthread_mutex_t mutex_cola_exit;
 
-sem_t sem_procesos_en_ready;
-sem_t sem_procesos_en_new;
-sem_t multiprogramacion_disponible;
+extern sem_t sem_procesos_en_ready;
+extern sem_t sem_procesos_en_new;
+extern sem_t multiprogramacion_disponible;
 //----------------------------------------------------------------------------
 
 #endif

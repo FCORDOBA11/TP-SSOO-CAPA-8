@@ -1,16 +1,16 @@
-##include <utils/hello.h>
-  int server_escuchar(t_log* logger,int socket_servidor);
+#include "utils/hello.h"
+#include "memoria.h"
+
+int server_escuchar(t_log* logger, int socket_servidor);
+
 int main(int argc, char* argv[]) {
-    saludar("memoria");
-  
-    t_log *logger = log_create("memoria.log", "MEMORIA", true, LOG_LEVEL_INFO); // Crea .log
-    t_config* config = config_create("memoria.config"); //lee el .config
-    char* puerto_memoria = config_get_string_value(config, "PUERTO_MEMORIA");
-    char* ip_memoria = config_get_string_value(config, "IP_MEMORIA");
-    int puerto = config_get_int_value(config, "PUERTO_MEMORIA");
-    int soket_memoria = iniciar_servidor(logger, ip_memoria, puerto_memoria);
-    server_escuchar(logger, soket_memoria);
-    printf("%d", puerto);
+    t_log* memoria_log = inicializar_log();
+    t_config* memoria_config = inicializar_config();
+
+    // SOCKET SERVIDOR
+    int socket_memoria = iniciar_servidor(memoria_log, PUERTO_MEMORIA);
+    server_escuchar(memoria_log, socket_memoria);
+    
     // esperar_conexion(puerto, "MEMORIA_KERNEL", logger);
     // shutdown(puerto,SHUT_RDWR);
     // esperar_conexion(puerto, "MEMORIA_CPU", logger);
@@ -51,21 +51,24 @@ int main(int argc, char* argv[]) {
 
     // }
 
-    config_destroy(config);
-    log_destroy(logger);
+    config_destroy(memoria_config);
+    log_destroy(memoria_log);
 
     return 0;
 }
- int server_escuchar(t_log* logger,int socket_servidor) {
-	char* server_name = "Memoria";
-	int cliente_socket = esperar_cliente(logger,"memroira", socket_servidor);
 
-	if (cliente_socket != -1) {
-		//pthread_t hilo;
-		int *args = malloc(sizeof(int));
-		args = &cliente_socket;
-		//pthread_create(&hilo, NULL, (void*) procesar_conexion, (void*) args);
-		//pthread_detach(hilo);
-		return 1;
-	}
- }
+int server_escuchar(t_log* logger, int socket_servidor) {
+    //char* server_name = "Memoria"; // <-- no se usa
+    int socket_cliente = esperar_cliente(logger, socket_servidor);
+
+    // if (cliente_socket != -1) {
+    //     //pthread_t hilo;
+    //     int *args = malloc(sizeof(int));
+    //     args = &cliente_socket;
+    //     //pthread_create(&hilo, NULL, (void*) procesar_conexion, (void*) args);
+    //     //pthread_detach(hilo);
+    //     return 1;
+    //}
+    return socket_cliente;
+}
+

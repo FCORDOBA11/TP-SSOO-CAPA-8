@@ -44,15 +44,15 @@ typedef struct
 }argumento_mensaje;
 
 
-int iniciar_servidor(t_log* logger, char* ip, char* puerto);
-int crear_conexion(t_log* logger, char* ip, char* puerto);
+int iniciar_servidor(t_log* logger, int puerto);
+int crear_conexion(t_log* logger, char* ip, int puerto);
 void liberar_conexion(int* socket_cliente);
-int esperar_cliente(t_log* logger, const char* name, int socket_servidor);
+int esperar_cliente(t_log* logger, int socket_servidor);
 
 
 int conectar(char* ip, int puerto);
 void saludar(char* quien);
-int esperar_conexion(int puerto,  char* nombre, t_log* logger);
+int esperar_conexion(char* puerto,  char* nombre, t_log* logger);
 //int esperar_cliente(int socket_servidor);
 void* serializar_paquete(t_paquete* paquete, int bytes);
 void enviar_mensaje(char* mensaje, int socket_cliente);
@@ -68,4 +68,10 @@ int aceptar_conexion(int servidor, t_log* logger, char* nombre);
 t_paquete* crear_paquete(op_code codigo_op);
 void enviar_paquete(t_paquete* paquete, int socket_cliente);
 void agregar_a_paquete(t_paquete* paquete, void* valor, int tamanio);
- #endif 
+
+// HANDSHAKE
+void enviar_handshake(t_log* logger, int socket_cliente, const char* identificador);
+
+#endif 
+
+

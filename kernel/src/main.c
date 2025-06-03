@@ -1,3 +1,4 @@
+#include "kernel.h"
 #include <utils/hello.h>
 #include <arpa/inet.h>
 #include <sys/socket.h>
@@ -9,89 +10,81 @@
 #include <netinet/in.h>
 #include <unistd.h>
 #include <netdb.h>
-#include <include/kernel.h>
+
 // int conectar(char* ip, int puerto);
 void* conectarconmemoria(void* args);
-    inicializar_config_kernel(char** puerto_io,char** ip_memoria, char** puerto_dispatch, int* puerto_interrupt,int* puerto_memoria, t_config* config);
-
 
 int main(int argc, char* argv[]) {
-
-    
-    t_log* logger = log_create("kernel.log", "KERNEL", true, LOG_LEVEL_INFO); //Crea el .log
-    t_config* config = config_create("kernel.config"); //lee el .config
-  
-    int puerto_io ;
-    char* ip_memoria; 
-    char* puerto_memoria; 
-    char* puerto_interrupt; 
-    char* puerto_dispatch;
-    char* ip_CPU ;
+    if(argc != 3){
+        printf("Uso: %s <archivo_pseudocodigo> <tamanio_proceso>\n", argv[0]);
+        return EXIT_FAILURE;
     }
-    
-    
-    if(logger == NULL){
-        perror("ERROR - NO HAY LOGGER"); //Mensaje de error
-        return 1;
-    } //Verifica que el log tenga un valor    
-    
-    if(config == NULL){
-        perror("ERROR - NO HAY CONFIG");//Mensaje de error
-        return 1;
-    } //Verifica que el config tenga un valor
 
-    saludar("kernel"); //Verificacion
-
+    char* path_pseudocodigo = argv[1];
+    int tamanio_proceso = atoi(argv[2]);
+    
+    // inicializacion de Log y Config    
+    t_log* kernel_log = inicializar_kernel_log();
+    t_config* kernel_config = inicializar_kernel_config();     
 
     //inicializar listas
-    cola_new = list_create();
-    cola_ready = list_create();
-    cola_exec = list_create();
-    cola_blocked = list_create();
-    cola_exit = list_create();
+    // cola_new = list_create();
+    // cola_ready = list_create();
+    // cola_exec = list_create();
+    // cola_blocked = list_create();
+    // cola_exit = list_create();
     
     //inicializar mutex
 
-    pthread_mutex_init(&mutex_cola_new, NULL);
-    pthread_mutex_init(&mutex_cola_ready, NULL);
-    pthread_mutex_init(&mutex_cola_exec, NULL);
-    pthread_mutex_init(&mutex_cola_blocked, NULL);
-    pthread_mutex_init(&mutex_cola_exit, NULL);
+    // pthread_mutex_init(&mutex_cola_new, NULL);
+    // pthread_mutex_init(&mutex_cola_ready, NULL);
+    // pthread_mutex_init(&mutex_cola_exec, NULL);
+    // pthread_mutex_init(&mutex_cola_blocked, NULL);
+    // pthread_mutex_init(&mutex_cola_exit, NULL);
 
     //inicializar semaforos
-    sem_init(&sem_procesos_en_ready, 0, 0);
+    //sem_init(&sem_procesos_en_ready, 0, 0);
 
     //crear hilos de planificacion
-    pthread_t hilo_planificador;
-    pthread_create(&hilo_planificador, NULL, planificador_corto_plazo, NULL);
+    // pthread_t hilo_planificador;
+    // pthread_create(&hilo_planificador, NULL, planificador_corto_plazo, NULL);
 
     //crear proceso
-    for(int i=0;i<5;i++) {
-        pcb_t* proceso = crear_proceso();
-        mover_a_ready(proceso);
-    }
+    // for(int i=0;i<5;i++) {
+    //     pcb_t* proceso = crear_proceso();
+    //     mover_a_ready(proceso);
+    // }
 
   
+    // SOCKET CONEXION MEMORIA
+    int socket_memoria_cliente = crear_conexion(kernel_log, IP_MEMORIA, PUERTO_MEMORIA);
+    // HANDSHAKE
+    char* identificador = "Kernel";
+    enviar_handshake(kernel_log, socket_memoria_cliente, identificador);
 
-    inicializar_config_kernel(&puerto_io,&ip_memoria,&puerto_dispatch,&puerto_interrupt,&puerto_memoria, config);
+    // SOCKET SERVIDOR PARA CPU/IO
+    int socket_dispatch_server = iniciar_servidor(kernel_log, PUERTO_ESCUCHA_DISPATCH);
+    int socket_interrupt_server = iniciar_servidor(kernel_log, PUERTO_ESCUCHA_INTERRUPT);
+    int socket_io_server = iniciar_servidor(kernel_log, PUERTO_ESCUCHA_IO);
+
+    // ESPERAR A QUE SE CONECTEN
+    int socket_dispatch_cliente = esperar_cliente(kernel_log, socket_dispatch_server);
+    int socket_interrupt_cliente = esperar_cliente(kernel_log, socket_interrupt_server);
+    int socket_io_cliente = esperar_cliente(kernel_log, socket_io_server);
 
 
-    
-    printf("hola %s",puerto_dispatch);
-    
-    log_info(logger, "lei %s",puerto_dispatch);
+    // printf("hola %s",puerto_dispatch);    
+    //log_info(logger, "lei %d", puerto_dispatch);
     //------------------------------
-    int soket_servidor = iniciar_servidor(logger,ip_memoria,puerto_memoria);
+    //int socket_servidor = iniciar_servidor(logger, ip_memoria, puerto_memoria);
     ///esperar_cliente(logger,"memoria",soket_servidor);
-    crear_conexion(logger,ip_memoria,puerto_memoria);
+    //crear_conexion(logger, ip_memoria, puerto_memoria);
     //------------------------------
-    int sokert_dispache_cpu=  iniciar_servidor(logger,ip_CPU,puerto_dispatch);
-    int soket_dispatch = esperar_cliente(logger,"Cpu",sokert_dispache_cpu);
+    //int sokert_dispatch_cpu=  iniciar_servidor(logger, ip_CPU, puerto_dispatch);
+    //int socket_dispatch = esperar_cliente(logger, "Cpu", socket_dispatch_cpu);
     //crear_conexion(logger,ip_CPU,puerto_dispatch);
-    
-    recibir_mensaje(logger, soket_dispatch);
-    
-    recibir_mensaje(logger, soket_dispatch);
+    // recibir_mensaje(logger, socket_dispatch);
+    // recibir_mensaje(logger, socket_dispatch);
 
     // log_info(logger, "Kernel esta activo %d");
     // log_info(logger, puerto_io);
@@ -118,8 +111,8 @@ int main(int argc, char* argv[]) {
     //aceptar_conexion(servidor_dispatch, logger, "DISPATCH");
     //aceptar_conexion(servidor_interrupt, logger, "INTERRUPT");
     //esperar_conexion(puerto_io,"IO", logger);
-    config_destroy(config);
-    log_destroy(logger);
+    config_destroy(kernel_config);
+    log_destroy(kernel_log);
     
     return 0;
 } 
@@ -165,12 +158,4 @@ int main(int argc, char* argv[]) {
     log_info(args->logger, "Handshake enviado con nombre: %s", "kernel");
 
 }*/
-    inicializar_config_kernel(char** puerto_io,char** ip_memoria, char** puerto_dispatch, int* puerto_interrupt,int* puerto_memoria, t_config* config){
-        
-    puerto_io = config_get_int_value(config, "PUERTO_ESCUCHA_IO"); //Espera IO
-    ip_memoria = config_get_string_value(config, "IP_MEMORIA"); // Recibe IO
-    puerto_memoria = config_get_string_value(config, "PUERTO_MEMORIA"); //Espera memoria
-    puerto_interrupt = config_get_string_value(config, "PUERTO_ESCUCHA_INTERRUPT"); //Espera CPU - Interrupt
-    puerto_dispatch = config_get_string_value(config, "PUERTO_ESCUCHA_DISPATCH"); //Espera CPU -Dispatch*/
-    ip_CPU = config_get_string_value(config, "IP_CPU"); // Recibe IO
-    }
+

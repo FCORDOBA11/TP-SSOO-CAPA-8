@@ -1,7 +1,5 @@
 #include <utils/hello.h>
-
-
-int inicializar_cpu(char** ip_kernel,char** ip_memoria, char** puerto_dispatch, int* puerto_interrupt,int* puerto_memoria, t_config* config);
+#include "cpu.h"
 
 int main(int argc, char* argv[]) {
 
@@ -10,32 +8,36 @@ int main(int argc, char* argv[]) {
         return EXIT_FAILURE;
     }
 
+    char* identificador_cpu = argv[1];
+    t_log* cpu_log = inicializar_cpu_log(identificador_cpu);
+    t_config* cpu_config = inicializar_cpu_config();
 
-    char* id = argv[1];
+    log_info(cpu_log, "configuraciones leidas correctamente");
+    
+    // -------- Conectarse al Kernel (dispatch + interrupt) -------- // 
+    int socket_dispatch = crear_conexion(cpu_log, IP_KERNEL, PUERTO_KERNEL_DISPATCH);
+    if (socket_dispatch <= 0) {
+        log_error(cpu_log, "Fallo conexión al Kernel (DISPATCH) en %s:%d", IP_KERNEL, PUERTO_KERNEL_DISPATCH);
+        return EXIT_FAILURE;
+    }
 
-    t_log* logger = log_create("cpu.log", "CPU", true, LOG_LEVEL_INFO); //Crea el .log
-    t_config* config = config_create("config/cpu.config"); //lee el .config
-    
-    int cpu = 1;
-    printf("hola %d", cpu); //test cpu
+    int socket_interrupt = crear_conexion(cpu_log, IP_KERNEL, PUERTO_KERNEL_INTERRUPT);
+    if (socket_interrupt <= 0) {
+        log_error(cpu_log, "Fallo conexión al Kernel (INTERRUPT) en %s:%d", IP_KERNEL, PUERTO_KERNEL_INTERRUPT);
+        return EXIT_FAILURE;
+    }
 
+    // -------- Handshake con Kernel por ambos sockets -------- //
+    enviar_handshake(cpu_log, socket_dispatch, identificador_cpu);
+    enviar_handshake(cpu_log, socket_interrupt, identificador_cpu);
+    log_info(cpu_log, "Conexión y handshake con Kernel exitosa");
+
+    // TODO:Iniciar ciclo de instrucción (fetch-decode-execute)
     
-    char* ip_kernel;
-    char* ip_memoria;
-    char* puerto_dispatch;
-    int puerto_interrupt, puerto_memoria;
-    inicializar_config_cpu(&ip_kernel,&ip_memoria,&puerto_dispatch,&puerto_interrupt,&puerto_memoria, config);
-    log_info(logger, "pase el la config %s", puerto_dispatch);
-    
-    // HANDSHAKE KERNEL
-    int sock_dispatch = crear_conexion(logger, ip_kernel, puerto_dispatch);
-    char* momo = "anasheeeeeeeeeeeee";
-    enviar_mensaje(ip_kernel, sock_dispatch);
-    
-    log_info(logger,"mensjae1");
-    sleep(1);
-    log_info(logger,"mensjae2");
-    enviar_mensaje(momo,sock_dispatch);
+    // log_info(logger,"mensjae1");
+    // sleep(1);
+    // log_info(logger,"mensjae2");
+    // enviar_mensaje(momo, socket_dispatch);
     
     
     // shutdown(sock_dispatch,SHUT_RDWR);
@@ -55,13 +57,10 @@ int main(int argc, char* argv[]) {
 
     //while (1) pause();
 
+    config_destroy(cpu_config);
+    log_destroy(cpu_log);
+
     return 0;
 }
-int inicializarcpu(char** ip_kernel,char** ip_memoria, char** puerto_dispatch, int* puerto_interrupt,int* puerto_memoria, t_config* config){
-    *ip_kernel = config_get_string_value(config, "IP_KERNEL");
-    *ip_memoria = config_get_string_value(config, "IP_MEMORIA");
-    *puerto_dispatch = config_get_string_value(config, "PUERTO_KERNEL_DISPATCH");
-    *puerto_interrupt = config_get_int_value(config, "PUERTO_KERNEL_INTERRUPT");
-    *puerto_memoria = config_get_int_value(config, "PUERTO_MEMORIA");
-    return 0; 
-}
+
+
