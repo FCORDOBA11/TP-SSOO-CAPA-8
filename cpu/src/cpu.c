@@ -46,3 +46,30 @@ t_config* inicializar_cpu_config(void) {
 
   return cpu_config;
 }
+
+void *hilo_kernel(void *args)
+{
+  cpu_args_t *datos = (cpu_args_t *)args;
+
+  int socket = crear_conexion(datos->logger, IP_KERNEL, datos->puerto);
+  if (socket <= 0)
+  {
+    log_error(datos->logger, "Fallo conexión al Kernel (puerto %d)", datos->puerto);
+    free(datos);
+    return NULL;
+  }
+
+  enviar_handshake(datos->logger, socket, datos->identificador);
+
+  if (datos->es_dispatch)
+  {
+    ciclo_de_instruccion(socket, datos->logger); // Lo definís vos
+  }
+  else
+  {
+    escuchar_interrupt(socket, datos->logger); // Lo definís vos
+  }
+
+  free(datos);
+  return NULL;
+}

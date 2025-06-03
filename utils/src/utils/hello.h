@@ -3,6 +3,7 @@
 
 #include <stdlib.h>
 #include <stdio.h>
+#include <string.h>
 #include <arpa/inet.h>
 #include <sys/socket.h>
 #include <commons/config.h>
@@ -13,7 +14,7 @@
 #include <netinet/in.h>
 #include <unistd.h>
 #include <netdb.h>
-#include <../../kernel/src/include/estructuras.h>
+#include "../../kernel/src/include/estructuras.h"
 
 /**
 * @brief Imprime un saludo por consola

@@ -28,49 +28,69 @@ int main(int argc, char* argv[]) {
     t_config* kernel_config = inicializar_kernel_config();     
 
     //inicializar listas
-    // cola_new = list_create();
-    // cola_ready = list_create();
-    // cola_exec = list_create();
-    // cola_blocked = list_create();
-    // cola_exit = list_create();
+    cola_new = list_create();
+    cola_ready = list_create();
+    cola_exec = list_create();
+    cola_blocked = list_create();
+    cola_exit = list_create();
     
     //inicializar mutex
 
-    // pthread_mutex_init(&mutex_cola_new, NULL);
-    // pthread_mutex_init(&mutex_cola_ready, NULL);
-    // pthread_mutex_init(&mutex_cola_exec, NULL);
-    // pthread_mutex_init(&mutex_cola_blocked, NULL);
-    // pthread_mutex_init(&mutex_cola_exit, NULL);
-
+    pthread_mutex_init(&mutex_cola_new, NULL);
+    pthread_mutex_init(&mutex_cola_ready, NULL);
+    pthread_mutex_init(&mutex_cola_exec, NULL);
+    pthread_mutex_init(&mutex_cola_blocked, NULL);
+    pthread_mutex_init(&mutex_cola_exit, NULL);
+    pthread_mutex_init(&mutex_cola_io, NULL);
     //inicializar semaforos
-    //sem_init(&sem_procesos_en_ready, 0, 0);
+    sem_init(&sem_procesos_en_ready, 0, 0);
+    sem_init(&sem_multiprogramacion, 0,0);
 
     //crear hilos de planificacion
-    // pthread_t hilo_planificador;
-    // pthread_create(&hilo_planificador, NULL, planificador_corto_plazo, NULL);
+    pthread_t hilo_planificador;
+    pthread_create(&hilo_planificador, NULL, planificador_corto_plazo, NULL);
 
     //crear proceso
     // for(int i=0;i<5;i++) {
     //     pcb_t* proceso = crear_proceso();
     //     mover_a_ready(proceso);
     // }
+    
+    pthread_t hilo_memeoria;
+    argumentos_conexiones* memoria = cargar_memoria(IP_MEMORIA,kernel_log,PUERTO_MEMORIA);
+    pthread_create(&hilo_memeoria,NULL, conectarconmemoria, argumentos_memoria);
+    
+    pthread_t hilo_dispatch;
+    argumentos_conexiones* dispatch = cargar_argumentos(kernel_log,PUERTO_ESCUCHA_DISPATCH);
+    pthread_create(&hilo_dispatch,NULL, crear_hilo_modulo,dispatch);
 
-  
+    pthread_t hilo_interrupt;
+    argumentos_conexiones* interrupt = cargar_argumentos(kernel_log,PUERTO_ESCUCHA_INTERRUPT);
+    pthread_create(&hilo_interrupt,NULL, crear_hilo_modulo,);
+
+    pthread_t hilo_IO;
+    argumentos_conexiones* IO = cargar_argumentos(kernel_log,PUERTO_ESCUCHA_IO);
+    pthread_create(&hilo_IO, NULL, crear_hilo_modulo,IO);
+
+    pthread_join(hilo_memeoria,NULL);
+    pthread_join(hilo_interrupt,NULL);
+    pthread_join(hilo_dispatch,NULL);
+    pthread_join(hilo_IO,NULL);
     // SOCKET CONEXION MEMORIA
-    int socket_memoria_cliente = crear_conexion(kernel_log, IP_MEMORIA, PUERTO_MEMORIA);
+    ////int socket_memoria_cliente = crear_conexion(kernel_log, IP_MEMORIA, PUERTO_MEMORIA);
     // HANDSHAKE
-    char* identificador = "Kernel";
-    enviar_handshake(kernel_log, socket_memoria_cliente, identificador);
+    ////char* identificador = "Kernel";
+    ////enviar_handshake(kernel_log, socket_memoria_cliente, identificador);
 
     // SOCKET SERVIDOR PARA CPU/IO
-    int socket_dispatch_server = iniciar_servidor(kernel_log, PUERTO_ESCUCHA_DISPATCH);
-    int socket_interrupt_server = iniciar_servidor(kernel_log, PUERTO_ESCUCHA_INTERRUPT);
-    int socket_io_server = iniciar_servidor(kernel_log, PUERTO_ESCUCHA_IO);
+    
+    ////int socket_interrupt_server = iniciar_servidor(kernel_log, PUERTO_ESCUCHA_INTERRUPT);
+    ////int socket_io_server = iniciar_servidor(kernel_log, PUERTO_ESCUCHA_IO);
 
     // ESPERAR A QUE SE CONECTEN
-    int socket_dispatch_cliente = esperar_cliente(kernel_log, socket_dispatch_server);
-    int socket_interrupt_cliente = esperar_cliente(kernel_log, socket_interrupt_server);
-    int socket_io_cliente = esperar_cliente(kernel_log, socket_io_server);
+    ////int socket_dispatch_cliente = esperar_cliente(kernel_log, socket_dispatch_server);
+    ////int socket_interrupt_cliente = esperar_cliente(kernel_log, socket_interrupt_server);
+    ////int socket_io_cliente = esperar_cliente(kernel_log, socket_io_server);
 
 
     // printf("hola %s",puerto_dispatch);    
@@ -89,10 +109,7 @@ int main(int argc, char* argv[]) {
     // log_info(logger, "Kernel esta activo %d");
     // log_info(logger, puerto_io);
    // pthread_t hilo_memoria;
-   /* argumentos_memoria* data = malloc(sizeof(argumentos_memoria));
-    data->ip = ip_memoria;
-    data->logger = logger;
-    data->puerto = puerto_memoria;*/
+    
     //------------------------------------------------------------------------------------------
     /* MODULO MEMORIA */
     /*pthread_create(&hilo_memoria,NULL,conectarconmemoria,data);
@@ -140,22 +157,49 @@ int main(int argc, char* argv[]) {
 
 //     return socket_io;
 // };
+argumentos_conexiones* cargar_argumentos(char* ip,t_log* logger, int  puerto){
+    argumentos_conexiones* argumentos = malloc(sizeof(argumentos_conexiones));
+    data->logger = logger;
+    data->puerto = puerto;
+    return argumentos;
+}
+argumentos_memoria* cargar_memoria(char* ip,t_log* logger, int  puerto){
+    argumentos_conexiones* argumentos = malloc(sizeof(argumentos_memoria* cargar_memoria(char* ip,t_log* logger, int  puerto){
+));
+    data->ip= ip;
+    data->logger = logger;
+    data->puerto = puerto;
+    return argumentos;
+}
 
-/*void* conectarconmemoria(void* arg){ 
+void* crear_hilo_modulo(void* arg){
+    argumentos_conexiones* args = (argumentos_conexiones*) arg;
+    int socket_modulo = iniciar_servidor(args->logger, args->puerto);
+    if (socket_modulo == -1) {
+        log_error(args->logger, "Fallo la conexión con el modulo.");
+        return EXIT_FAILURE;
+    }
+    int socket_dispatch_server = iniciar_servidor(args->logger, args->puerto);
+    int socket_dispatch_cliente = esperar_cliente(args->logger, socket_dispatch_server);
+    //poner swich
+}
+
+void* conectarconmemoria(void* arg){ 
     argumentos_memoria* args = (argumentos_memoria*) arg;
-    int socket_memoria = conectar(args->ip, args->puerto);
+    int socket_memoria = crear_conexion(args->ip, args->puerto);
     if (socket_memoria == -1) {
         log_error(args->logger, "Fallo la conexión con la memoria.");
         return EXIT_FAILURE;
     }
 
     log_info(args->logger, "Conectado al memoria en %s:%d", "ip_memoria", args->puerto);
-     log_info(args->logger, "Memoria conectada. Esperando peticiones...");
+    log_info(args->logger, "Memoria conectada. Esperando peticiones...");
     char* handshake = "KERNEL";
     uint32_t size = strlen(handshake) + 1;
     send(socket_memoria, &size, sizeof(uint32_t), 0);
     send(socket_memoria, handshake, size, 0);
     log_info(args->logger, "Handshake enviado con nombre: %s", "kernel");
 
-}*/
+    ///poner swich case
+}
 

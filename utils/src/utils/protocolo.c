@@ -8,6 +8,7 @@ void mandar_prceso_a_cpu(pcb_t* proceso, int modulo){
     eliminar_paquete(paquete);    
     return;
 }
+
 void empaquetar_proceso_ejecucion(t_paquete* paquete,pcb_t* proceso){
     int i;
     agregar_a_paquete(paquete, &(proceso->pid), sizeof(int)); 
@@ -27,10 +28,11 @@ void empaquetar_proceso_ejecucion(t_paquete* paquete,pcb_t* proceso){
 /*pid_y_pc* datos = desempaquetar_pid_y_pc(paquete);
 printf("Recibí pid=%d, pc=%d\n", datos->pid, datos->pc);
 free(datos);*/
+
 pcb_t* desempaquetar_pcb_t(t_paquete* paquete) {
     pcb_t* proceso = malloc(sizeof(pcb_t));
 
-    int offset = 0,i;
+    int offset = 0,i;   
     memcpy(&(proceso->pid), paquete->buffer->stream + offset, sizeof(int));
     offset += sizeof(int);
     memcpy(&(proceso->pc), paquete->buffer->stream + offset, sizeof(int));

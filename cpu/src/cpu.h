@@ -21,4 +21,11 @@ extern char* LOG_LEVEL;
 t_log* inicializar_cpu_log(char* identificador_cpu);
 t_config* inicializar_cpu_config(void);
 
+typedef struct{
+  char* identificador;
+  t_log* logger;
+  int puerto;
+  int es_dispatch;
+}cpu_args_t;
+
 #endif
