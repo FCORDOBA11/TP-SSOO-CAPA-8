@@ -59,14 +59,19 @@ argumentos_conexion* cargar_argumentos(char* ip, t_log* logger, int  puerto, cha
 
 void* conectar_kernel_dispatch(void* args) {
   argumentos_conexion* data = (argumentos_conexion*)args;
+  
+  // Conexion al kernel
   int socket_dispatch = crear_conexion(data->logger, data->ip, data->puerto);
   if (socket_dispatch == -1) {
     log_error(data->logger, "Fallo la conexión con DISPATCH.");
-    return EXIT_FAILURE;
+    free(data);
+    pthread_exit(NULL);
   }
 
   log_info(data->logger, "Conectado a DISPATCH en %s:%d", data->ip, data->puerto);
   log_info(data->logger, "%s conectada. Esperando peticiones...", data->identificador);
+
+  // Enviar handshake
   char* handshake = data->identificador;
   uint32_t size = strlen(handshake) + 1;
   send(socket_dispatch, &size, sizeof(uint32_t), 0);
@@ -74,8 +79,10 @@ void* conectar_kernel_dispatch(void* args) {
   log_info(data->logger, "Handshake enviado con ID: %s", data->identificador);
   log_info(data->logger, "Conexión y handshake exitosos");
 
-  // 
+  // Recibir PCBs
   while (1) {
+    log_info(data->logger, "Esperando PCB desde Kernel...");
+
     // Primero recibe el tamaño a leer
     uint32_t size_paquete;
     int recvd = recv(socket_dispatch, &size_paquete, sizeof(uint32_t), MSG_WAITALL);
@@ -99,7 +106,7 @@ void* conectar_kernel_dispatch(void* args) {
       break;
     }
 
-    // Armo la estructura t_paquete
+    // Reconstruir paquete
     t_buffer* tbuffer = malloc(sizeof(t_buffer));
     tbuffer->size = size_paquete;
     tbuffer->stream = buffer_paquete;
@@ -112,6 +119,7 @@ void* conectar_kernel_dispatch(void* args) {
 
     if (pcb == NULL) {
       log_error(data->logger, "Error al desempaquetar PCB.");
+      free(tbuffer);
       break;
     }
 
@@ -121,6 +129,8 @@ void* conectar_kernel_dispatch(void* args) {
     int socket_memoria = crear_conexion(data->logger, IP_MEMORIA, PUERTO_MEMORIA);
     if (socket_memoria == -1) {
       log_error(data->logger, "No se pudo conectar a Memoria para hacer FETCH");
+      free(pcb);
+      free(tbuffer);
       continue;
     }
 
@@ -128,22 +138,28 @@ void* conectar_kernel_dispatch(void* args) {
     send(socket_memoria, &(pcb->pc), sizeof(int), 0);
 
     // Recibir la instrucción
-    char instruccion[256];  // asumimos que la instrucción entra acá
-    recv(socket_memoria, instruccion, sizeof(instruccion), 0);
+    char instruccion[256]; 
+    recv(socket_memoria, instruccion, sizeof(instruccion), MSG_WAITALL);
 
     log_info(data->logger, "Instrucción recibida: %s", instruccion);
 
     close(socket_memoria); // conexión efímera con Memoria
+
+    // TODO: procesar con switch la instruccion
+    free(pcb);
+    free(tbuffer); 
   }
 
+  free(data);
+  pthread_exit(NULL);
 }
 
 void* conectar_kernel_interrupt(void* args) {
   argumentos_conexion* data = (argumentos_conexion*)args;
   int socket_dispatch = crear_conexion(data->logger, data->ip, data->puerto);
   if (socket_dispatch == -1) {
-    log_error(data->logger, "Fallo la conexión con DISPATCH.");
-    return EXIT_FAILURE;
+    log_error(data->logger, "Fallo la conexión con INTERRUPT.");
+    pthread_exit(NULL);
   }
 
   log_info(data->logger, "Conectado a INTERRUPT en %s:%d", data->ip, data->puerto);
@@ -154,4 +170,5 @@ void* conectar_kernel_interrupt(void* args) {
   send(socket_dispatch, handshake, size, 0);
   log_info(data->logger, "Handshake enviado con ID: %s", data->identificador);
   log_info(data->logger, "Conexión y handshake exitosos");
+
 }
