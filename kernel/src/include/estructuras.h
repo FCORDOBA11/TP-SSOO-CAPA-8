@@ -5,6 +5,7 @@
 #include <semaphore.h>
 #include <commons/collections/list.h>
 #include <commons/log.h>
+#include <commons/collections/queue.h>
 
 
 //STRUCTURAS
@@ -14,7 +15,7 @@ typedef enum {
 	READY,
 	BLOCKED,
 	EXEC,
-	EXIT,
+	EXIT, // <--- revisar nombre, conflicto con syscall EXIT
 	SUSP_BLOKED,
 	SUSP_READY
 } estado_proceso;
@@ -30,7 +31,7 @@ typedef struct{
 
 typedef enum {
     INIT_PROC,
-    EXIT,
+    //EXIT, // <--- revisar nombre, conflicto con syscall EXIT
     IO,
     DUMP_MEMORY
 } syscall_type;
@@ -55,7 +56,7 @@ typedef struct {
 } t_syscall;
 
 typedef struct {
-    t_pcb* pcb;
+    pcb_t* pcb;
     char dispositivo[16];
     int duracion;
 } t_io_request;
@@ -82,7 +83,6 @@ typedef struct {
     int duracion;          // en milisegundos, solo si es IO
 } t_respuesta_cpu;
 
- 
 extern t_list* cola_new;
 extern t_list* cola_ready;
 extern t_list* cola_exec;

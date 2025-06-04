@@ -1,7 +1,7 @@
 //#include "../utils/src/utils/protocolo.h"
 // #include "../../include/estructuras.h"
 #include <utils/hello.h>
-#include <../../kernel/src/include/estructuras.h>
+#include "../../kernel/src/include/estructuras.h"
 
 typedef struct {
     int pid;

@@ -1,4 +1,5 @@
 #include "memoria.h"
+#include "utils/hello.h"
 #include <stdio.h>
 #include <stdlib.h>
 
@@ -36,3 +37,46 @@ t_config* inicializar_config(void) {
 
   return memoria_config;
 }
+
+argumentos_servidor_memoria* cargar_argumentos(t_log* logger, int puerto){
+  argumentos_servidor_memoria* argumentos = malloc(sizeof(argumentos_servidor_memoria));
+  argumentos->logger = logger;
+  argumentos->puerto = puerto;
+
+  return argumentos;
+}
+
+void* atender_cliente(void* arg){
+  argumentos_servidor_memoria* data = (argumentos_servidor_memoria*) arg;
+  int socket_server_memoria = iniciar_servidor(data->logger, data->puerto);
+  if (socket_server_memoria == -1) {
+    log_error(data->logger, "Error: fallo al iniciar servidor en puerto %d.", data->puerto);
+    return NULL;
+  }
+
+  log_info(data->logger, "Servidor iniciado correctamente en puerto %d, esperando conexiones...", data->puerto);
+
+  while (1) {
+    struct sockaddr_in cliente_addr;
+    socklen_t addr_len = sizeof(cliente_addr);
+    int cliente_socket = accept(socket_server_memoria, (struct sockaddr*)&cliente_addr, &addr_len);
+    if (cliente_socket == -1) {
+      log_error(data->logger, "Error en accept()");
+      continue;
+    }
+
+    log_info(data->logger, "Nueva conexión aceptada");
+
+    // Aquí podés crear un hilo para atender la conexión o atenderla directamente.
+    // Ejemplo directo (sin hilos):
+
+    // atender_peticion(cliente_socket, data->logger);
+
+    // Luego cerrás la conexión
+    close(cliente_socket);
+  }
+
+  close(socket_server_memoria);
+  return NULL;
+}
+

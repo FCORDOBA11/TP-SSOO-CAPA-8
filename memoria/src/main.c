@@ -7,9 +7,20 @@ int main(int argc, char* argv[]) {
     t_log* memoria_log = inicializar_log();
     t_config* memoria_config = inicializar_config();
 
+
+    pthread_t hilo_servidor_memoria;
+    argumentos_servidor_memoria* arg = cargar_argumentos(memoria_log, PUERTO_MEMORIA);
+    pthread_create(&hilo_servidor_memoria, NULL, atender_cliente, arg);
+
+    pthread_join(hilo_servidor_memoria, NULL);
+
+
+
+    
     // SOCKET SERVIDOR
-    int socket_memoria = iniciar_servidor(memoria_log, PUERTO_MEMORIA);
-    server_escuchar(memoria_log, socket_memoria);
+    // int socket_memoria = iniciar_servidor(memoria_log, PUERTO_MEMORIA);
+    // server_escuchar(memoria_log, socket_memoria);
+
     
     // esperar_conexion(puerto, "MEMORIA_KERNEL", logger);
     // shutdown(puerto,SHUT_RDWR);
@@ -56,6 +67,7 @@ int main(int argc, char* argv[]) {
 
     return 0;
 }
+
 
 int server_escuchar(t_log* logger, int socket_servidor) {
     //char* server_name = "Memoria"; // <-- no se usa

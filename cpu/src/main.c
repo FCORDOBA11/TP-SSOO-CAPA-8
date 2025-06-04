@@ -14,32 +14,40 @@ int main(int argc, char* argv[]) {
     t_log* cpu_log = inicializar_cpu_log(identificador_cpu);
     t_config* cpu_config = inicializar_cpu_config();
 
-    log_info(cpu_log, "configuraciones leidas correctamente");
+    pthread_t hilo_dispatch, hilo_interrupt;
+    argumentos_conexion* argumentos_dispatch = cargar_argumentos(IP_KERNEL, cpu_log, PUERTO_KERNEL_DISPATCH, identificador_cpu);
+    pthread_create(&hilo_dispatch, NULL, conectar_kernel_dispatch, argumentos_dispatch);
 
-    // -------- Conectarse al Kernel (dispatch + interrupt) -------- //
-    int socket_dispatch = crear_conexion(cpu_log, IP_KERNEL, PUERTO_KERNEL_DISPATCH);
-    if (socket_dispatch <= 0) {
-        log_error(cpu_log, "Fallo conexión al Kernel (DISPATCH) en %s:%d", IP_KERNEL, PUERTO_KERNEL_DISPATCH);
-        return EXIT_FAILURE;
-    }
-    int socket_interrupt = crear_conexion(cpu_log, IP_KERNEL, PUERTO_KERNEL_INTERRUPT);
-    if (socket_interrupt <= 0) {
-        log_error(cpu_log, "Fallo conexión al Kernel (INTERRUPT) en %s:%d", IP_KERNEL, PUERTO_KERNEL_INTERRUPT);
-        return EXIT_FAILURE;
-    }
+    argumentos_conexion* interrupt = cargar_argumentos(IP_KERNEL, cpu_log, PUERTO_KERNEL_INTERRUPT, identificador_cpu);
+    pthread_create(&hilo_interrupt, NULL, conectar_kernel_interrupt, interrupt);
 
-    // // -------- Handshake con Kernel por ambos sockets -------- //
-    enviar_handshake(cpu_log, socket_dispatch, identificador_cpu);
-    enviar_handshake(cpu_log, socket_interrupt, identificador_cpu);
-    log_info(cpu_log, "Conexión y handshake con Kernel exitosa");
+
+    // log_info(cpu_log, "configuraciones leidas correctamente");
+
+    // // -------- Conectarse al Kernel (dispatch + interrupt) -------- //
+    // int socket_dispatch = crear_conexion(cpu_log, IP_KERNEL, PUERTO_KERNEL_DISPATCH);
+    // if (socket_dispatch <= 0) {
+    //     log_error(cpu_log, "Fallo conexión al Kernel (DISPATCH) en %s:%d", IP_KERNEL, PUERTO_KERNEL_DISPATCH);
+    //     return EXIT_FAILURE;
+    // }
+    // int socket_interrupt = crear_conexion(cpu_log, IP_KERNEL, PUERTO_KERNEL_INTERRUPT);
+    // if (socket_interrupt <= 0) {
+    //     log_error(cpu_log, "Fallo conexión al Kernel (INTERRUPT) en %s:%d", IP_KERNEL, PUERTO_KERNEL_INTERRUPT);
+    //     return EXIT_FAILURE;
+    // }
+
+    // // // -------- Handshake con Kernel por ambos sockets -------- //
+    // enviar_handshake(cpu_log, socket_dispatch, identificador_cpu);
+    // enviar_handshake(cpu_log, socket_interrupt, identificador_cpu);
+    // log_info(cpu_log, "Conexión y handshake con Kernel exitosa");
 
     // Crear hilos
-    pthread_t t_dispatch, t_interrupt;
-    pthread_create(&t_dispatch, NULL, hilo_dispatch, (void *)&socket_dispatch);
-    pthread_create(&t_interrupt, NULL, hilo_interrupt, (void *)&socket_interrupt);
+    // pthread_t t_dispatch, t_interrupt;
+    // pthread_create(&t_dispatch, NULL, hilo_dispatch, (void *)&socket_dispatch);
+    // pthread_create(&t_interrupt, NULL, hilo_interrupt, (void *)&socket_interrupt);
 
-    pthread_join(t_dispatch, NULL);
-    pthread_join(t_interrupt, NULL);
+    // pthread_join(t_dispatch, NULL);
+    // pthread_join(t_interrupt, NULL);
     // TODO:Iniciar ciclo de instrucción (fetch-decode-execute)
     
     // log_info(logger,"mensjae1");
@@ -65,16 +73,11 @@ int main(int argc, char* argv[]) {
 
     //while (1) pause();
 
+    pthread_join(hilo_dispatch, NULL);
+    pthread_join(hilo_interrupt, NULL);
+
     config_destroy(cpu_config);
     log_destroy(cpu_log);
 
     return 0;
 }
-
-// int mufuncoon(asdar)
-// {
-//     hacer coneciones
-
-//     receibir pcb
-//     hacesd cositas puede ser un swich case
-// }
