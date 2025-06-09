@@ -14,7 +14,9 @@ int main(int argc, char* argv[]) {
 
     pthread_join(hilo_servidor_memoria, NULL);
 
+    inicializar_estructuras ();
 
+    
 
     
     // SOCKET SERVIDOR
