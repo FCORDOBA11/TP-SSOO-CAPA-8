@@ -1,7 +1,7 @@
 #include "protocolo.h"
 #include <utils/hello.h>
 
-void mandar_prceso_a_cpu(pcb_t* proceso, int modulo){
+void mandar_proceso_a_cpu(pcb_t* proceso, int modulo){
     t_paquete* paquete = crear_paquete(PROCESO);
     empaquetar_proceso_ejecucion(paquete,proceso);
     enviar_paquete(paquete, modulo);
@@ -9,7 +9,7 @@ void mandar_prceso_a_cpu(pcb_t* proceso, int modulo){
     return;
 }
 
-void empaquetar_proceso_ejecucion(t_paquete* paquete,pcb_t* proceso){
+void empaquetar_proceso_ejecucion(t_paquete* paquete, pcb_t* proceso){
     int i;
     agregar_a_paquete(paquete, &(proceso->pid), sizeof(int)); 
     agregar_a_paquete(paquete, &(proceso->pc), sizeof(int));

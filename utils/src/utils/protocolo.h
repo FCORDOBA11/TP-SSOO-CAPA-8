@@ -13,3 +13,4 @@ void mandar_prceso_a_cpu (pcb_t* proceso, int modulo);
 
 void empaquetar_proceso_ejecucion(t_paquete* paquete,pcb_t* proceso);
 pid_y_pc* desempaquetar_pid_y_pc(t_paquete* paquete);
+pcb_t* desempaquetar_pcb_t(t_paquete* paquete);

@@ -21,28 +21,26 @@
 * @param quien Módulo desde donde se llama a la función
 * @return No devuelve nada
 */
-typedef enum
-{
+typedef enum{
 	MENSAJE,
 	PAQUETE,
 	PROCESO,
-}op_code;
-typedef struct
-{
+} op_code;
+
+typedef struct{
 	int size;
 	void* stream;
 } t_buffer;
-typedef struct
-{
+
+typedef struct{
 	op_code codigo_operacion;
 	t_buffer* buffer;
 } t_paquete;
 
-typedef struct
-{
+typedef struct{
 	char* mensaje;
 	int puerto;
-}argumento_mensaje;
+} argumento_mensaje;
 
 
 int iniciar_servidor(t_log* logger, int puerto);

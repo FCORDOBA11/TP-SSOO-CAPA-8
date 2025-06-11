@@ -16,6 +16,10 @@ extern char* REEMPLAZO_CACHE;
 extern int RETARDO_CACHE;
 extern char* LOG_LEVEL;
 
+#define MAX_ARGS 3
+#define MAX_ARG_LENGTH 64
+#define MAX_LINEA 256
+
 typedef struct {
   char* ip;
   int puerto;
@@ -23,12 +27,22 @@ typedef struct {
   t_log* logger;
 } argumentos_conexion;
 
-typedef enum {
-  NOOP,
-  WRITE,
-  READ,
-  GOTO,
-} instruction_t;
+// typedef enum {
+//   NOOP,
+//   WRITE,
+//   READ,
+//   GOTO,
+//   IO,
+//   INIT_PROC,
+//   DUMP_MEMORY,
+//   EXIT
+// } instruccion_t;
+
+typedef struct{
+  instruccion_t tipo;
+  int nargs;
+  char args[MAX_ARGS][MAX_ARG_LENGTH];
+} instruccion_t_completa;
 
 // Funciones de inicialización
 t_log* inicializar_cpu_log(char* identificador_cpu);
@@ -40,5 +54,11 @@ argumentos_conexion* cargar_argumentos(char* ip, t_log* logger, int  puerto, cha
 // Hilos
 void* conectar_kernel_dispatch(void* args);
 void* conectar_kernel_interrupt(void* args);
+
+// Funciones para instrucciones
+instruccion_t_completa* parsear_instruccion(const char* linea_original);
+instruccion_t instruccion_from_str(const char* str);
+const char* instruccion_to_string(instruccion_t tipo);
+
 
 #endif

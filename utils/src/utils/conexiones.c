@@ -22,7 +22,7 @@ void enviar_mensaje(char* mensaje, int socket_cliente){
 }
 
 void* serializar_paquete(t_paquete* paquete, int bytes){
-	void * magic = malloc(bytes);
+	void* magic = malloc(bytes);
 	int desplazamiento = 0;
 
 	memcpy(magic + desplazamiento, &(paquete->codigo_operacion), sizeof(int));
@@ -34,12 +34,12 @@ void* serializar_paquete(t_paquete* paquete, int bytes){
 
 	return magic;
 }
+
 void eliminar_paquete(t_paquete* paquete){
 	free(paquete->buffer->stream);
 	free(paquete->buffer);
 	free(paquete);
 }
-
 
 t_paquete* crear_paquete(op_code codigo_op){
 	t_paquete* paquete = malloc(sizeof(t_paquete));
@@ -47,6 +47,7 @@ t_paquete* crear_paquete(op_code codigo_op){
 	crear_buffer(paquete);
 	return paquete;
 }
+
 void crear_buffer(t_paquete* paquete){
 	paquete->buffer = malloc(sizeof(t_buffer));
 	paquete->buffer->size = 0;

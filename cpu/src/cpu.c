@@ -1,4 +1,5 @@
 #include "utils/hello.h"
+#include "utils/protocolo.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <commons/config.h>
@@ -140,14 +141,108 @@ void* conectar_kernel_dispatch(void* args) {
     // Recibir la instrucción
     char instruccion[256]; 
     recv(socket_memoria, instruccion, sizeof(instruccion), MSG_WAITALL);
+    if (recvd <= 0) {
+      log_error(data->logger, "Fallo al recibir instrucción de Memoria.");
+      close(socket_memoria);
+      free(pcb);
+      continue;
+    }
 
-    log_info(data->logger, "Instrucción recibida: %s", instruccion);
+    // a modo debug
+    log_info(data->logger, "Instrucción recibida (cruda): '%s'", instruccion);
 
+    // Parseo instruccion
+    instruccion_t_completa* instruccion_completa = parsear_instruccion(instruccion);
+    if (!instruccion_completa) {
+      log_error(data->logger, "Error al parsear instrucción.");
+      close(socket_memoria);
+      free(pcb);
+      continue;
+    }
+    
+    log_info(data->logger, "Instrucción recibida: %s", instruccion_to_string(instruccion_completa->tipo));
+    switch (instruccion_completa->tipo) {
+    case NOOP:
+    log_info(data->logger, "Ejecutando NOOP");
+    // NOOP no hace nada más
+    break;
+
+    case WRITE:
+    log_info(data->logger, "Ejecutando WRITE: var=%s, valor=%s",
+      instruccion_completa->args[0], instruccion_completa->args[1]);
+    // Aquí podés poner la lógica de WRITE
+    break;
+
+    case READ:
+    log_info(data->logger, "Ejecutando READ: var=%s", instruccion_completa->args[0]);
+    // Aquí podés poner la lógica de READ
+    break;
+
+    case GOTO:
+    log_info(data->logger, "Ejecutando GOTO a la posición %d",
+      atoi(instruccion_completa->args[0]));
+    // Aquí podés actualizar el PC o lo que corresponda
+    break;
+
+    case IO_SYS:
+    log_info(data->logger, "Ejecutando IO: dispositivo=%s, tiempo=%d",
+      instruccion_completa->args[0], atoi(instruccion_completa->args[1]));
+    // Simular llamada IO (bloqueo)
+    break;
+
+    case INIT_PROC_SYS:
+    log_info(data->logger, "Ejecutando INIT_PROC: nombre=%s, pid=%d",
+      instruccion_completa->args[0], atoi(instruccion_completa->args[1]));
+    // Inicializar proceso
+    break;
+
+    case DUMP_MEMORY_SYS:
+    log_info(data->logger, "Ejecutando DUMP_MEMORY");
+    // Mostrar memoria o lo que haga Dump Memory
+    break;
+
+    case EXIT_SYS:
+    log_info(data->logger, "Ejecutando EXIT");
+    // Terminar proceso, liberar recursos
+    break;
+
+    default:
+    log_error(data->logger, "Instrucción inválida");
+      // case NOOP:
+      //   ejecutar_noop(); 
+      //   break;
+      // case WRITE:        
+      // ejecutar_write(instruccion_completa->args[0], instruccion_completa->args[1]);
+      //   break;
+      // case READ:        
+      //   ejecutar_read(instruccion_completa->args[0]); 
+      //   break;
+      // case GOTO:       
+      // ejecutar_goto(atoi(instruccion_completa->args[0]));
+      //   break;
+      // case IO_SYS:
+      //   ejecutar_io(instruccion_completa->args[0], atoi(instruccion_completa->args[1])); 
+      //   break;
+      // case INIT_PROC_SYS:
+      // ejecutar_init_proc(instruccion_completa->args[0], atoi(instruccion_completa->args[1]));
+      //   break;
+      // case DUMP_MEMORY_SYS:
+      //   ejecutar_dump_memory(); 
+      //   break;
+      // case EXIT_SYS:
+      //   ejecutar_exit();
+      //   break;
+      // default:           
+      //   log_error(data->logger, "Instrucción inválida");
+    }
+ 
+
+    free(instruccion_completa);
     close(socket_memoria); // conexión efímera con Memoria
-
-    // TODO: procesar con switch la instruccion
     free(pcb);
-    free(tbuffer); 
+    free(tbuffer->stream);
+    free(tbuffer);
+
   }
 
   free(data);
@@ -171,4 +266,58 @@ void* conectar_kernel_interrupt(void* args) {
   log_info(data->logger, "Handshake enviado con ID: %s", data->identificador);
   log_info(data->logger, "Conexión y handshake exitosos");
 
+  return NULL;
+}
+
+
+instruccion_t_completa* parsear_instruccion(const char* linea_original) {
+  char linea[MAX_LINEA];
+  strncpy(linea, linea_original, MAX_LINEA);
+  linea[strcspn(linea, "\r\n")] = '\0';
+
+  char* tokens[MAX_ARGS + 1];
+  int ntok = 0;
+  char* tok = strtok(linea, " ");
+  while (tok && ntok < MAX_ARGS + 1) {
+    tokens[ntok++] = tok;
+    tok = strtok(NULL, " ");
+  }
+
+  instruccion_t_completa* instr = malloc(sizeof(instruccion_t_completa));
+  if (!instr) return NULL;
+
+  instr->tipo = instruccion_from_str(tokens[0]);
+  instr->nargs = ntok - 1;
+
+  for (int i = 0; i < instr->nargs; i++){
+    strncpy(instr->args[i], tokens[i + 1], MAX_LINEA);
+    instr->args[i][MAX_ARG_LENGTH - 1] = '\0'; // asegurar fin de cadena
+  }
+
+  return instr;
+}
+
+instruccion_t instruccion_from_str(const char* str) {
+  if (strcmp(str, "NOOP") == 0) return NOOP;
+  if (strcmp(str, "WRITE") == 0) return WRITE;
+  if (strcmp(str, "READ") == 0) return READ;
+  if (strcmp(str, "GOTO") == 0) return GOTO;
+  if (strcmp(str, "IO_SYS") == 0) return IO_SYS;
+  if (strcmp(str, "INIT_PROC_SYS") == 0) return INIT_PROC_SYS;
+  if (strcmp(str, "DUMP_MEMORY_SYS") == 0) return DUMP_MEMORY_SYS;
+  if (strcmp(str, "EXIT_SYS") == 0) return EXIT_SYS;
+}
+
+const char* instruccion_to_string(instruccion_t tipo) {
+  switch (tipo) {
+    case NOOP: return "NOOP";
+    case WRITE: return "WRITE";
+    case READ: return "READ";
+    case GOTO: return "GOTO";
+    case IO_SYS: return "IO";
+    case INIT_PROC_SYS: return "INIT_PROC";
+    case DUMP_MEMORY_SYS: return "DUMP_MEMORY";
+    case EXIT_SYS: return "EXIT";
+    default: return "INSTRUCCION_INVALIDA";
+  }
 }
