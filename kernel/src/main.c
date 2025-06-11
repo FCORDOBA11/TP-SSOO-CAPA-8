@@ -158,18 +158,18 @@ int main(int argc, char* argv[]) {
 //     return socket_io;
 // };
 argumentos_conexiones* cargar_argumentos(char* ip,t_log* logger, int  puerto){
-    argumentos_conexiones* argumentos = malloc(sizeof(argumentos_conexiones));
+    argumentos_conexiones* data = malloc(sizeof(argumentos_conexiones));
     data->logger = logger;
     data->puerto = puerto;
-    return argumentos;
+    return data;
 }
 
 argumentos_memoria* cargar_memoria(char* ip,t_log* logger, int  puerto){
-    argumentos_conexiones* argumentos = malloc(sizeof(argumentos_memoria);
+    argumentos_conexiones* data = malloc(sizeof(argumentos_memoria);
     data->ip= ip;
     data->logger = logger;
     data->puerto = puerto;
-    return argumentos;
+    return data;
 }
 
 void* crear_hilo_modulo(void* arg){

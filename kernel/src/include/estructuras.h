@@ -28,13 +28,22 @@ typedef struct{
 	estado_proceso estado;
 } pcb_t;
 
-
 typedef enum {
-    INIT_PROC,
-    //EXIT, // <--- revisar nombre, conflicto con syscall EXIT
-    IO,
-    DUMP_MEMORY
-} syscall_type;
+    NOOP,
+    WRITE,
+    READ,
+    GOTO,
+    IO_SYS,
+    INIT_PROC_SYS,
+    DUMP_MEMORY_SYS,
+    EXIT_SYS
+} instruccion_t;
+// typedef enum {
+//     INIT_PROC,
+//     //EXIT, // <--- revisar nombre, conflicto con syscall EXIT
+//     IO,
+//     DUMP_MEMORY
+// } syscall_type;
 
 typedef struct {
     char* nombre_io;
@@ -43,17 +52,17 @@ typedef struct {
     bool ocupado;
 } dispositivo_io_t;
 
-typedef struct {
-    int pid;
-    syscall_type tipo;
+// typedef struct {
+//     int pid;
+//     syscall_type tipo;
 
-    // Parámetros opcionales según la syscall
-    char* nombre_archivo;     // INIT_PROC
-    int tamanio;              // INIT_PROC
+//     // Parámetros opcionales según la syscall
+//     char* nombre_archivo;     // INIT_PROC
+//     int tamanio;              // INIT_PROC
 
-    char* dispositivo;        // IO
-    int duracion;             // IO
-} t_syscall;
+//     char* dispositivo;        // IO
+//     int duracion;             // IO
+// } t_syscall;
 
 typedef struct {
     pcb_t* pcb;
