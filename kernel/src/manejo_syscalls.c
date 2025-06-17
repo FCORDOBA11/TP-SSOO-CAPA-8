@@ -1,4 +1,4 @@
-#include <./include/estructuras.h>
+#include "./include/estructuras.h"
 #include <unistd.h>
 
 void atender_syscall(int socket_consola) {
@@ -52,7 +52,6 @@ t_syscall* recibir_syscall(int socket_cpu) {
     syscall->tipo = tipo_syscall;
 
     recv(socket_cpu, &syscall->pid, sizeof(int), 0);
-}
 
     switch (syscall->tipo) {
         case INIT_PROC_SYS: {
@@ -88,7 +87,7 @@ t_syscall* recibir_syscall(int socket_cpu) {
             log_error(logger, "Syscall desconocida recibida");
             free(syscall);
     }
-
+}
 
 pcb_t* buscar_pcb_por_pid(int pid) {
     // Buscar en cola_new
