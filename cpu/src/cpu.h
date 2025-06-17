@@ -27,22 +27,23 @@ typedef struct {
   t_log* logger;
 } argumentos_conexion;
 
-// typedef enum {
-//   NOOP,
-//   WRITE,
-//   READ,
-//   GOTO,
-//   IO,
-//   INIT_PROC,
-//   DUMP_MEMORY,
-//   EXIT
-// } instruccion_t;
+typedef enum instruccion {
+  NOOP = 1,
+  WRITE = 2,
+  READ = 3,
+  GOTO = 4,
+  IO = 5,
+  INIT_PROC = 6,
+  DUMP_MEMORY = 7,
+  EXIT = 8,
+  INVALID_INSTRUCTION = 9
+} instruccion_t;
 
-typedef struct{
-  instruccion_t tipo;
-  int nargs;
-  char args[MAX_ARGS][MAX_ARG_LENGTH];
-} instruccion_t_completa;
+typedef struct instruccion_decodificada{
+  instruccion_t tipo_instruccion; // Tipo de instruccion (NOOP, WRITE, READ...)
+  int cantidad_argumentos; // Cantidad de argumentos que tiene la instruccion
+  char argumentos[MAX_ARGS][MAX_ARG_LENGTH]; // Array con los argumentos
+} instruccion_decodificada_t;
 
 // Funciones de inicialización
 t_log* inicializar_cpu_log(char* identificador_cpu);
@@ -56,9 +57,25 @@ void* conectar_kernel_dispatch(void* args);
 void* conectar_kernel_interrupt(void* args);
 
 // Funciones para instrucciones
-instruccion_t_completa* parsear_instruccion(const char* linea_original);
-instruccion_t instruccion_from_str(const char* str);
+instruccion_decodificada_t* decodificar_instruccion(const char* linea_original);
+instruccion_t instruccion_string_a_enum(const char* str);
 const char* instruccion_to_string(instruccion_t tipo);
 
+
+// PROTOCOLO COMUNICACION CPU-MEMORIA
+typedef enum {
+  MEM_READ = 1,
+  MEM_WRITE = 2,
+  MEM_OK = 3,
+  MEM_ERROR = 4,
+} mensaje_tipo_t;
+
+typedef struct {
+  mensaje_tipo_t tipo;
+  int pid;             // Proceso que solicita
+  int direccion_fisica;
+  int tamanio;         // Para lectura
+  char datos[256];     // Para escritura o respuesta lectura
+} mensaje_memoria_t;
 
 #endif

@@ -84,6 +84,7 @@ void* conectar_kernel_dispatch(void* args) {
   while (1) {
     log_info(data->logger, "Esperando PCB desde Kernel...");
 
+    // recibo pcb de kernel
     // Primero recibe el tamaño a leer
     uint32_t size_paquete;
     int recvd = recv(socket_dispatch, &size_paquete, sizeof(uint32_t), MSG_WAITALL);
@@ -128,6 +129,7 @@ void* conectar_kernel_dispatch(void* args) {
 
     // Conexión a Memoria (efímera)
     int socket_memoria = crear_conexion(data->logger, IP_MEMORIA, PUERTO_MEMORIA);
+    // checkeo de error
     if (socket_memoria == -1) {
       log_error(data->logger, "No se pudo conectar a Memoria para hacer FETCH");
       free(pcb);
@@ -138,10 +140,10 @@ void* conectar_kernel_dispatch(void* args) {
     // Enviar el PC para obtener la instrucción
     send(socket_memoria, &(pcb->pc), sizeof(int), 0);
 
-    // Recibir la instrucción
-    char instruccion[256]; 
-    recv(socket_memoria, instruccion, sizeof(instruccion), MSG_WAITALL);
-    if (recvd <= 0) {
+    // bloqueado hasta recibir la instrucción
+    char instruccion_recibida[256]; 
+    int recvd_instruccion = recv(socket_memoria, instruccion_recibida, sizeof(instruccion_recibida), MSG_WAITALL);
+    if (recvd_instruccion <= 0) {
       log_error(data->logger, "Fallo al recibir instrucción de Memoria.");
       close(socket_memoria);
       free(pcb);
@@ -149,100 +151,135 @@ void* conectar_kernel_dispatch(void* args) {
     }
 
     // a modo debug
-    log_info(data->logger, "Instrucción recibida (cruda): '%s'", instruccion);
-
-    // Parseo instruccion
-    instruccion_t_completa* instruccion_completa = parsear_instruccion(instruccion);
-    if (!instruccion_completa) {
-      log_error(data->logger, "Error al parsear instrucción.");
+    log_info(data->logger, "Instrucción recibida sin decodificar: '%s'", instruccion_recibida);
+    // FASE DECODE
+    instruccion_decodificada_t* instruccion_decodificada = decodificar_instruccion(instruccion_recibida);
+    // checkeo de error
+    if (!instruccion_decodificada) {
+      log_error(data->logger, "Error al decodificar instrucción.");
       close(socket_memoria);
+      free(instruccion_decodificada);
       free(pcb);
       continue;
     }
     
-    log_info(data->logger, "Instrucción recibida: %s", instruccion_to_string(instruccion_completa->tipo));
-    switch (instruccion_completa->tipo) {
-    case NOOP:
-    log_info(data->logger, "Ejecutando NOOP");
-    // NOOP no hace nada más
-    break;
+    // a modo debug
+    log_info(data->logger, "Instrucción decodificada: %s", instruccion_to_string(instruccion_decodificada->tipo));
 
-    case WRITE:
-    log_info(data->logger, "Ejecutando WRITE: var=%s, valor=%s",
-      instruccion_completa->args[0], instruccion_completa->args[1]);
-    // Aquí podés poner la lógica de WRITE
-    break;
+    // FASE EXECUTE
+    // solo para READ/WRITE
+    mensaje_memoria_t mensaje;
+    mensaje_memoria_t respuesta;
 
-    case READ:
-    log_info(data->logger, "Ejecutando READ: var=%s", instruccion_completa->args[0]);
-    // Aquí podés poner la lógica de READ
-    break;
+    switch (instruccion_decodificada->tipo) {
+      // --------- INSTRUCCIONES NORMALES ---------- // 
+      case NOOP:
+        pcb->pc++;
+        break;
 
-    case GOTO:
-    log_info(data->logger, "Ejecutando GOTO a la posición %d",
-      atoi(instruccion_completa->args[0]));
-    // Aquí podés actualizar el PC o lo que corresponda
-    break;
+      case WRITE:
+        // COMUNICARSE CON MEMORIA A TRAVES DE SOCKETS
+        send(socket_memoria, &(pcb->pid) , sizeof(int), 0); // PID
 
-    case IO_SYS:
-    log_info(data->logger, "Ejecutando IO: dispositivo=%s, tiempo=%d",
-      instruccion_completa->args[0], atoi(instruccion_completa->args[1]));
-    // Simular llamada IO (bloqueo)
-    break;
+        int dir_fisica = atoi(instruccion_decodificada->argumentos[0]);
+        send(socket_memoria, &dir_fisica, sizeof(int), 0); // DIRECCION A ESCRIBIR
 
-    case INIT_PROC_SYS:
-    log_info(data->logger, "Ejecutando INIT_PROC: nombre=%s, pid=%d",
-      instruccion_completa->args[0], atoi(instruccion_completa->args[1]));
-    // Inicializar proceso
-    break;
+        char* texto_a_escribir_memoria = instruccion_decodificada->argumentos[1];
+        send(socket_memoria, texto_a_escribir_memoria, strlen(texto_a_escribir_memoria) + 1, 0); // DATOS A ESCRIBIR
 
-    case DUMP_MEMORY_SYS:
-    log_info(data->logger, "Ejecutando DUMP_MEMORY");
-    // Mostrar memoria o lo que haga Dump Memory
-    break;
+        // NO SE QUE TIPO DE RESP
+        char respuesta_memoria;
+        recv(socket_memoria, &respuesta_memoria, sizeof(char), 0);
 
-    case EXIT_SYS:
-    log_info(data->logger, "Ejecutando EXIT");
-    // Terminar proceso, liberar recursos
-    break;
+        if (respuesta.tipo == MEM_OK) {
+          log_info(data->logger, "Escritura exitosa");
+        }
+        else {
+          log_error(data->logger, "Error escribiendo memoria");
+        }
+        break;
 
-    default:
-    log_error(data->logger, "Instrucción inválida");
-      // case NOOP:
-      //   ejecutar_noop(); 
-      //   break;
-      // case WRITE:        
-      // ejecutar_write(instruccion_completa->args[0], instruccion_completa->args[1]);
-      //   break;
-      // case READ:        
-      //   ejecutar_read(instruccion_completa->args[0]); 
-      //   break;
-      // case GOTO:       
-      // ejecutar_goto(atoi(instruccion_completa->args[0]));
-      //   break;
-      // case IO_SYS:
-      //   ejecutar_io(instruccion_completa->args[0], atoi(instruccion_completa->args[1])); 
-      //   break;
-      // case INIT_PROC_SYS:
-      // ejecutar_init_proc(instruccion_completa->args[0], atoi(instruccion_completa->args[1]));
-      //   break;
-      // case DUMP_MEMORY_SYS:
-      //   ejecutar_dump_memory(); 
-      //   break;
-      // case EXIT_SYS:
-      //   ejecutar_exit();
-      //   break;
-      // default:           
-      //   log_error(data->logger, "Instrucción inválida");
+      case READ:
+        // COMUNICARSE CON MEMORIA A TRAVES DE SOCKETS
+
+        send(socket_memoria, &(pcb->pid), sizeof(int), 0); // PID
+
+        int dir_fisica_a_leer = atoi(instruccion_decodificada->argumentos[0]);
+        send(socket_memoria, &dir_fisica_a_leer, sizeof(int), 0);
+        // serializar mensaje antes de enviar
+        int tamanio = instruccion_decodificada->argumentos[1];
+        recv(socket_memoria, &tamanio, sizeof(int), 0);
+
+        if (respuesta.tipo == MEM_OK) {
+          log_info(data->logger, "Datos leídos: %.*s", respuesta.tamanio, respuesta.datos);
+        }
+        else {
+          log_error(data->logger, "Error leyendo memoria");
+        }
+
+        break;
+
+      case GOTO:
+        int nuevo_pc = atoi(instruccion_decodificada->argumentos[0]);
+        if (nuevo_pc == 0) {
+          pcb->pc++;
+        } else {
+          pcb->pc = nuevo_pc;
+        }
+        break;
+
+      // ---------------- INSTRUCCIONES PARA KERNEL ------------------------ // 
+      case IO_SYS:
+        // ENVIAR TIPO PRIMERO
+        send(socket_dispatch, &(instruccion_decodificada->tipo_instruccion), sizeof(instruccion_t), 0);
+        send(socket_dispatch, &(pcb->pid), sizeof(pbc), 0);
+
+        /// NOMBRE DISPOTIVO
+        char* nombre_dispositivo = instruccion_decodificada->argumentos[0];
+        send(socket_dispatch, nombre_dispositivo, strlen(nombre_dispositivo) + 1, 0);
+        // DURACION
+        int duracion = atoi(instruccion_decodificada->argumentos[1]);
+        send(socket_dispatch, duracion, sizeof(int), 0);
+        break;
+
+      case INIT_PROC_SYS:
+        // ENVIAR TIPO PRIMERO
+        send(socket_dispatch, &(instruccion_decodificada->tipo_instruccion), sizeof(instruccion_t), 0);
+        send(socket_dispatch, &(pcb->pid), sizeof(pbc), 0);
+        // NOMBRE PROCESO
+        char* nombre_proceso = instruccion_decodificada->argumentos[0];
+        send(socket_dispatch, nombre_proceso, strlen(nombre_proceso) + 1, 0);
+        // TAMAÑO
+        int tamanio_proceso = atoi(instruccion_decodificada->argumentos[1]);
+        send(socket_dispatch, tamanio_proceso, sizeof(int), 0);
+
+        break;
+
+      case DUMP_MEMORY_SYS:
+        // ENVIAR TIPO PRIMERO
+        send(socket_dispatch, &(instruccion_decodificada->tipo_instruccion), sizeof(instruccion_t), 0);
+        send(socket_dispatch, &(pcb->pid), sizeof(pbc), 0);
+
+        break;
+
+      case EXIT_SYS:
+        // ENVIAR TIPO PRIMERO
+        send(socket_dispatch, &(instruccion_decodificada->tipo_instruccion), sizeof(instruccion_t), 0);
+        send(socket_dispatch, &(pcb->pid), sizeof(pbc), 0);
+
+        break;
+
+      default:
+        log_error(data->logger, "Instrucción inválida");
     }
  
-
-    free(instruccion_completa);
+    // LIBERAR RECURSOS
+    free(instruccion_decodificada); // puntero instruccion
+    free(pcb); // puntero pcb
+    free(tbuffer->stream); // puntero
+    free(tbuffer); //
+    
     close(socket_memoria); // conexión efímera con Memoria
-    free(pcb);
-    free(tbuffer->stream);
-    free(tbuffer);
-
   }
 
   free(data);
@@ -269,46 +306,50 @@ void* conectar_kernel_interrupt(void* args) {
   return NULL;
 }
 
+// FUNCION DECODE
+instruccion_decodificada_t* decodificar_instruccion(const char* instruccion_recibida) {
+  // copio la instruccion recibida
+  char instruccion_a_decodificar[MAX_LINEA];
+  strncpy(instruccion_a_decodificar, instruccion_recibida, MAX_LINEA);
+  instruccion_a_decodificar[strcspn(instruccion_a_decodificar, "\r\n")] = '\0';
 
-instruccion_t_completa* parsear_instruccion(const char* linea_original) {
-  char linea[MAX_LINEA];
-  strncpy(linea, linea_original, MAX_LINEA);
-  linea[strcspn(linea, "\r\n")] = '\0';
+  // defino un vector para ir guardando argumentos
+  char* vector_instruccion_argumentos[MAX_ARGS + 1];
+  int cantArgs = 0;
+  char* argumento = strtok(instruccion_a_decodificar, " ");
+  while (argumento && cantArgs < MAX_ARGS + 1) {
+    vector_instruccion_argumentos[cantArgs++] = argumento;
+    argumento = strtok(NULL, " ");
+  }
+  if (cantArgs == 0) return NULL;  // Línea vacía o mal formada
 
-  char* tokens[MAX_ARGS + 1];
-  int ntok = 0;
-  char* tok = strtok(linea, " ");
-  while (tok && ntok < MAX_ARGS + 1) {
-    tokens[ntok++] = tok;
-    tok = strtok(NULL, " ");
+  instruccion_decodificada_t* instruccion = malloc(sizeof(instruccion_decodificada_t));
+  if (!instruccion) return NULL;
+
+  instruccion->tipo_instruccion = instruccion_string_a_enum(vector_instruccion_argumentos[0]);
+  instruccion->cantidad_argumentos = cantArgs - 1;
+
+  for (int i = 0; i < instruccion->cantidad_argumentos; i++) {
+    strncpy(instruccion->argumentos[i], vector_instruccion_argumentos[i + 1], MAX_ARG_LENGTH);
+    instruccion->argumentos[i][MAX_ARG_LENGTH - 1] = '\0'; // asegurar fin de cadena
   }
 
-  instruccion_t_completa* instr = malloc(sizeof(instruccion_t_completa));
-  if (!instr) return NULL;
-
-  instr->tipo = instruccion_from_str(tokens[0]);
-  instr->nargs = ntok - 1;
-
-  for (int i = 0; i < instr->nargs; i++){
-    strncpy(instr->args[i], tokens[i + 1], MAX_LINEA);
-    instr->args[i][MAX_ARG_LENGTH - 1] = '\0'; // asegurar fin de cadena
-  }
-
-  return instr;
+  return instruccion;
 }
 
-instruccion_t instruccion_from_str(const char* str) {
-  if (strcmp(str, "NOOP") == 0) return NOOP;
-  if (strcmp(str, "WRITE") == 0) return WRITE;
-  if (strcmp(str, "READ") == 0) return READ;
-  if (strcmp(str, "GOTO") == 0) return GOTO;
-  if (strcmp(str, "IO_SYS") == 0) return IO_SYS;
-  if (strcmp(str, "INIT_PROC_SYS") == 0) return INIT_PROC_SYS;
-  if (strcmp(str, "DUMP_MEMORY_SYS") == 0) return DUMP_MEMORY_SYS;
-  if (strcmp(str, "EXIT_SYS") == 0) return EXIT_SYS;
+instruccion_t instruccion_string_a_enum(char* instruccion_string) {
+  if (strcmp(instruccion_string, "NOOP") == 0) return NOOP;
+  if (strcmp(instruccion_string, "WRITE") == 0) return WRITE;
+  if (strcmp(instruccion_string, "READ") == 0) return READ;
+  if (strcmp(instruccion_string, "GOTO") == 0) return GOTO;
+  if (strcmp(instruccion_string, "IO_SYS") == 0) return IO_SYS;
+  if (strcmp(instruccion_string, "INIT_PROC_SYS") == 0) return INIT_PROC_SYS;
+  if (strcmp(instruccion_string, "DUMP_MEMORY_SYS") == 0) return DUMP_MEMORY_SYS;
+  if (strcmp(instruccion_string, "EXIT_SYS") == 0) return EXIT_SYS;
+  return INVALID_INSTRUCTION;
 }
 
-const char* instruccion_to_string(instruccion_t tipo) {
+char* instruccion_to_string(instruccion_t tipo) {
   switch (tipo) {
     case NOOP: return "NOOP";
     case WRITE: return "WRITE";
