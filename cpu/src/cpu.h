@@ -25,18 +25,19 @@ typedef struct {
   int puerto;
   char* identificador;
   t_log* logger;
+  char* nombre_conexion; // DISPATCH O INTERRUPT
 } argumentos_conexion;
 
-typedef enum instruccion {
-  NOOP = 1,
-  WRITE = 2,
-  READ = 3,
-  GOTO = 4,
-  IO = 5,
-  INIT_PROC = 6,
-  DUMP_MEMORY = 7,
-  EXIT = 8,
-  INVALID_INSTRUCTION = 9
+typedef enum {
+  NOOP,
+  WRITE,
+  READ,
+  GOTO,
+  IO_SYS,
+  INIT_PROC_SYS,
+  DUMP_MEMORY_SYS,
+  EXIT_SYS,
+  INVALID_INSTRUCTION
 } instruccion_t;
 
 typedef struct instruccion_decodificada{
@@ -45,22 +46,30 @@ typedef struct instruccion_decodificada{
   char argumentos[MAX_ARGS][MAX_ARG_LENGTH]; // Array con los argumentos
 } instruccion_decodificada_t;
 
-// Funciones de inicialización
+// Funciones de inicialización de configs y conexiones
 t_log* inicializar_cpu_log(char* identificador_cpu);
 t_config* inicializar_cpu_config(void);
+int conectar_y_hacer_handshake_con_kernel(argumentos_conexion* data);
+int conexion_con_memoria(argumentos_conexion* data, char* ip, int puerto);
 
 // Carga argumentos para hilos
-argumentos_conexion* cargar_argumentos(char* ip, t_log* logger, int  puerto, char* identificador);
+argumentos_conexion* cargar_argumentos(char* ip, t_log* logger, int  puerto, char* identificador, char* nombre_conexion);
 
 // Hilos
 void* conectar_kernel_dispatch(void* args);
 void* conectar_kernel_interrupt(void* args);
 
 // Funciones para instrucciones
+pcb_t* recibir_pcb(int socket_dispatch, argumentos_conexion* data);
+char* recibir_instruccion_de_memoria(int socket, int pc);
 instruccion_decodificada_t* decodificar_instruccion(const char* linea_original);
-instruccion_t instruccion_string_a_enum(const char* str);
-const char* instruccion_to_string(instruccion_t tipo);
+instruccion_t instruccion_string_a_enum(char* instruccion_string);
+void mandar_instruccion_a_cpu(instruccion_decodificada_t* instruccion, int modulo);
+char* instruccion_a_string(instruccion_t tipo);
 
+// MANEJO DE PAQUETES
+void empaquetar_instruccion(t_paquete* paquete, instruccion_decodificada_t* instruccion);
+instruccion_decodificada_t* decodificar_instruccion(const char* instruccion_recibida);
 
 // PROTOCOLO COMUNICACION CPU-MEMORIA
 typedef enum {

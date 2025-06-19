@@ -15,10 +15,10 @@ int main(int argc, char* argv[]) {
     t_config* cpu_config = inicializar_cpu_config();
 
     pthread_t hilo_dispatch, hilo_interrupt;
-    argumentos_conexion* argumentos_dispatch = cargar_argumentos(IP_KERNEL, cpu_log, PUERTO_KERNEL_DISPATCH, identificador_cpu);
+    argumentos_conexion* argumentos_dispatch = cargar_argumentos(IP_KERNEL, cpu_log, PUERTO_KERNEL_DISPATCH, identificador_cpu, "DISPATCH");
     pthread_create(&hilo_dispatch, NULL, conectar_kernel_dispatch, argumentos_dispatch);
 
-    argumentos_conexion* interrupt = cargar_argumentos(IP_KERNEL, cpu_log, PUERTO_KERNEL_INTERRUPT, identificador_cpu);
+    argumentos_conexion* interrupt = cargar_argumentos(IP_KERNEL, cpu_log, PUERTO_KERNEL_INTERRUPT, identificador_cpu, "INTERRUPT");
     pthread_create(&hilo_interrupt, NULL, conectar_kernel_interrupt, interrupt);
 
 

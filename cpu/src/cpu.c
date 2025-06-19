@@ -18,6 +18,10 @@ char* REEMPLAZO_CACHE;
 int RETARDO_CACHE = 0;
 char* LOG_LEVEL;
 
+bool hay_interrupcion = false;
+int pid_interrumpido = -1;
+pthread_mutex_t mutex_interrupcion = PTHREAD_MUTEX_INITIALIZER;
+
 t_log* inicializar_cpu_log(char* identificador_cpu){
   char log_identificador_cpu[64];
   snprintf(log_identificador_cpu, sizeof(log_identificador_cpu), "%s.log", identificador_cpu);
@@ -49,12 +53,13 @@ t_config* inicializar_cpu_config(void) {
   return cpu_config;
 }
 
-argumentos_conexion* cargar_argumentos(char* ip, t_log* logger, int  puerto, char* identificador) {
+argumentos_conexion* cargar_argumentos(char* ip, t_log* logger, int  puerto, char* identificador, char* nombre_conexion) {
   argumentos_conexion* argumentos = malloc(sizeof(argumentos_conexion));
   argumentos->ip = ip;
   argumentos->logger = logger;
   argumentos->puerto = puerto;
   argumentos->identificador = identificador;
+  argumentos->nombre_conexion = nombre_conexion;
   return argumentos;
 }
 
@@ -62,96 +67,26 @@ void* conectar_kernel_dispatch(void* args) {
   argumentos_conexion* data = (argumentos_conexion*)args;
   
   // Conexion al kernel
-  int socket_dispatch = crear_conexion(data->logger, data->ip, data->puerto);
-  if (socket_dispatch == -1) {
-    log_error(data->logger, "Fallo la conexión con DISPATCH.");
-    free(data);
-    pthread_exit(NULL);
-  }
-
-  log_info(data->logger, "Conectado a DISPATCH en %s:%d", data->ip, data->puerto);
-  log_info(data->logger, "%s conectada. Esperando peticiones...", data->identificador);
-
-  // Enviar handshake
-  char* handshake = data->identificador;
-  uint32_t size = strlen(handshake) + 1;
-  send(socket_dispatch, &size, sizeof(uint32_t), 0);
-  send(socket_dispatch, handshake, size, 0);
-  log_info(data->logger, "Handshake enviado con ID: %s", data->identificador);
-  log_info(data->logger, "Conexión y handshake exitosos");
+  int socket_dispatch = conectar_y_hacer_handshake_con_kernel(data);
 
   // Recibir PCBs
   while (1) {
     log_info(data->logger, "Esperando PCB desde Kernel...");
 
-    // recibo pcb de kernel
-    // Primero recibe el tamaño a leer
-    uint32_t size_paquete;
-    int recvd = recv(socket_dispatch, &size_paquete, sizeof(uint32_t), MSG_WAITALL);
-    if (recvd <= 0) {
-      log_error(data->logger, "Fallo al recibir tamaño del paquete del Kernel.");
-      break;
-    }
-
-    // Reservo buffer para el paquete
-    void* buffer_paquete = malloc(size_paquete);
-    if (!buffer_paquete) {
-      log_error(data->logger, "No se pudo reservar memoria para paquete.");
-      break;
-    }
-
-    // Recibo el stream completo del paquete
-    recvd = recv(socket_dispatch, buffer_paquete, size_paquete, MSG_WAITALL);
-    if (recvd <= 0) {
-      log_error(data->logger, "Fallo al recibir paquete completo del Kernel.");
-      free(buffer_paquete);
-      break;
-    }
-
-    // Reconstruir paquete
-    t_buffer* tbuffer = malloc(sizeof(t_buffer));
-    tbuffer->size = size_paquete;
-    tbuffer->stream = buffer_paquete;
-
-    t_paquete paquete;
-    paquete.buffer = tbuffer;
-
-    // Desempaqueto el pcb
-    pcb_t* pcb = desempaquetar_pcb_t(&paquete);
-
-    if (pcb == NULL) {
-      log_error(data->logger, "Error al desempaquetar PCB.");
-      free(tbuffer);
-      break;
-    }
+    pcb_t* pcb = recibir_pcb(socket_dispatch, data);
 
     log_info(data->logger, "## PID: %d - FETCH - Program Counter: %d", pcb->pid, pcb->pc);
 
-    // Conexión a Memoria (efímera)
-    int socket_memoria = crear_conexion(data->logger, IP_MEMORIA, PUERTO_MEMORIA);
-    // checkeo de error
+    int socket_memoria = conexion_con_memoria(data, IP_MEMORIA, PUERTO_MEMORIA);
     if (socket_memoria == -1) {
-      log_error(data->logger, "No se pudo conectar a Memoria para hacer FETCH");
-      free(pcb);
-      free(tbuffer);
+      destruir_pcb(pcb);
       continue;
     }
 
-    // Enviar el PC para obtener la instrucción
-    send(socket_memoria, &(pcb->pc), sizeof(int), 0);
-
-    // bloqueado hasta recibir la instrucción
-    char instruccion_recibida[256]; 
-    int recvd_instruccion = recv(socket_memoria, instruccion_recibida, sizeof(instruccion_recibida), MSG_WAITALL);
-    if (recvd_instruccion <= 0) {
-      log_error(data->logger, "Fallo al recibir instrucción de Memoria.");
-      close(socket_memoria);
-      free(pcb);
-      continue;
-    }
-
+    char* instruccion_recibida = recibir_instruccion_de_memoria(socket_memoria, pcb->pc);
     // a modo debug
     log_info(data->logger, "Instrucción recibida sin decodificar: '%s'", instruccion_recibida);
+
     // FASE DECODE
     instruccion_decodificada_t* instruccion_decodificada = decodificar_instruccion(instruccion_recibida);
     // checkeo de error
@@ -159,22 +94,28 @@ void* conectar_kernel_dispatch(void* args) {
       log_error(data->logger, "Error al decodificar instrucción.");
       close(socket_memoria);
       free(instruccion_decodificada);
-      free(pcb);
+      destruir_pcb(pcb);
       continue;
     }
     
     // a modo debug
-    log_info(data->logger, "Instrucción decodificada: %s", instruccion_to_string(instruccion_decodificada->tipo));
+    log_info(data->logger, "Instrucción decodificada: %s", instruccion_a_string(instruccion_decodificada->tipo_instruccion));
+  
 
     // FASE EXECUTE
     // solo para READ/WRITE
     mensaje_memoria_t mensaje;
     mensaje_memoria_t respuesta;
 
-    switch (instruccion_decodificada->tipo) {
+    char* argumentos_str = formatear_argumentos(instruccion_decodificada);
+    log_info(data->logger, "## PID: %d - Ejecutando: %s - <PARAMETROS>", pcb->pid, instruccion_a_string(instruccion_decodificada->tipo_instruccion), argumentos_str);
+    free(argumentos_str);
+
+    bool modificar_pc = true;
+    switch (instruccion_decodificada->tipo_instruccion) {
       // --------- INSTRUCCIONES NORMALES ---------- // 
       case NOOP:
-        pcb->pc++;
+        // No hace nada
         break;
 
       case WRITE:
@@ -207,7 +148,7 @@ void* conectar_kernel_dispatch(void* args) {
         int dir_fisica_a_leer = atoi(instruccion_decodificada->argumentos[0]);
         send(socket_memoria, &dir_fisica_a_leer, sizeof(int), 0);
         // serializar mensaje antes de enviar
-        int tamanio = instruccion_decodificada->argumentos[1];
+        int tamanio = atoi(instruccion_decodificada->argumentos[1]);
         recv(socket_memoria, &tamanio, sizeof(int), 0);
 
         if (respuesta.tipo == MEM_OK) {
@@ -221,64 +162,55 @@ void* conectar_kernel_dispatch(void* args) {
 
       case GOTO:
         int nuevo_pc = atoi(instruccion_decodificada->argumentos[0]);
-        if (nuevo_pc == 0) {
-          pcb->pc++;
-        } else {
-          pcb->pc = nuevo_pc;
-        }
+        pcb->pc = nuevo_pc;
+        modificar_pc = false;
         break;
 
       // ---------------- INSTRUCCIONES PARA KERNEL ------------------------ // 
       case IO_SYS:
-        // ENVIAR TIPO PRIMERO
-        send(socket_dispatch, &(instruccion_decodificada->tipo_instruccion), sizeof(instruccion_t), 0);
-        send(socket_dispatch, &(pcb->pid), sizeof(pbc), 0);
-
-        /// NOMBRE DISPOTIVO
-        char* nombre_dispositivo = instruccion_decodificada->argumentos[0];
-        send(socket_dispatch, nombre_dispositivo, strlen(nombre_dispositivo) + 1, 0);
-        // DURACION
-        int duracion = atoi(instruccion_decodificada->argumentos[1]);
-        send(socket_dispatch, duracion, sizeof(int), 0);
-        break;
-
       case INIT_PROC_SYS:
-        // ENVIAR TIPO PRIMERO
-        send(socket_dispatch, &(instruccion_decodificada->tipo_instruccion), sizeof(instruccion_t), 0);
-        send(socket_dispatch, &(pcb->pid), sizeof(pbc), 0);
-        // NOMBRE PROCESO
-        char* nombre_proceso = instruccion_decodificada->argumentos[0];
-        send(socket_dispatch, nombre_proceso, strlen(nombre_proceso) + 1, 0);
-        // TAMAÑO
-        int tamanio_proceso = atoi(instruccion_decodificada->argumentos[1]);
-        send(socket_dispatch, tamanio_proceso, sizeof(int), 0);
-
-        break;
-
       case DUMP_MEMORY_SYS:
-        // ENVIAR TIPO PRIMERO
-        send(socket_dispatch, &(instruccion_decodificada->tipo_instruccion), sizeof(instruccion_t), 0);
-        send(socket_dispatch, &(pcb->pid), sizeof(pbc), 0);
-
+        mandar_instruccion_a_cpu(instruccion_decodificada, socket_dispatch);
         break;
 
       case EXIT_SYS:
         // ENVIAR TIPO PRIMERO
         send(socket_dispatch, &(instruccion_decodificada->tipo_instruccion), sizeof(instruccion_t), 0);
-        send(socket_dispatch, &(pcb->pid), sizeof(pbc), 0);
+        send(socket_dispatch, &(pcb->pid), sizeof(int), 0);
 
         break;
 
       default:
         log_error(data->logger, "Instrucción inválida");
     }
+
+    // CHEQUEAR INTERRUPCIONES
+    pthread_mutex_lock(&mutex_interrupcion);
+    bool interrumpir = hay_interrupcion && (pid_interrumpido == pcb->pid);
+    if (interrumpir) {
+      hay_interrupcion = false;
+    }
+    pthread_mutex_unlock(&mutex_interrupcion);
+
+    if (interrumpir) {
+      // enviar PID y PC al kernel para notificar interrupción
+      send(socket_dispatch, &(pcb->pid), sizeof(int), 0);
+      send(socket_dispatch, &(pcb->pc), sizeof(int), 0);
+      log_info(data->logger, "Interrupción enviada al Kernel para PID %d", pcb->pid);
+
+      destruir_pcb(pcb);
+      break; 
+    }
+
+    // si no hubo interrupción, continuar normal
+    if(modificar_pc){
+      pcb->pc++;
+    }
+
  
     // LIBERAR RECURSOS
     free(instruccion_decodificada); // puntero instruccion
-    free(pcb); // puntero pcb
-    free(tbuffer->stream); // puntero
-    free(tbuffer); //
-    
+    destruir_pcb(pcb); // puntero pcb
     close(socket_memoria); // conexión efímera con Memoria
   }
 
@@ -288,22 +220,25 @@ void* conectar_kernel_dispatch(void* args) {
 
 void* conectar_kernel_interrupt(void* args) {
   argumentos_conexion* data = (argumentos_conexion*)args;
-  int socket_dispatch = crear_conexion(data->logger, data->ip, data->puerto);
-  if (socket_dispatch == -1) {
-    log_error(data->logger, "Fallo la conexión con INTERRUPT.");
-    pthread_exit(NULL);
+  int socket_interrupt = conectar_y_hacer_handshake_con_kernel(data);
+
+  while(1){
+    int pid_recibido;
+    if (recv(socket_interrupt, &pid_recibido, sizeof(int), 0) <= 0) {
+      log_error(data->logger, "Fallo recepción en INTERRUPT");
+      break;
+    }
+
+    pthread_mutex_lock(&mutex_interrupcion);
+    hay_interrupcion = true;
+    pid_interrumpido = pid_recibido;
+    pthread_mutex_unlock(&mutex_interrupcion);
+
+    log_info(data->logger, "## Llega interrupción al puerto Interrupt");
   }
 
-  log_info(data->logger, "Conectado a INTERRUPT en %s:%d", data->ip, data->puerto);
-  log_info(data->logger, "%s conectada. Esperando peticiones...", data->identificador);
-  char* handshake = data->identificador;
-  uint32_t size = strlen(handshake) + 1;
-  send(socket_dispatch, &size, sizeof(uint32_t), 0);
-  send(socket_dispatch, handshake, size, 0);
-  log_info(data->logger, "Handshake enviado con ID: %s", data->identificador);
-  log_info(data->logger, "Conexión y handshake exitosos");
 
-  return NULL;
+  pthread_exit(NULL);
 }
 
 // FUNCION DECODE
@@ -349,7 +284,7 @@ instruccion_t instruccion_string_a_enum(char* instruccion_string) {
   return INVALID_INSTRUCTION;
 }
 
-char* instruccion_to_string(instruccion_t tipo) {
+char* instruccion_a_string(instruccion_t tipo) {
   switch (tipo) {
     case NOOP: return "NOOP";
     case WRITE: return "WRITE";
@@ -361,4 +296,133 @@ char* instruccion_to_string(instruccion_t tipo) {
     case EXIT_SYS: return "EXIT";
     default: return "INSTRUCCION_INVALIDA";
   }
+}
+
+void mandar_instruccion_a_cpu(instruccion_decodificada_t* instruccion, int modulo) {
+  t_paquete* paquete = crear_paquete(INSTRUCCION);
+  empaquetar_instruccion(paquete, instruccion);
+  enviar_paquete(paquete, modulo);
+  eliminar_paquete(paquete);
+  return;
+}
+
+void empaquetar_instruccion(t_paquete* paquete, instruccion_decodificada_t* instruccion) {
+  agregar_a_paquete(paquete, &(instruccion->tipo_instruccion), sizeof(instruccion_t));
+  agregar_a_paquete(paquete, &(instruccion->cantidad_argumentos), sizeof(int));
+  for (int i = 0; i < instruccion->cantidad_argumentos; i++) {
+    int arg_len = strlen(instruccion->argumentos[i]) + 1;
+    agregar_a_paquete(paquete, &arg_len, sizeof(int)); // primero el largo
+    agregar_a_paquete(paquete, instruccion->argumentos[i], arg_len); // después el string
+  }
+}
+
+int conexion_con_memoria(argumentos_conexion* data, char* ip, int puerto){
+  // Conexión a Memoria (efímera)
+  int socket_memoria = crear_conexion(data->logger, IP_MEMORIA, PUERTO_MEMORIA);
+
+  return socket_memoria;
+}
+
+char* recibir_instruccion_de_memoria(int socket, int pc) {
+  // Enviar el PC para obtener la instrucción
+  send(socket, &pc, sizeof(int), 0);
+
+  uint32_t size;
+  if (recv(socket, &size, sizeof(uint32_t), MSG_WAITALL) <= 0)
+    return NULL;
+
+  char* instruccion = malloc(size);
+  if (!instruccion)
+    return NULL;
+
+  if (recv(socket, instruccion, size, MSG_WAITALL) <= 0) {
+    free(instruccion);
+    return NULL;
+  }
+
+  return instruccion; // No te olvides de hacer free luego
+}
+
+int conectar_y_hacer_handshake_con_kernel(argumentos_conexion* data) {
+  // Conexion al kernel
+  int socket = crear_conexion(data->logger, data->ip, data->puerto);
+  if (socket == -1) {
+    log_error(data->logger, "Fallo la conexión con %s.", data->nombre_conexion);
+    free(data);
+    pthread_exit(NULL);
+  }
+
+  log_info(data->logger, "Conectado a %s en %s:%d", data->nombre_conexion, data->ip, data->puerto);
+  log_info(data->logger, "%s conectada. Esperando peticiones...", data->identificador);
+
+  // Enviar handshake
+  char* handshake = data->identificador;
+  uint32_t size = strlen(handshake) + 1;
+  send(socket, &size, sizeof(uint32_t), 0);
+  send(socket, handshake, size, 0);
+  log_info(data->logger, "Handshake enviado con ID: %s", data->identificador);
+  log_info(data->logger, "Conexión y handshake exitosos");
+
+  return socket;
+}
+
+pcb_t* recibir_pcb(int socket_dispatch, argumentos_conexion* data) {
+  uint32_t size_paquete;
+  if (recv(socket_dispatch, &size_paquete, sizeof(uint32_t), MSG_WAITALL) <= 0) {
+    log_error(data->logger, "Fallo al recibir tamaño del paquete del Kernel.");
+    return NULL;
+  }
+
+  void* buffer_paquete = malloc(size_paquete);
+  if(!buffer_paquete) return NULL;
+
+  // Recibo el stream completo del paquete
+  if (recv(socket_dispatch, buffer_paquete, size_paquete, MSG_WAITALL) <= 0) {
+    log_error(data->logger, "Fallo al recibir paquete completo del Kernel.");
+    free(buffer_paquete);
+    return NULL;
+  }
+
+  t_buffer* tbuffer = malloc(sizeof(t_buffer));
+  if (!tbuffer) {
+    free(buffer_paquete);
+    return NULL;
+  }
+
+  tbuffer->size = size_paquete;
+  tbuffer->stream = buffer_paquete;
+
+  t_paquete paquete;
+  paquete.buffer = tbuffer;
+
+  pcb_t* pcb = desempaquetar_pcb_t(&paquete);
+
+  free(tbuffer->stream);
+  free(tbuffer);
+
+  return pcb;
+}
+
+char* formatear_argumentos(instruccion_decodificada_t* instruccion) {
+  if (!instruccion || !instruccion->argumentos || instruccion->cantidad_argumentos == 0)
+    return strdup("");
+
+  size_t total_len = 0;
+  for (int i = 0; i < instruccion->cantidad_argumentos; i++) {
+    total_len += strlen(instruccion->argumentos[i]) + 1; // espacio o null
+  }
+
+  char* resultado = malloc(total_len);
+  if (!resultado) return NULL;
+
+  resultado[0] = '\0';
+
+  for (int i = 0; i < instruccion->cantidad_argumentos; i++) {
+    strcat(resultado, instruccion->argumentos[i]);
+    if (i < instruccion->cantidad_argumentos - 1) {
+      strcat(resultado, " ");
+    }
+  }
+
+  return resultado;
 }
