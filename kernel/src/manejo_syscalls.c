@@ -1,5 +1,7 @@
 #include "./include/estructuras.h"
 #include <unistd.h>
+#include <utils/protocolo.h>
+
 
 void atender_syscall(int socket_consola) {
     t_syscall* syscall = recibir_syscall(socket_consola);
@@ -7,21 +9,31 @@ void atender_syscall(int socket_consola) {
     switch (syscall->tipo) {
         case INIT_PROC_SYS:
             pcb_t* pcb = crear_pcb(syscall->pid, syscall->size);
+            cambiar_estado(pcb, NEW);
+            sem_post(&sem_largo_plazo);
             log_info(logger, "## (%d) Se crea el proceso - Estado: NEW", pcb->pid);
-            pthread_mutex_lock(&mutex_cola_new);
-            queue_push(cola_new, pcb);
-            pthread_mutex_unlock(&mutex_cola_new);
             break;
 
         case EXIT_SYS:
-            // Manejar la finalización del proceso
+            pthread_mutex_lock(&mutex_cola_exit);
+            cambiar_estado(buscar_pcb_por_pid(syscall->pid), EXIT);
+            pthread_mutex_unlock(&mutex_cola_exit);
+            sem_post(&sem_largo_plazo); // Despertar al planificador de largo plazo
+
+            log_info(logger, "Proceso %d finalizado por syscall EXIT", syscall->pid);
             finalizar_proceso(syscall->pid);
+            //loguear_metricas_estado(buscar_pcb_por_pid(syscall->pid));
             break;
 
         case IO_SYS:
             // Manejar la solicitud de IO
             manejar_solicitud_io(syscall->pid, syscall->dispositivo, syscall->duracion, socket_consola);
             break;
+        
+        case DUMP_MEMORY_SYS: {
+            syscall_dump_memory(syscall->pid);
+            break;
+        }
 
         default:
             log_warning(logger, "Syscall desconocida recibida");
@@ -45,68 +57,103 @@ void destruir_syscall(t_syscall* syscall) {
 }
 
 t_syscall* recibir_syscall(int socket_cpu) {
+    t_paquete* paquete = recibir_paquete_generico(socket_cpu);
+    if (!paquete) return NULL;
+
     t_syscall* syscall = calloc(1, sizeof(t_syscall));
+    int offset = 0;
 
-    int tipo_syscall;
-    recv(socket_cpu, &tipo_syscall, sizeof(int), 0);
-    syscall->tipo = tipo_syscall;
+    // El tipo de syscall es el op_code
+    syscall->tipo = paquete->codigo_operacion;
 
-    recv(socket_cpu, &syscall->pid, sizeof(int), 0);
+    // Recibir PID (siempre está primero)
+    memcpy(&syscall->pid, paquete->buffer->stream + offset, sizeof(int));
+    offset += sizeof(int);
 
     switch (syscall->tipo) {
         case INIT_PROC_SYS: {
-            // Recibir string archivo
+            // Recibir longitud y string archivo
             int len_archivo;
-            recv(socket_cpu, &len_archivo, sizeof(int), 0);
+            memcpy(&len_archivo, paquete->buffer->stream + offset, sizeof(int));
+            offset += sizeof(int);
 
             syscall->nombre_archivo = malloc(len_archivo);
-            recv(socket_cpu, syscall->nombre_archivo, len_archivo, 0);
+            memcpy(syscall->nombre_archivo, paquete->buffer->stream + offset, len_archivo);
+            offset += len_archivo;
 
             // Recibir tamaño
-            recv(socket_cpu, &syscall->tamanio, sizeof(int), 0);
+            memcpy(&syscall->tamanio, paquete->buffer->stream + offset, sizeof(int));
+            offset += sizeof(int);
             break;
         }
-
         case IO_SYS: {
+            // Recibir longitud y string dispositivo
             int len_disp;
-            recv(socket_cpu, &len_disp, sizeof(int), 0);
+            memcpy(&len_disp, paquete->buffer->stream + offset, sizeof(int));
+            offset += sizeof(int);
 
             syscall->dispositivo = malloc(len_disp);
-            recv(socket_cpu, syscall->dispositivo, len_disp, 0);
+            memcpy(syscall->dispositivo, paquete->buffer->stream + offset, len_disp);
+            offset += len_disp;
 
-            recv(socket_cpu, &syscall->duracion, sizeof(int), 0);
+            // Recibir duración
+            memcpy(&syscall->duracion, paquete->buffer->stream + offset, sizeof(int));
+            offset += sizeof(int);
             break;
         }
-
-        case EXIT_SYS:
-        case DUMP_MEMORY_SYS:
-            // Solo reciben PID, ya lo hicimos arriba
+        case EXIT_SYS: {
+            // Recibir PID
+            memcpy(&syscall->pid, paquete->buffer->stream + offset, sizeof(int));
+            offset += sizeof(int);
             break;
-
+        }
+        case DUMP_MEMORY_SYS: {
+            // Recibir PID
+            memcpy(&syscall->pid, paquete->buffer->stream + offset, sizeof(int));
+            offset += sizeof(int);
+            break;
+        }
+            // Solo reciben PID, ya copiado arriba
+            break;
         default:
             log_error(logger, "Syscall desconocida recibida");
             free(syscall);
+            syscall = NULL;
+            break;
     }
+
+    eliminar_paquete(paquete);
+    return syscall;
 }
 
-pcb_t* buscar_pcb_por_pid(int pid) {
-    // Buscar en cola_new
-    t_list* todas_las_colas[] = { queue_to_list(cola_new), queue_to_list(cola_ready), queue_to_list(cola_exec), queue_to_list(cola_block), queue_to_list(cola_exit) };
-    for (int i = 0; i < 5; i++) {
-        t_list* lista = todas_las_colas[i];
-        for (int j = 0; j < list_size(lista); j++) {
-            pcb_t* pcb = list_get(lista, j);
-            if (pcb->pid == pid) {
-                list_destroy(lista); // Liberar la lista auxiliar
-                return pcb;
-            }
-        }
-        list_destroy(lista);
+
+static pcb_t* buscar_en_lista(t_list* lista, int pid) {
+    for (int i = 0; i < list_size(lista); i++) {
+        pthread_mutex_lock(&lista);
+        pcb_t* pcb = list_get(lista, i);
+        pthread_mutex_unlock(&lista);
+        if (pcb->pid == pid)
+            return pcb;
     }
     return NULL;
 }
 
-void finalizar_proceso(int pid) {
+pcb_t* buscar_pcb_por_pid(int pid) {
+    pcb_t* pcb = NULL;
+
+    // Buscar en listas
+    if ((pcb = buscar_en_lista(cola_new, pid))) return pcb;
+    if ((pcb = buscar_en_lista(cola_ready, pid))) return pcb;
+    if ((pcb = buscar_en_lista(cola_exec, pid))) return pcb;
+    if ((pcb = buscar_en_lista(cola_blocked, pid))) return pcb;
+    if ((pcb = buscar_en_lista(cola_exit, pid))) return pcb;
+    if ((pcb = buscar_en_lista(cola_susp_ready, pid))) return pcb;
+    if ((pcb = buscar_en_lista(cola_susp_blocked, pid))) return pcb;
+
+    return NULL;
+}
+
+void finalizar_proceso_por_io(int pid) {
     // Buscar el PCB del proceso en las colas activas
     pcb_t* pcb = buscar_pcb_por_pid(pid);
     if (pcb == NULL) {
@@ -115,13 +162,22 @@ void finalizar_proceso(int pid) {
     }
 
     // Cambiar el estado del proceso a EXIT o FINALIZADO
-    pcb->estado = EXIT;
+    cambiar_estado(pcb, EXIT);
+    sem_post(&sem_largo_plazo); // Despertar al planificador de largo plazo
+
+    // Avisar a Memoria (conexión efímera)
+    finalizar_proceso(pid);
 
     // Realizar limpieza de recursos asociados al proceso
     //liberar_recursos_proceso(pcb);
 
+
+
     // Remover el PCB de las colas del sistema
     remover_pcb_de_colas(pcb);
+
+    // Loguear métricas si corresponde
+    loguear_metricas_estado();  // no hecho todavia
 
     // Loggear la finalización
     log_info(logger, "## (%d) Proceso finalizado correctamente.", pid);
@@ -130,18 +186,39 @@ void finalizar_proceso(int pid) {
     destruir_pcb(pcb);
 }
 
+
 // Remueve el PCB de todas las colas del sistema
 void remover_pcb_de_colas(pcb_t* pcb) {
-    // Remover de cada cola si está presente
-    queue_remove(cola_new, pcb);
-    queue_remove(cola_ready, pcb);
-    queue_remove(cola_exec, pcb);
-    queue_remove(cola_block, pcb);
-    queue_remove(cola_exit, pcb);
+    t_list* listas[] = {
+        cola_new,
+        cola_ready,
+        cola_exec,
+        cola_blocked,
+        cola_susp_ready,
+        cola_susp_blocked,
+        cola_exit
+    };
+    int num_listas = sizeof(listas) / sizeof(listas[0]);
+
+    for (int l = 0; l < num_listas; l++) {
+        t_list* lista = listas[l];
+        int index = -1;
+        for (int i = 0; i < list_size(lista); i++) {
+            if (list_get(lista, i) == pcb) {
+                index = i;
+                break;
+            }
+        }
+        if (index != -1) {
+            pthread_mutex_lock(&lista);
+            list_remove(lista, index);
+            pthread_mutex_unlock(&lista);
+            // No break: si el PCB está en más de una lista, lo elimina de todas
+        }
+    }
 }
 
-
-void manejar_solicitud_io(int pid, char* dispositivo, int duracion, int socekt_io) {
+void manejar_solicitud_io(int pid, char* dispositivo, int duracion, int socket_io) {
     pcb_t* pcb = buscar_pcb_por_pid(pid);
     if (pcb == NULL) {
         log_warning(logger, "No se encontró el proceso con PID %d para IO.", pid);
@@ -151,7 +228,7 @@ void manejar_solicitud_io(int pid, char* dispositivo, int duracion, int socekt_i
     // 1. Validar que el dispositivo exista
     if (!io_existe(dispositivo)) {
         log_warning(logger, "Dispositivo IO '%s' no existe. Proceso %d finaliza.", dispositivo, pid);
-        finalizar_proceso(pid);
+        finalizar_proceso_por_io(pid);
         return;
     }
 
@@ -202,7 +279,7 @@ void io_encolar_proceso(char* nombre, pcb_t* pcb, int duracion) {
     req->dispositivo[sizeof(req->dispositivo) - 1] = '\0';
     req->duracion = duracion;
     pthread_mutex_lock(&mutex_cola_blocked);
-    queue_push(disp->cola_bloqueados, req);
+    list_add(disp->cola_bloqueados, pcb);
     pthread_mutex_unlock(&mutex_cola_blocked);
     return;
 }
@@ -219,19 +296,24 @@ bool io_libre(char* nombre) {
 void io_enviar_peticion(char* nombre) {
     dispositivo_io_t* disp = obtener_dispositivo_io(nombre);
     if (!disp) return;
-    if (queue_is_empty(disp->cola_bloqueados)) return;
+    if (list_is_empty(disp->cola_bloqueados)) return;
 
-    pcb_t* pcb = queue_pop(disp->cola_bloqueados);
+    pthread_mutex_lock(&mutex_cola_blocked);
+    pcb_t* pcb = list_remove(disp->cola_bloqueados);
+    pthread_mutex_unlock(&mutex_cola_blocked);
     disp->ocupado = true;
 
-    // Suponiendo que tienes el socket y el protocolo: envía PID y duración
     int pid = pcb->pid;
     int duracion = pcb->tiempo_io; // O como lo guardes
 
-    send(disp->socket_io, &pid, sizeof(int), 0);
-    send(disp->socket_io, &duracion, sizeof(int), 0);
+    // Usar paquete para enviar PID y duración
+    t_paquete* paquete = crear_paquete(IO_SYS);
+    agregar_a_paquete(paquete, &pid, sizeof(int));
+    agregar_a_paquete(paquete, &duracion, sizeof(int));
+    enviar_paquete(paquete, disp->socket_io);
+    eliminar_paquete(paquete);
 
-    // Guarda el PCB actual si necesitas saber quién está usando el IO
+    // Si necesitás guardar el PCB actual
     // disp->pcb_actual = pcb;
 }
 
@@ -242,28 +324,44 @@ void io_fin_operacion(char* nombre) {
     disp->ocupado = false;
 
     // Si hay más procesos esperando, despacha el siguiente
-    if (!queue_is_empty(disp->cola_bloqueados)) {
+    if (!list_is_empty(disp->cola_bloqueados)) {
         io_enviar_peticion(nombre);
     }
 }
 
 void recibir_fin_io(int socket_io) {
-    int pid;
-    recv(socket_io, &pid, sizeof(int), 0);
+    t_paquete* paquete = recibir_paquete_generico(socket_io);
+    if (!paquete) return;
+
+    int pid = 0;
+
+    // Suponemos que el op_code es FIN_IO y solo se envía el PID
+    if (paquete->codigo_operacion == FIN_IO) {
+        memcpy(&pid, paquete->buffer->stream, sizeof(int));
+    } else {
+        eliminar_paquete(paquete);
+        return;
+    }
 
     // Buscar el dispositivo por socket
     dispositivo_io_t* disp = buscar_dispositivo_por_socket(socket_io);
-    if (!disp) return;
+    if (!disp) {
+        eliminar_paquete(paquete);
+        return;
+    }
 
     // Pasar el proceso a READY
     pcb_t* pcb = buscar_pcb_por_pid(pid);
     if (pcb) {
         cambiar_estado(pcb, READY);
+        sem_post(&sem_corto_plazo); // Despertar al planificador de corto plazo
         log_info(logger, "## (%d) Proceso desbloqueado por IO en %s", pid, disp->nombre);
     }
 
     // Marcar el dispositivo como libre y despachar el siguiente
     io_fin_operacion(disp->nombre);
+
+    eliminar_paquete(paquete);
 }
 
 // Busca el dispositivo IO por su socket
@@ -280,13 +378,13 @@ dispositivo_io_t* buscar_dispositivo_por_socket(int socket_io) {
 void inicializar_dispositivo_io(char* nombre, int socket_io) {
     dispositivo_io_t* disp = malloc(sizeof(dispositivo_io_t));
     disp->nombre = strdup(nombre);
-    disp->cola_bloqueados = queue_create();
+    disp->cola_bloqueados = list_create();
     disp->ocupado = false;
     disp->socket_io = socket_io;
     list_add(dispositivos_io, disp);
 
     // Si hay procesos esperando por este dispositivo, despachar el primero
-    if (!queue_is_empty(disp->cola_bloqueados)) {
+    if (!list_is_empty(disp->cola_bloqueados)) {
         io_enviar_peticion(nombre);
     }
 }
@@ -320,3 +418,43 @@ void inicializar_dispositivo_io(char* nombre, int socket_io) {
 //     free(disp->nombre);
 //     free(disp);
 // }
+
+
+void syscall_dump_memory(int pid) {
+    // Crear conexión efímera a Memoria
+    int socket_memoria = crear_conexion(IP_MEMORIA, PUERTO_MEMORIA);
+    if (socket_memoria == -1) {
+        log_error(logger, "No se pudo conectar a Memoria para DUMP_MEMORY");
+        cambiar_estado(buscar_pcb_por_pid(pid), EXIT);
+        sem_post(&sem_largo_plazo); // Despertar al planificador de largo plazo
+        finalizar_proceso(pid);
+        return;
+    }
+
+    // Armar y enviar el paquete de DUMP_MEMORY
+    t_paquete* paquete = crear_paquete(DUMP_MEMORY_SYS);
+    agregar_a_paquete(paquete, &pid, sizeof(int));
+    enviar_paquete(paquete, socket_memoria);
+
+    // Bloquear el proceso mientras espera la respuesta
+    pcb_t* pcb = buscar_pcb_por_pid(pid);
+    cambiar_estado(pcb, BLOCKED);
+
+    // Esperar respuesta de Memoria
+    int respuesta = 0;
+    recv(socket_memoria, &respuesta, sizeof(int), MSG_WAITALL);
+
+    eliminar_paquete(paquete);
+    close(socket_memoria);
+
+    if (respuesta == 1) {
+        cambiar_estado(pcb, READY);
+        sem_post(&sem_corto_plazo); // Despertar al planificador de corto plazo
+        log_info(logger, "Dump de memoria exitoso para PID=%d", pid);
+    } else {
+        cambiar_estado(pcb, EXIT);
+        sem_post(&sem_largo_plazo); // Despertar al planificador de largo plazo
+        finalizar_proceso(pid);
+        log_info(logger, "Dump de memoria fallido para PID=%d. Proceso finalizado.", pid);
+    }
+}

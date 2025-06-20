@@ -13,23 +13,54 @@ int main(int argc, char* argv[]) {
 
     // Conectarse al Kernel
     int socket_conexion_kernel = crear_conexion(io_log, IP_KERNEL, PUERTO_KERNEL);
+    if (socket_kernel == -1) {
+        log_error(io_log, "No se pudo conectar al Kernel");
+        return EXIT_FAILURE;
+    }
     // HANDSHAKE
-    enviar_handshake(io_log, socket_conexion_kernel, identificador_io);
-
+    enviar_handshake(io_log, socket_conexion_kernel, nombre_dispositivo);
     log_info(io_log, "Conexión y handshake con kernel exitosa");
 
+        while (1) {
+        // Esperar petición del Kernel
+        t_paquete* paquete = recibir_paquete_generico(socket_kernel);
+        if (!paquete) {
+            log_error(io_log, "Error al recibir paquete del Kernel");
+            break;
+        }
 
-    // Simulación básica: espera eterna
-    // log_info(logger, "IO listo. Esperando peticiones...");
-    // while (1) pause();
-    
-    // log_info(logger, "Paso el while");
+        if (paquete->codigo_operacion == IO_SYS) {
+            int offset = 0;
+            int pid, duracion;
 
+            // Recibir PID
+            memcpy(&pid, paquete->buffer->stream + offset, sizeof(int));
+            offset += sizeof(int);
 
-    // // Cleanup (nunca llega acá pero por convención)
-    // close(socket_kernel);
+            // Recibir duración
+            memcpy(&duracion, paquete->buffer->stream + offset, sizeof(int));
+            offset += sizeof(int);
+
+            log_info(io_log, "Recibida petición IO: PID=%d, Duración=%d ms", pid, duracion);
+
+            // Simular operación de IO
+            usleep(duracion * 1000); // duracion en milisegundos
+
+            // Avisar al Kernel que terminó la IO
+            t_paquete* fin_paquete = crear_paquete(FIN_IO);
+            agregar_a_paquete(fin_paquete, &pid, sizeof(int));
+            enviar_paquete(fin_paquete, socket_kernel);
+            eliminar_paquete(fin_paquete);
+
+            log_info(io_log, "Finalizó IO para PID=%d", pid);
+        }
+
+        eliminar_paquete(paquete);
+    }
+
     config_destroy(io_config);
     log_destroy(io_log);
-
     return EXIT_SUCCESS;
+
 }
+

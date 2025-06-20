@@ -1,105 +1,90 @@
 #include "./include/estructuras.h"
 #include <unistd.h>
+#include <utils/protocolo.h>
 
-comparar_por_tamanio(void* a, void* b) {
-    return ((pcb_t*)a)->tamanio < ((pcb_t*)b)->tamanio;
+void esperar_inicio_planificacion() {
+    printf("Planificador en STOP. Presione Enter para iniciar...\n");
+    getchar();
+    printf("Planificador de Largo Plazo iniciado.\n");
 }
 
-// void* planificador_largo_plazo(void* args) {
+bool solicitar_inicio_proceso_memoria(int pid, int tamanio) {
+    int socket_memoria = crear_conexion(logger, IP_MEMORIA, PUERTO_MEMORIA);
 
-//     printf("Sistema en estado STOP. presione enter para continuar ... \n");
-//     getchar();
-//     printf("Planificacion iniciada");
+    t_paquete* paquete = crear_paquete(INIT_PROC_SYS);
+    agregar_a_paquete(paquete, &pid, sizeof(int));
+    agregar_a_paquete(paquete, &tamanio, sizeof(int));
+    enviar_paquete(paquete, socket_memoria);
 
+    int respuesta = 0;
+    recv(socket_memoria, &respuesta, sizeof(int), MSG_WAITALL);
 
-//     while(1) {
-//         sem_wait(&sem_procesos_en_new);
+    eliminar_paquete(paquete);
+    close(socket_memoria);
 
-//         Boolean cola_vacia = list_is_empty(cola_ready);
-
-//         if(algoritmo == "FIFO" ) {
-//         agregar_a_new_FIFO(pcb);
-
-//         } else if (algoritmo == "PMCP") {
-//             agregar_a_new_PCMP(pcb);
-//         }
-
-//         pthread_mutex_lock(&mutex_cola_new);
-//         t_pcb* pcb = list_remove(cola_new, 0);
-//         pthread_mutex_unlock(&mutex_cola_new);
-
-//         log_info(logger, "%s Se crea el proceso - Estado: NEW", pcb->pid);
-
-//         //mover a ready
-
-//         if(cola_vacia){
-//                 //Logica  de preguntar a memoria, hacer cuando tengamos paquetes listos
-//         }
+    return respuesta == 1;
+}
 
 
-//         pthread_mutex_lock(&mutex_cola_ready);
-//         list_add(cola_ready, pcb);
-//         pthread_mutex_unlock(&mutex_cola_ready);
-
-//         sem_post(&sem_procesos_en_ready)
-
-       
+bool menor_tamanio(void* a, void* b) {
+    pcb_t* pcb_a = (pcb_t*)a;
+    pcb_t* pcb_b = (pcb_t*)b;
+    return pcb_a->tamanio < pcb_b->tamanio;
+}
 
 
-
-//     }
-
-//     void agregar_a_new_FIFO(t_pcb* pcb) {
-//     pthread_mutex_lock(&mutex_cola_new);
-//     list_add(cola_new, pcb);
-//     pthread_mutex_unlock(&mutex_cola_new);
-
-//     log_info(logger, "Nuevo proceso PID: %d agregado a NEW", pcb->pid);
-//     sem_post(&hay_proceso_en_new);
-
-//     void agregar_a_new_PCMP(t_pcb* pcb) {
-//     pthread_mutex_lock(&mutex_cola_new);
-//     list_add(cola_new, pcb);
-//     list_sort(cola_new, comparar_por_tamanio);
-//     pthread_mutex_unlock(&mutex_cola_new);
-
-//     log_info(logger, "Nuevo proceso PID: %d agregado a NEW", pcb->pid);
-//     sem_post(&hay_proceso_en_new);
-// }
-
-
-// }
-// }
-void* planificador_largo_plazo_fifo(void* arg) {
-    printf("Sistema en estado STOP. presione enter para continuar ... \n");
-    getchar();
-    printf("Planificacion iniciada");
-
+void* planificador_largo_plazo(void* _) {
+    esperar_inicio_planificacion();
     while (1) {
-        sem_wait(&sem_multiprogramacion); // Controla el grado de multiprogramación
 
-        pthread_mutex_lock(&mutex_cola_new);
-        if (!queue_is_empty(cola_new)) {
-            pcb_t* pcb = queue_pop(cola_new);
-            pthread_mutex_unlock(&mutex_cola_new);
+        sem_wait(&sem_largo_plazo);
 
-            // Solicitar a Memoria la creación del proceso
-            if (solicitar_creacion_proceso_memoria(pcb)) {
+        // SUSP READY
+        pthread_mutex_lock(&mutex_cola_susp_ready);
+        while (!list_is_empty(cola_susp_ready)) {
+            pcb_t* pcb = list_get(cola_susp_ready, 0);
+            if (solicitar_inicio_proceso_memoria(pcb->pid, pcb->tamanio)) {
+                list_remove(cola_susp_ready, 0);
                 cambiar_estado(pcb, READY);
-                pthread_mutex_lock(&mutex_cola_ready);
-                queue_push(cola_ready, pcb);
-                pthread_mutex_unlock(&mutex_cola_ready);
-                sem_post(&sem_procesos_en_ready)
-                log_info(logger, "## (%d) Pasa del estado NEW al estado READY", pcb->pid);
+                sem_post(&sem_corto_plazo);
+                log_info(logger, "Proceso %d pasó de SUSP READY a READY", pcb->pid);
             } else {
-                // Manejar el caso en que Memoria no pueda crear el proceso
-                log_error(logger, "## (%d) Memoria no pudo crear el proceso", pcb->pid);
-                destruir_pcb(pcb);
+                break;
             }
-        } else {
-            pthread_mutex_unlock(&mutex_cola_new);
         }
+        pthread_mutex_unlock(&mutex_cola_susp_ready);
 
-        sleep(1); // Evita el consumo excesivo de CPU
+        // NEW
+        pthread_mutex_lock(&mutex_cola_new);
+        if (algoritmo_lp == FIFO) {
+            while (!list_is_empty(cola_new)) {
+                pcb_t* pcb = list_get(cola_new, 0);
+                if (solicitar_inicio_proceso_memoria(pcb->pid, pcb->tamanio)) {
+                    list_remove(cola_new, 0);
+                    cambiar_estado(pcb, READY);
+                    sem_post(&sem_corto_plazo);
+                    log_info(logger, "Proceso %d pasó de NEW a READY", pcb->pid);
+                } else {
+                    break;
+                }
+            }
+        } else if (algoritmo_lp == PMCP) {
+            list_sort(cola_new, menor_tamanio);
+            int i = 0;
+            while (i < list_size(cola_new)) {
+                pcb_t* pcb = list_get(cola_new, i);
+                if (solicitar_inicio_proceso_memoria(pcb->pid, pcb->tamanio)) {
+                    list_remove(cola_new, i);
+                    cambiar_estado(pcb, READY);
+                    log_info(logger, "Proceso %d pasó de NEW a READY", pcb->pid);
+                    // No incrementes i porque la lista se achicó
+                } else {
+                    i++;
+                }
+            }
+        }
+        pthread_mutex_unlock(&mutex_cola_new);
+
     }
+    return NULL;
 }

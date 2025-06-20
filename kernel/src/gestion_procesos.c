@@ -1,6 +1,8 @@
 #include "./include/estructuras.h"
 #include <stdlib.h>
 #include <stdio.h>
+#include <./main.c>
+#include <kernel.h>
 
 int pid_actual = 0;
 
@@ -23,20 +25,12 @@ void destruir_pcb(pcb_t* proceso){
   free(proceso->estado);
 }
 
-void mover_a_ready(pcb_t* proceso) {
-    pthread_mutex_lock(&mutex_cola_ready); //bloqueo el mutex
-    list_add(cola_ready, proceso);
-    proceso->estado = READY;
-    pthread_mutex_unlock(&mutex_cola_ready);
-    log_info(logger, "%d, pasa del estado NEW al READY", proceso->pid);
-    sem_post(&sem_proceso_en_ready);
-}
 
 void cambiar_estado(t_pcb* pcb, estado_proceso nuevo_estado) {
     log_info(logger, "## (%d) Pasa del estado %s al estado %s",
-             pcb->pid,
-             pcb->estado_actual,
-             nuevo_estado;
+            pcb->pid,
+            pcb->estado_actual,
+            nuevo_estado);
     pcb->estado_actual = nuevo_estado;
     
       // Encolar en la nueva cola
@@ -84,6 +78,22 @@ void recibir_respuesta_cpu(){
 void finalizar_proceso(){
 }
 
-void finalizar_proceso(){
+bool finalizar_proceso(int pid) {
+    // Crear conexión efímera a Memoria
+    int socket_memoria = crear_conexion(IP_MEMORIA, PUERTO_MEMORIA);
+    if (socket_memoria == -1) return false;
 
+    // Armar y enviar el paquete de finalización
+    t_paquete* paquete = crear_paquete(FIN_PROC_SYS);
+    agregar_a_paquete(paquete, &pid, sizeof(int));
+    enviar_paquete(paquete, socket_memoria);
+
+    // Esperar respuesta de Memoria
+    int respuesta = 0;
+    recv(socket_memoria, &respuesta, sizeof(int), MSG_WAITALL);
+
+    eliminar_paquete(paquete);
+    close(socket_memoria); // Cerrar la conexión efímera
+
+    return respuesta == 1;
 }

@@ -21,22 +21,7 @@
 * @param quien Módulo desde donde se llama a la función
 * @return No devuelve nada
 */
-typedef enum{
-	MENSAJE,
-	PAQUETE,
-	PROCESO,
-	INSTRUCCION,
-} op_code;
 
-typedef struct{
-	int size;
-	void* stream;
-} t_buffer;
-
-typedef struct{
-	op_code codigo_operacion;
-	t_buffer* buffer;
-} t_paquete;
 
 typedef struct{
 	char* mensaje;
