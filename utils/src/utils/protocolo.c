@@ -54,3 +54,61 @@ pcb_t* desempaquetar_pcb_t(t_paquete* paquete) {
  ////
 /*kernel*/
 //mandar_prceso_a_cpu(proceso, cpu);
+
+
+t_paquete* crear_paquete(op_code codigo_op) {
+    t_paquete* paquete = malloc(sizeof(t_paquete));
+    paquete->codigo_operacion = codigo_op;
+    paquete->buffer = malloc(sizeof(t_buffer));
+    paquete->buffer->size = 0;
+    paquete->buffer->stream = NULL;
+    return paquete;
+}
+
+void agregar_a_paquete(t_paquete* paquete, void* valor, int tamanio) {
+    paquete->buffer->stream = realloc(paquete->buffer->stream, paquete->buffer->size + tamanio);
+    memcpy(paquete->buffer->stream + paquete->buffer->size, valor, tamanio);
+    paquete->buffer->size += tamanio;
+}
+
+void enviar_paquete(t_paquete* paquete, int socket_cliente) {
+    int bytes = sizeof(op_code) + sizeof(int) + paquete->buffer->size;
+    void* a_enviar = malloc(bytes);
+    int offset = 0;
+
+    memcpy(a_enviar + offset, &(paquete->codigo_operacion), sizeof(op_code));
+    offset += sizeof(op_code);
+    memcpy(a_enviar + offset, &(paquete->buffer->size), sizeof(int));
+    offset += sizeof(int);
+    memcpy(a_enviar + offset, paquete->buffer->stream, paquete->buffer->size);
+
+    send(socket_cliente, a_enviar, bytes, 0);
+    free(a_enviar);
+}
+
+t_paquete* recibir_paquete_generico(int socket_cliente) {
+    op_code codigo_op;
+    int size;
+
+    if (recv(socket_cliente, &codigo_op, sizeof(op_code), MSG_WAITALL) <= 0) return NULL;
+    if (recv(socket_cliente, &size, sizeof(int), MSG_WAITALL) <= 0) return NULL;
+
+    void* buffer = malloc(size);
+    if (recv(socket_cliente, buffer, size, MSG_WAITALL) <= 0) {
+        free(buffer);
+        return NULL;
+    }
+
+    t_paquete* paquete = malloc(sizeof(t_paquete));
+    paquete->codigo_operacion = codigo_op;
+    paquete->buffer = malloc(sizeof(t_buffer));
+    paquete->buffer->size = size;
+    paquete->buffer->stream = buffer;
+    return paquete;
+}
+
+void eliminar_paquete(t_paquete* paquete) {
+    free(paquete->buffer->stream);
+    free(paquete->buffer);
+    free(paquete);
+}
