@@ -16,6 +16,9 @@ pid_y_pc* desempaquetar_pid_y_pc(t_paquete* paquete);
 pcb_t* desempaquetar_pcb_t(t_paquete* paquete);
 
 
+
+
+
 typedef enum {
     MENSAJE,
     PCB,
@@ -25,10 +28,7 @@ typedef enum {
     IO_SYS,
     FIN_PROC_SYS,
     INIT_PROC_SYS,
-    PCB_A_CPU,
-	PAQUETE,
-	PROCESO,
-	INSTRUCCION
+    PCB_A_CPU
 
     // ...otros tipos
 } op_code;
