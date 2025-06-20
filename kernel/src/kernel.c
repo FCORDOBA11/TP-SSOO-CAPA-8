@@ -1,6 +1,7 @@
 #include "utils/hello.h"
 #include <stdio.h>
 #include <stdlib.h>
+#include <kernel.h>
 #include <commons/config.h>
 #include <commons/log.h>
 
@@ -18,7 +19,7 @@ char* LOG_LEVEL;
 
 
 t_log* inicializar_kernel_log(void){
-  t_log* kernel_log = log_create("kernel.log", "KERNEL", true, LOG_LEVEL_INFO);
+  kernel_log = log_create("kernel.log", "KERNEL", true, LOG_LEVEL_INFO);
   if (kernel_log == NULL) {
     perror("ERROR - NO HAY LOGGER"); //Mensaje de error
     exit(EXIT_FAILURE);

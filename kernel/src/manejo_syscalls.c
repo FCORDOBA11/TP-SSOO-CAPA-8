@@ -1,6 +1,7 @@
 #include "./include/estructuras.h"
 #include <unistd.h>
 #include <utils/protocolo.h>
+#include <kernel.h>
 
 
 void atender_syscall(int socket_consola) {
@@ -8,10 +9,10 @@ void atender_syscall(int socket_consola) {
 
     switch (syscall->tipo) {
         case INIT_PROC_SYS:
-            pcb_t* pcb = crear_pcb(syscall->pid, syscall->size);
+            pcb_t* pcb = crear_proceso(syscall->pid, syscall->size);
             cambiar_estado(pcb, NEW);
             sem_post(&sem_largo_plazo);
-            log_info(logger, "## (%d) Se crea el proceso - Estado: NEW", pcb->pid);
+            log_info(kernel_log, "## (%d) Se crea el proceso - Estado: NEW", pcb->pid);
             break;
 
         case EXIT_SYS:
@@ -20,7 +21,7 @@ void atender_syscall(int socket_consola) {
             pthread_mutex_unlock(&mutex_cola_exit);
             sem_post(&sem_largo_plazo); // Despertar al planificador de largo plazo
 
-            log_info(logger, "Proceso %d finalizado por syscall EXIT", syscall->pid);
+            log_info(kernel_log, "Proceso %d finalizado por syscall EXIT", syscall->pid);
             finalizar_proceso(syscall->pid);
             //loguear_metricas_estado(buscar_pcb_por_pid(syscall->pid));
             break;
@@ -36,7 +37,7 @@ void atender_syscall(int socket_consola) {
         }
 
         default:
-            log_warning(logger, "Syscall desconocida recibida");
+            log_warning(kernel_log, "Syscall desconocida recibida");
             break;
     }
 
@@ -102,21 +103,16 @@ t_syscall* recibir_syscall(int socket_cpu) {
             break;
         }
         case EXIT_SYS: {
-            // Recibir PID
-            memcpy(&syscall->pid, paquete->buffer->stream + offset, sizeof(int));
-            offset += sizeof(int);
+            // Recibir PID ya se recibio
             break;
         }
         case DUMP_MEMORY_SYS: {
-            // Recibir PID
-            memcpy(&syscall->pid, paquete->buffer->stream + offset, sizeof(int));
-            offset += sizeof(int);
+            // Recibir PID ya se recibio
+            
             break;
         }
-            // Solo reciben PID, ya copiado arriba
-            break;
         default:
-            log_error(logger, "Syscall desconocida recibida");
+            log_error(kernel_log, "Syscall desconocida recibida");
             free(syscall);
             syscall = NULL;
             break;
@@ -157,7 +153,7 @@ void finalizar_proceso_por_io(int pid) {
     // Buscar el PCB del proceso en las colas activas
     pcb_t* pcb = buscar_pcb_por_pid(pid);
     if (pcb == NULL) {
-        log_warning(logger, "No se encontró el proceso con PID %d para finalizar.", pid);
+        log_warning(kernel_log, "No se encontró el proceso con PID %d para finalizar.", pid);
         return;
     }
 
@@ -179,8 +175,8 @@ void finalizar_proceso_por_io(int pid) {
     // Loguear métricas si corresponde
     loguear_metricas_estado();  // no hecho todavia
 
-    // Loggear la finalización
-    log_info(logger, "## (%d) Proceso finalizado correctamente.", pid);
+    // kernel_logear la finalización
+    log_info(kernel_log, "## (%d) Proceso finalizado correctamente.", pid);
 
     // Liberar la estructura PCB
     destruir_pcb(pcb);
@@ -221,13 +217,13 @@ void remover_pcb_de_colas(pcb_t* pcb) {
 void manejar_solicitud_io(int pid, char* dispositivo, int duracion, int socket_io) {
     pcb_t* pcb = buscar_pcb_por_pid(pid);
     if (pcb == NULL) {
-        log_warning(logger, "No se encontró el proceso con PID %d para IO.", pid);
+        log_warning(kernel_log, "No se encontró el proceso con PID %d para IO.", pid);
         return;
     }
 
     // 1. Validar que el dispositivo exista
     if (!io_existe(dispositivo)) {
-        log_warning(logger, "Dispositivo IO '%s' no existe. Proceso %d finaliza.", dispositivo, pid);
+        log_warning(kernel_log, "Dispositivo IO '%s' no existe. Proceso %d finaliza.", dispositivo, pid);
         finalizar_proceso_por_io(pid);
         return;
     }
@@ -238,7 +234,7 @@ void manejar_solicitud_io(int pid, char* dispositivo, int duracion, int socket_i
 
     io_encolar_proceso(dispositivo, pcb, duracion);
 
-    log_info(logger, "## (%d) Proceso bloqueado por IO en %s durante %d ms", pid, dispositivo, duracion);
+    log_info(kernel_log, "## (%d) Proceso bloqueado por IO en %s durante %d ms", pid, dispositivo, duracion);
 
     // 3. Si el dispositivo está libre, enviar la petición al módulo IO
     if (io_libre(dispositivo)) {
@@ -355,7 +351,7 @@ void recibir_fin_io(int socket_io) {
     if (pcb) {
         cambiar_estado(pcb, READY);
         sem_post(&sem_corto_plazo); // Despertar al planificador de corto plazo
-        log_info(logger, "## (%d) Proceso desbloqueado por IO en %s", pid, disp->nombre);
+        log_info(kernel_log, "## (%d) Proceso desbloqueado por IO en %s", pid, disp->nombre);
     }
 
     // Marcar el dispositivo como libre y despachar el siguiente
@@ -383,7 +379,7 @@ void inicializar_dispositivo_io(char* nombre, int socket_io) {
     disp->socket_io = socket_io;
     list_add(dispositivos_io, disp);
 
-    // Si hay procesos esperando por este dispositivo, despachar el primero
+    // Si hay procesos esperando por este mismo dispositivo, despachar el primero
     if (!list_is_empty(disp->cola_bloqueados)) {
         io_enviar_peticion(nombre);
     }
@@ -401,7 +397,7 @@ void inicializar_dispositivo_io(char* nombre, int socket_io) {
 
 //         // Si no guardás el request, no podrás saber el PID exacto, pero podrías llevar un registro.
 //         // Como mínimo, logueá el evento:
-//         log_warning(logger, "Desconexión de IO '%s'. Proceso en ejecución pasa a EXIT.", disp->nombre);
+//         log_warning(kernel_log, "Desconexión de IO '%s'. Proceso en ejecución pasa a EXIT.", disp->nombre);
 //         // Si podés, finalizá el proceso.
 //     }
 
@@ -424,7 +420,7 @@ void syscall_dump_memory(int pid) {
     // Crear conexión efímera a Memoria
     int socket_memoria = crear_conexion(IP_MEMORIA, PUERTO_MEMORIA);
     if (socket_memoria == -1) {
-        log_error(logger, "No se pudo conectar a Memoria para DUMP_MEMORY");
+        log_error(kernel_log, "No se pudo conectar a Memoria para DUMP_MEMORY");
         cambiar_estado(buscar_pcb_por_pid(pid), EXIT);
         sem_post(&sem_largo_plazo); // Despertar al planificador de largo plazo
         finalizar_proceso(pid);
@@ -450,11 +446,11 @@ void syscall_dump_memory(int pid) {
     if (respuesta == 1) {
         cambiar_estado(pcb, READY);
         sem_post(&sem_corto_plazo); // Despertar al planificador de corto plazo
-        log_info(logger, "Dump de memoria exitoso para PID=%d", pid);
+        log_info(kernel_log, "Dump de memoria exitoso para PID=%d", pid);
     } else {
         cambiar_estado(pcb, EXIT);
         sem_post(&sem_largo_plazo); // Despertar al planificador de largo plazo
         finalizar_proceso(pid);
-        log_info(logger, "Dump de memoria fallido para PID=%d. Proceso finalizado.", pid);
+        log_info(kernel_log, "Dump de memoria fallido para PID=%d. Proceso finalizado.", pid);
     }
 }

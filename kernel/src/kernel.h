@@ -15,6 +15,7 @@ extern int ALFA;
 extern int ESTIMACION_INICIAL;
 extern int TIEMPO_SUSPENSION;
 extern char* LOG_LEVEL;
+extern t_log* kernel_log;
 
 // Funciones para inicializar log y configuración
 t_log* inicializar_kernel_log(void);
