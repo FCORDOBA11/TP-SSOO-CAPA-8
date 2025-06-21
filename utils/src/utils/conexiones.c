@@ -1,4 +1,4 @@
-#include <utils/hello.h>
+/* #include <utils/hello.h>
 #include <assert.h>
 void enviar_mensaje(char* mensaje, int socket_cliente){
 	t_paquete* paquete = malloc(sizeof(t_paquete));
@@ -97,10 +97,10 @@ void* recibir_buffer(int* size, int socket_cliente){
 		perror("mal buffer");
 		return EXIT_FAILURE;
 	}
-	/*if(recv(socket_cliente, size, sizeof(int), MSG_WAITALL)==-1){
-		perror("no recibio bien");
-		return EXIT_FAILURE;
-	}*/
+	//if(recv(socket_cliente, size, sizeof(int), MSG_WAITALL)==-1){
+	//	perror("no recibio bien");
+	//	return EXIT_FAILURE;
+	//}
 	
 	//buffer = malloc(*size);
 	//recv(socket_cliente, buffer, *size, MSG_WAITALL);
@@ -125,4 +125,4 @@ t_list* recibir_paquete(int socket_cliente){
 	}
 	free(buffer);
 	return valores;
-}
+} */
