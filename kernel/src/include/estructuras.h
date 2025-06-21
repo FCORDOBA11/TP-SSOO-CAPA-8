@@ -10,7 +10,7 @@
 
 //STRUCTURAS
 //---------------------------------------------------------------
-typedef enum {
+/* typedef enum {
 	NEW,
 	READY,
 	BLOCKED,
@@ -26,31 +26,13 @@ typedef struct{
 	int me[7];
 	int mt[7];
 	estado_proceso estado;
-} pcb_t;
-
-typedef enum {
-    NOOP,
-    WRITE,
-    READ,
-    GOTO,
-    IO_SYS,
-    INIT_PROC_SYS,
-    DUMP_MEMORY_SYS,
-    EXIT_SYS
-} instruccion_t;
+} pcb_t; */
 // typedef enum {
 //     INIT_PROC,
 //     //EXIT, // <--- revisar nombre, conflicto con syscall EXIT
 //     IO,
 //     DUMP_MEMORY
 // } syscall_type;
-
-typedef struct {
-    char* nombre_io;
-    int socket_io;
-    t_queue* cola_bloqueados;
-    bool ocupado;
-} dispositivo_io_t;
 
 // typedef struct {
 //     int pid;
@@ -64,11 +46,18 @@ typedef struct {
 //     int duracion;             // IO
 // } t_syscall;
 
-typedef struct {
+/* typedef struct {
     pcb_t* pcb;
     char dispositivo[16];
     int duracion;
-} t_io_request;
+} t_io_request; */
+
+typedef struct {
+    char* nombre_io;
+    int socket_io;
+    t_queue* cola_bloqueados;
+    bool ocupado;
+} dispositivo_io_t;
 
 typedef struct{
 	t_log* logger;

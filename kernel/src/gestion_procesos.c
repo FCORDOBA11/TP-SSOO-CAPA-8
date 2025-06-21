@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <./main.c>
 #include <kernel.h>
+#include "../../utils/src/utils/manejo_pcb.c"
 
 int pid_actual = 0;
 
@@ -15,14 +16,6 @@ pcb_t* crear_proceso() {
     nuevo_proceso->mt = {0,0,0,0,0,0,0};
     nuevo_proceso->tamanio =0 ;
     return nuevo_proceso;
-}
-
-void destruir_pcb(pcb_t* proceso){
-  free(proceso->pc);
-  free(proceso->pid);
-  free(proceso->me);
-  free(proceso->mt);
-  free(proceso->estado);
 }
 
 
