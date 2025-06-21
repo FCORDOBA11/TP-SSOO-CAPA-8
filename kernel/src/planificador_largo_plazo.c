@@ -2,14 +2,16 @@
 #include <unistd.h>
 #include <utils/protocolo.h>
 
+
+
 void esperar_inicio_planificacion() {
     printf("Planificador en STOP. Presione Enter para iniciar...\n");
     getchar();
     printf("Planificador de Largo Plazo iniciado.\n");
 }
 
-bool solicitar_inicio_proceso_memoria(int pid, int tamanio) {
-    int socket_memoria = crear_conexion(logger, IP_MEMORIA, PUERTO_MEMORIA);
+bool solicitar_inicio_proceso_memoria(int pid, int tamanio, argumentos_conexion* args_memoria) {
+    int socket_memoria = crear_conexion(args_memoria->logger, args_memoria->ip, args_memoria->puerto);
 
     t_paquete* paquete = crear_paquete(INIT_PROC_SYS);
     agregar_a_paquete(paquete, &pid, sizeof(int));
@@ -35,6 +37,7 @@ bool menor_tamanio(void* a, void* b) {
 
 void* planificador_largo_plazo(void* _) {
     esperar_inicio_planificacion();
+    argumentos_conexion* args = (argumentos_conexion*) _;
     while (1) {
 
         sem_wait(&sem_largo_plazo);
@@ -43,7 +46,7 @@ void* planificador_largo_plazo(void* _) {
         pthread_mutex_lock(&mutex_cola_susp_ready);
         while (!list_is_empty(cola_susp_ready)) {
             pcb_t* pcb = list_get(cola_susp_ready, 0);
-            if (solicitar_inicio_proceso_memoria(pcb->pid, pcb->tamanio)) {
+            if (solicitar_inicio_proceso_memoria(pcb->pid, pcb->tamanio, args)) {
                 list_remove(cola_susp_ready, 0);
                 cambiar_estado(pcb, READY);
                 sem_post(&sem_corto_plazo);
