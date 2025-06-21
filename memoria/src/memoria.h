@@ -7,6 +7,8 @@
 #include <commons/bitarray.h>
 #include <commons/collections/list.h>
 #include <pthread.h>
+#include "metricas.h"
+
 
 typedef struct{
   int puerto;
@@ -18,6 +20,7 @@ typedef struct{
   int paginas_asign;
   int* marcos_asign;
   char** instrucciones;
+  metricas_proceso* metricas; // Estructura para almacenar métricas del proceso
 } proceso_mem;
 
 extern int PUERTO_MEMORIA;
@@ -32,16 +35,21 @@ extern char* LOG_LEVEL;
 extern char* DUMP_PATH;
 extern char* PATH_INSTRUCCIONES;
 
-t_config* inicializar_config(void);
-t_log* inicializar_log(void);
-
-argumentos_servidor_memoria* cargar_argumentos(t_log* logger, int puerto);
-void* atender_cliente(void* arg);
-
 extern void* espacio_usuario;
 extern t_bitarray* bitmap_marcos;
-extern t_log* logger;
+extern t_log* memoria_logger;
 extern t_list* lista_procesos;
+
+t_config* inicializar_config(void);
+t_log* inicializar_log(void);
+argumentos_servidor_memoria* cargar_argumentos(t_log* logger, int puerto);
+void inicializar_espacio_usuario(void);
+void destruir_espacio_usuario(void);
+void inicializar_estructuras(void);
+void destruir_estructuras(void);
+void* atender_cliente(void* arg);
+
+
 
 /*
 SEMAFOROS
@@ -49,4 +57,4 @@ SEMAFOROS
 
 extern pthread_mutex_t* acc_lista_proc;
 
-#endif MEMORIA_H
+#endif
