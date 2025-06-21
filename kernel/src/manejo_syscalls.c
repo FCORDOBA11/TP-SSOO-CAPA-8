@@ -2,6 +2,7 @@
 #include <unistd.h>
 #include <utils/protocolo.h>
 #include <kernel.h>
+#include "../../utils/src/utils/manejo_pcb.c"
 
 
 void atender_syscall(int socket_consola) {
