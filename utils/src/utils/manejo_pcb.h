@@ -20,6 +20,7 @@ typedef struct{
 	int me[7];
 	int mt[7];
 	estado_proceso estado;
+	int tamanio;
 } pcb_t;
 
 void destruir_pcb(pcb_t* proceso);

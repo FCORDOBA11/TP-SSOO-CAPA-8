@@ -30,25 +30,25 @@ void cambiar_estado(t_pcb* pcb, estado_proceso nuevo_estado) {
     switch (nuevo_estado) {
         case NEW:
             pthread_mutex_lock(&mutex_cola_new);
-            queue_push(cola_new, pcb);
+            list_add(cola_new, pcb);
             pthread_mutex_unlock(&mutex_cola_new);
             break;
 
         case READY:
             pthread_mutex_lock(&mutex_cola_ready);
-            queue_push(cola_ready, pcb);
+            list_add(cola_ready, pcb);
             pthread_mutex_unlock(&mutex_cola_ready);
             break;
 
         case BLOCKED:
             pthread_mutex_lock(&mutex_cola_blocked);
-            queue_push(cola_blocked, pcb);
+            list_add(cola_blocked, pcb);
             pthread_mutex_unlock(&mutex_cola_blocked);
             break;
 
         case EXIT:
             pthread_mutex_lock(&mutex_cola_exit);
-            queue_push(cola_exit, pcb);
+            list_add(cola_exit, pcb);
             pthread_mutex_unlock(&mutex_cola_exit);
             break;
 
