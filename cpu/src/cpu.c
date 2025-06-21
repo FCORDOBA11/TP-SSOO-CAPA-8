@@ -1,10 +1,5 @@
-#include "utils/hello.h"
-#include "utils/protocolo.h"
-#include <stdio.h>
-#include <stdlib.h>
-#include <commons/config.h>
-#include <commons/log.h>
 #include "cpu.h"
+#include "../../utils/src/utils/manejo_pcb.c"
 
 char* IP_MEMORIA;
 int PUERTO_MEMORIA = 0;
@@ -53,16 +48,6 @@ t_config* inicializar_cpu_config(void) {
   return cpu_config;
 }
 
-argumentos_conexion* cargar_argumentos(char* ip, t_log* logger, int  puerto, char* identificador, char* nombre_conexion) {
-  argumentos_conexion* argumentos = malloc(sizeof(argumentos_conexion));
-  argumentos->ip = ip;
-  argumentos->logger = logger;
-  argumentos->puerto = puerto;
-  argumentos->identificador = identificador;
-  argumentos->nombre_conexion = nombre_conexion;
-  return argumentos;
-}
-
 void* conectar_kernel_dispatch(void* args) {
   argumentos_conexion* data = (argumentos_conexion*)args;
   
@@ -104,7 +89,7 @@ void* conectar_kernel_dispatch(void* args) {
 
     // FASE EXECUTE
     // solo para READ/WRITE
-    ejecutar_instruccion(instruccion_decodificada, socket_memoria, pcb, data);
+    bool modificar_pc = ejecutar_instruccion(instruccion_decodificada, socket_memoria, socket_dispatch, pcb, data);
 
     // CHEQUEAR INTERRUPCIONES
     pthread_mutex_lock(&mutex_interrupcion);
@@ -140,13 +125,14 @@ void* conectar_kernel_dispatch(void* args) {
   pthread_exit(NULL);
 }
 
-void* ejecutar_instruccion(instruccion_decodificada_t* inst_dec, int* socket_memoria, pcb_t* pcb, argumentos_conexion* data) {
+bool ejecutar_instruccion(instruccion_decodificada_t* inst_dec, int* socket_memoria, int socket_dispatch, pcb_t* pcb, argumentos_conexion* data) {
 
   char* argumentos_str = formatear_argumentos(inst_dec);
   log_info(data->logger, "## PID: %d - Ejecutando: %s - <PARAMETROS>", pcb->pid, instruccion_a_string(inst_dec->tipo_instruccion), argumentos_str);
   free(argumentos_str);
 
   bool modificar_pc = true;
+  mensaje_memoria_t respuesta;
   switch (inst_dec->tipo_instruccion) {
     // --------- INSTRUCCIONES NORMALES ---------- // 
     case NOOP:
@@ -154,7 +140,7 @@ void* ejecutar_instruccion(instruccion_decodificada_t* inst_dec, int* socket_mem
       break;
 
     case WRITE:
-      mensaje_memoria_t respuesta = ejecutar_write(inst_dec, socket_memoria, pcb);
+      respuesta = ejecutar_write(inst_dec, socket_memoria, pcb);
 
       if (respuesta.tipo == MEM_OK) {
         log_info(data->logger, "Escritura exitosa");
@@ -166,7 +152,7 @@ void* ejecutar_instruccion(instruccion_decodificada_t* inst_dec, int* socket_mem
       break;
 
     case READ:
-      mensaje_memoria_t respuesta = ejecutar_read(inst_dec, socket_memoria, pcb);
+      respuesta = ejecutar_read(inst_dec, socket_memoria, pcb);
 
       if (respuesta.tipo == MEM_OK) {
         log_info(data->logger, "Datos leídos: %.*s", respuesta.tamanio, respuesta.datos);
@@ -194,7 +180,7 @@ void* ejecutar_instruccion(instruccion_decodificada_t* inst_dec, int* socket_mem
 
     case EXIT_SYS:
       // ENVIAR TIPO PRIMERO
-      send(socket_dispatch, &(inst_dec->tipo_instruccion), sizeof(instruccion_t), 0);
+      send(socket_dispatch, &(inst_dec->tipo_instruccion), sizeof(op_code), 0);
       send(socket_dispatch, &(pcb->pid), sizeof(int), 0);
 
       break;
@@ -202,6 +188,8 @@ void* ejecutar_instruccion(instruccion_decodificada_t* inst_dec, int* socket_mem
     default:
       log_error(data->logger, "Instrucción inválida");
   }
+
+  return modificar_pc;
 }
 
 mensaje_memoria_t ejecutar_write(instruccion_decodificada_t* inst_dec, int* socket_memoria, pcb_t* pcb) {
@@ -292,7 +280,7 @@ instruccion_decodificada_t* decodificar_instruccion(const char* instruccion_reci
   return instruccion;
 }
 
-instruccion_t instruccion_string_a_enum(char* instruccion_string) {
+op_code instruccion_string_a_enum(char* instruccion_string) {
   if (strcmp(instruccion_string, "NOOP") == 0) return NOOP;
   if (strcmp(instruccion_string, "WRITE") == 0) return WRITE;
   if (strcmp(instruccion_string, "READ") == 0) return READ;
@@ -304,7 +292,7 @@ instruccion_t instruccion_string_a_enum(char* instruccion_string) {
   return INVALID_INSTRUCTION;
 }
 
-char* instruccion_a_string(instruccion_t tipo) {
+char* instruccion_a_string(op_code tipo) {
   switch (tipo) {
     case NOOP: return "NOOP";
     case WRITE: return "WRITE";
@@ -319,7 +307,7 @@ char* instruccion_a_string(instruccion_t tipo) {
 }
 
 void mandar_instruccion_a_cpu(instruccion_decodificada_t* instruccion, int modulo) {
-  t_paquete* paquete = crear_paquete(INSTRUCCION);
+  t_paquete* paquete = crear_paquete(DUMP_MEMORY_SYS);
   empaquetar_instruccion(paquete, instruccion);
   enviar_paquete(paquete, modulo);
   eliminar_paquete(paquete);
@@ -327,7 +315,7 @@ void mandar_instruccion_a_cpu(instruccion_decodificada_t* instruccion, int modul
 }
 
 void empaquetar_instruccion(t_paquete* paquete, instruccion_decodificada_t* instruccion) {
-  agregar_a_paquete(paquete, &(instruccion->tipo_instruccion), sizeof(instruccion_t));
+  agregar_a_paquete(paquete, &(instruccion->tipo_instruccion), sizeof(op_code));
   agregar_a_paquete(paquete, &(instruccion->cantidad_argumentos), sizeof(int));
   for (int i = 0; i < instruccion->cantidad_argumentos; i++) {
     int arg_len = strlen(instruccion->argumentos[i]) + 1;
