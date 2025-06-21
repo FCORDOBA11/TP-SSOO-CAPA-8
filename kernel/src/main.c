@@ -1,5 +1,4 @@
 #include "kernel.h"
-#include <utils/hello.h>
 #include <arpa/inet.h>
 #include <sys/socket.h>
 #include <commons/config.h>
@@ -56,10 +55,13 @@ int main(int argc, char* argv[]) {
     //     mover_a_ready(proceso);
     // }
     
-    pthread_t hilo_memoria;
-    argumentos_conexiones* memoria = cargar_memoria(IP_MEMORIA,kernel_log,PUERTO_MEMORIA);
-    pthread_create(&hilo_memoria,NULL, conectarconmemoria, argumentos_memoria);
+    //LAS CONEXIONES A MEMORIA SON EFIMERAS. AKA: SE CREAN SOLO POR DEMANDA
+    //ESTO NO SE NECESITA
+    /* pthread_t hilo_memoria;
+    pthread_create(&hilo_memoria,NULL, conectarconmemoria, argumentos_memoria); */
     
+    argumentos_conexion* memoria = cargar_argumentos(IP_MEMORIA,kernel_log,PUERTO_MEMORIA, "", "CONEXION_MEMORIA");
+
     pthread_t hilo_dispatch;
     argumentos_conexiones* dispatch = cargar_argumentos(kernel_log,PUERTO_ESCUCHA_DISPATCH);
     pthread_create(&hilo_dispatch,NULL, crear_hilo_modulo,dispatch);
@@ -72,7 +74,7 @@ int main(int argc, char* argv[]) {
     argumentos_conexiones* IO = cargar_argumentos(kernel_log,PUERTO_ESCUCHA_IO);
     pthread_create(&hilo_IO, NULL, crear_hilo_modulo,IO);
 
-    pthread_join(hilo_memoria,NULL);
+    /* pthread_join(hilo_memoria,NULL); */
     pthread_join(hilo_interrupt,NULL);
     pthread_join(hilo_dispatch,NULL);
     pthread_join(hilo_IO,NULL);
@@ -157,7 +159,7 @@ int main(int argc, char* argv[]) {
 
 //     return socket_io;
 // };
-argumentos_conexiones* cargar_argumentos(char* ip,t_log* logger, int  puerto){
+/* argumentos_conexiones* cargar_argumentos(char* ip,t_log* logger, int  puerto){
     argumentos_conexiones* data = malloc(sizeof(argumentos_conexiones));
     data->logger = logger;
     data->puerto = puerto;
@@ -165,12 +167,12 @@ argumentos_conexiones* cargar_argumentos(char* ip,t_log* logger, int  puerto){
 }
 
 argumentos_memoria* cargar_memoria(char* ip,t_log* logger, int  puerto){
-    argumentos_conexiones* data = malloc(sizeof(argumentos_memoria);
+    argumentos_conexiones* data = malloc(sizeof(argumentos_memoria));
     data->ip= ip;
     data->logger = logger;
     data->puerto = puerto;
     return data;
-}
+} */
 
 void* crear_hilo_modulo(void* arg){
     argumentos_conexiones* args = (argumentos_conexiones*) arg;

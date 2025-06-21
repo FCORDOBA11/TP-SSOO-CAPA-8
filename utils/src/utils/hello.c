@@ -1,10 +1,14 @@
 #include <utils/hello.h>
 
-void saludar(char* quien) {
-    printf("Hola desde %s!!\n", quien);
-};
-#include <utils/hello.h>
-
+argumentos_conexion* cargar_argumentos(char* ip, t_log* logger, int  puerto, char* identificador, char* nombre_conexion) {
+  argumentos_conexion* argumentos = malloc(sizeof(argumentos_conexion));
+  argumentos->ip = ip;
+  argumentos->logger = logger;
+  argumentos->puerto = puerto;
+  argumentos->identificador = identificador;
+  argumentos->nombre_conexion = nombre_conexion;
+  return argumentos;
+}
 
 int iniciar_servidor(t_log* logger, int puerto){
 	int socket_servidor;

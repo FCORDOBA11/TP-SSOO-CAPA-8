@@ -1,6 +1,7 @@
 #ifndef KERNEL_H
 #define KERNEL_H
 
+#include "utils/hello.h"
 #include <commons/config.h>
 #include <commons/log.h>
 

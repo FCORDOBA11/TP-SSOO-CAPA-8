@@ -1,13 +1,12 @@
 #include "protocolo.h"
-#include <utils/hello.h>
 
-void mandar_proceso_a_cpu(pcb_t* proceso, int modulo){
+/* void mandar_proceso_a_cpu(pcb_t* proceso, int modulo){
     t_paquete* paquete = crear_paquete(PROCESO);
     empaquetar_proceso_ejecucion(paquete,proceso);
     enviar_paquete(paquete, modulo);
     eliminar_paquete(paquete);    
     return;
-}
+} */
 
 void empaquetar_proceso_ejecucion(t_paquete* paquete, pcb_t* proceso){
     int i;
@@ -22,12 +21,6 @@ void empaquetar_proceso_ejecucion(t_paquete* paquete, pcb_t* proceso){
     agregar_a_paquete(paquete, &(proceso->estado), sizeof(estado_proceso));
     return;
 }
-//recibir paquete
-//actualizar pb
-//antes de reci 
-/*pid_y_pc* datos = desempaquetar_pid_y_pc(paquete);
-printf("Recibí pid=%d, pc=%d\n", datos->pid, datos->pc);
-free(datos);*/
 
 pcb_t* desempaquetar_pcb_t(t_paquete* paquete) {
     pcb_t* proceso = malloc(sizeof(pcb_t));
@@ -50,11 +43,6 @@ pcb_t* desempaquetar_pcb_t(t_paquete* paquete) {
     eliminar_paquete(paquete);
     return proceso;
 }
-// opcode recibir oppa
- ////
-/*kernel*/
-//mandar_prceso_a_cpu(proceso, cpu);
-
 
 t_paquete* crear_paquete(op_code codigo_op) {
     t_paquete* paquete = malloc(sizeof(t_paquete));
@@ -86,6 +74,12 @@ void enviar_paquete(t_paquete* paquete, int socket_cliente) {
     free(a_enviar);
 }
 
+void eliminar_paquete(t_paquete* paquete) {
+    free(paquete->buffer->stream);
+    free(paquete->buffer);
+    free(paquete);
+}
+
 t_paquete* recibir_paquete_generico(int socket_cliente) {
     op_code codigo_op;
     int size;
@@ -107,8 +101,3 @@ t_paquete* recibir_paquete_generico(int socket_cliente) {
     return paquete;
 }
 
-void eliminar_paquete(t_paquete* paquete) {
-    free(paquete->buffer->stream);
-    free(paquete->buffer);
-    free(paquete);
-}
