@@ -1,17 +1,30 @@
 #include "./include/estructuras.h"
 #include <unistd.h>
 #include <utils/protocolo.h>
+extern char* ALGORITMO_CORTO_PLAZO;
+extern char* ALGORITMO_INGRESO_A_READY;
+extern char* IP_MEMORIA;
+extern int PUERTO_MEMORIA;
 
-
-
+extern sem_t sem_largo_plazo;
+extern sem_t sem_corto_plazo;
+extern pthread_mutex_t mutex_cola_new;
+extern pthread_mutex_t mutex_cola_ready;
+extern pthread_mutex_t mutex_cola_exec;
+extern pthread_mutex_t mutex_cola_blocked;
+extern pthread_mutex_t mutex_cola_exit;
+extern pthread_mutex_t mutex_cola_io;
+extern pthread_mutex_t mutex_cola_susp_ready;
+extern t_list* cola_susp_ready;
+extern t_log* kernel_log;
 void esperar_inicio_planificacion() {
     printf("Planificador en STOP. Presione Enter para iniciar...\n");
     getchar();
     printf("Planificador de Largo Plazo iniciado.\n");
 }
 
-bool solicitar_inicio_proceso_memoria(int pid, int tamanio, argumentos_conexion* args_memoria) {
-    int socket_memoria = crear_conexion(args_memoria->logger, args_memoria->ip, args_memoria->puerto);
+bool solicitar_inicio_proceso_memoria(int pid, int tamanio) {
+    int socket_memoria = crear_conexion(kernel_log, IP_MEMORIA, PUERTO_MEMORIA);
 
     t_paquete* paquete = crear_paquete(INIT_PROC_SYS);
     agregar_a_paquete(paquete, &pid, sizeof(int));
@@ -37,7 +50,7 @@ bool menor_tamanio(void* a, void* b) {
 
 void* planificador_largo_plazo(void* _) {
     esperar_inicio_planificacion();
-    argumentos_conexion* args = (argumentos_conexion*) _;
+    //argumentos_conexion* args = (argumentos_conexion*) _;
     while (1) {
 
         sem_wait(&sem_largo_plazo);
@@ -46,11 +59,11 @@ void* planificador_largo_plazo(void* _) {
         pthread_mutex_lock(&mutex_cola_susp_ready);
         while (!list_is_empty(cola_susp_ready)) {
             pcb_t* pcb = list_get(cola_susp_ready, 0);
-            if (solicitar_inicio_proceso_memoria(pcb->pid, pcb->tamanio, args)) {
+            if (solicitar_inicio_proceso_memoria(pcb->pid, pcb->tamanio)) {
                 list_remove(cola_susp_ready, 0);
                 cambiar_estado(pcb, READY);
                 sem_post(&sem_corto_plazo);
-                log_info(logger, "Proceso %d pasó de SUSP READY a READY", pcb->pid);
+                log_info(kernel_log, "Proceso %d pasó de SUSP READY a READY", pcb->pid);
             } else {
                 break;
             }
@@ -59,19 +72,19 @@ void* planificador_largo_plazo(void* _) {
 
         // NEW
         pthread_mutex_lock(&mutex_cola_new);
-        if (algoritmo_lp == FIFO) {
+        if (strcmp(ALGORITMO_INGRESO_A_READY,"FIFO")==0) {
             while (!list_is_empty(cola_new)) {
                 pcb_t* pcb = list_get(cola_new, 0);
                 if (solicitar_inicio_proceso_memoria(pcb->pid, pcb->tamanio)) {
                     list_remove(cola_new, 0);
                     cambiar_estado(pcb, READY);
                     sem_post(&sem_corto_plazo);
-                    log_info(logger, "Proceso %d pasó de NEW a READY", pcb->pid);
+                    log_info(kernel_log, "Proceso %d pasó de NEW a READY", pcb->pid);
                 } else {
                     break;
                 }
             }
-        } else if (algoritmo_lp == PMCP) {
+        } else if (strcmp(ALGORITMO_INGRESO_A_READY,"PMCP")==0) {
             list_sort(cola_new, menor_tamanio);
             int i = 0;
             while (i < list_size(cola_new)) {
@@ -79,7 +92,8 @@ void* planificador_largo_plazo(void* _) {
                 if (solicitar_inicio_proceso_memoria(pcb->pid, pcb->tamanio)) {
                     list_remove(cola_new, i);
                     cambiar_estado(pcb, READY);
-                    log_info(logger, "Proceso %d pasó de NEW a READY", pcb->pid);
+                    sem_post(&sem_corto_plazo);
+                    log_info(kernel_log, "Proceso %d pasó de NEW a READY", pcb->pid);
                     // No incrementes i porque la lista se achicó
                 } else {
                     i++;

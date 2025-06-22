@@ -81,27 +81,30 @@ typedef struct {
     int duracion;          // en milisegundos, solo si es IO
 } t_respuesta_cpu;
 
-extern t_list* cola_new;
-extern t_list* cola_ready;
-extern t_list* cola_exec;
-extern t_list* cola_blocked;
-extern t_list* cola_exit;
-extern t_queue* cola_io;
-extern t_list* dispositivos_io;
+t_list* cola_new;
+t_list* cola_ready;
+t_list* cola_exec;
+t_list* cola_susp_ready;
+t_list* cola_blocked;
+t_list* cola_exit;
+t_list* cola_io;
+t_list* dispositivos_io;
 //-----------------------------------------------------------------
 
 //SEMAFOROS
 //-------------------------------------------------------------------------
-extern pthread_mutex_t mutex_cola_new;
-extern pthread_mutex_t mutex_cola_ready;
-extern pthread_mutex_t mutex_cola_exec;
-extern pthread_mutex_t mutex_cola_blocked;
-extern pthread_mutex_t mutex_cola_exit;
-extern pthread_mutex_t mutex_cola_io;
+pthread_mutex_t mutex_cola_new;
+pthread_mutex_t mutex_cola_ready;
+pthread_mutex_t mutex_cola_exec;
+pthread_mutex_t mutex_cola_blocked;
+pthread_mutex_t mutex_cola_susp_ready;
+pthread_mutex_t mutex_cola_exit;
+pthread_mutex_t mutex_cola_io;
 
-extern sem_t sem_procesos_en_ready;
-extern sem_t sem_procesos_en_new;
-extern sem_t multiprogramacion_disponible;
+sem_t sem_largo_plazo;
+sem_t sem_corto_plazo;
+
+t_log* kernel_log;
 //----------------------------------------------------------------------------
 
 #endif

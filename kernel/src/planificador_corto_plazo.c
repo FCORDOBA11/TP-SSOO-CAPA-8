@@ -37,7 +37,7 @@ void* planificador_corto_plazo(void* _) {
         log_info(logger, "## (%d) Pasa del estado READY al estado EXEC", pcb->pid);
 
         // Enviar PCB a la CPU
-        enviar_pcb_a_cpu(pcb);
+        enviar_pcb_a_cpu(pcb,soketcpu);
 
         // Esperar respuesta de la CPU (manejo de syscalls en manejo_syscalls.c)
         t_respuesta_cpu* respuesta = recibir_syscall(socket_dispatch_cpu);

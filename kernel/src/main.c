@@ -1,4 +1,5 @@
 #include "kernel.h"
+#include "../src/include/estructuras.h"
 #include <arpa/inet.h>
 #include <sys/socket.h>
 #include <commons/config.h>
@@ -9,7 +10,8 @@
 #include <netinet/in.h>
 #include <unistd.h>
 #include <netdb.h>
-
+extern sem_t sem_largo_plazo;
+extern sem_t sem_corto_plazo;
 // int conectar(char* ip, int puerto);
 void* conectarconmemoria(void* args);
 
@@ -42,8 +44,8 @@ int main(int argc, char* argv[]) {
     pthread_mutex_init(&mutex_cola_exit, NULL);
     pthread_mutex_init(&mutex_cola_io, NULL);
     //inicializar semaforos
-    sem_init(&sem_procesos_en_ready, 0, 0);
-    sem_init(&sem_multiprogramacion, 0,0);
+    sem_init(&sem_corto_plazo, 0, 0);
+    sem_init(&sem_largo_plazo, 0,0);
 
     //crear hilos de planificacion
     pthread_t hilo_planificador;

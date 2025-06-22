@@ -24,5 +24,5 @@ typedef struct{
 } pcb_t;
 
 void destruir_pcb(pcb_t* proceso);
-
+void cambiar_estado(pcb_t* pcb, estado_proceso nuevo_estado);
 #endif 
