@@ -4,19 +4,43 @@
 #include <kernel.h>
 #include <commons/config.h>
 #include <commons/log.h>
+#include <semaphore.h>
 
-extern char* IP_MEMORIA;
-extern int PUERTO_MEMORIA = 0;
-extern int PUERTO_ESCUCHA_DISPATCH = 0;
-extern int PUERTO_ESCUCHA_INTERRUPT = 0;
-extern int PUERTO_ESCUCHA_IO = 0;
-extern char* ALGORITMO_CORTO_PLAZO;
-extern char* ALGORITMO_INGRESO_A_READY;
-extern int ALFA = 0;
-extern int ESTIMACION_INICIA = 0;
-extern int TIEMPO_SUSPENSION = 0;
-extern char* LOG_LEVEL;
+ char* IP_MEMORIA;
+ int PUERTO_MEMORIA;
+ int PUERTO_ESCUCHA_DISPATCH;
+ int PUERTO_ESCUCHA_INTERRUPT;
+ int PUERTO_ESCUCHA_IO;
+ char* ALGORITMO_CORTO_PLAZO;
+ char* ALGORITMO_INGRESO_A_READY;
+ int ALFA;
+ int ESTIMACION_INICIA;
+ int TIEMPO_SUSPENSION;
+ char* LOG_LEVEL;
 
+t_list* cola_new;
+t_list* cola_ready;
+t_list* cola_exec;
+t_list* cola_susp_ready;
+t_list* cola_susp_blocked;
+t_list* cola_blocked;
+t_list* cola_exit;
+t_list* cola_io;
+t_list* dispositivos_io;
+
+pthread_mutex_t mutex_cola_new;
+pthread_mutex_t mutex_cola_ready;
+pthread_mutex_t mutex_cola_exec;
+pthread_mutex_t mutex_cola_blocked;
+pthread_mutex_t mutex_cola_susp_blocked;
+pthread_mutex_t mutex_cola_susp_ready;
+pthread_mutex_t mutex_cola_exit;
+pthread_mutex_t mutex_cola_io;
+pthread_mutex_t mutex_dispositivos_io;
+
+sem_t sem_largo_plazo;
+sem_t sem_corto_plazo;
+t_log* kernel_log;
 
 t_log* inicializar_kernel_log(void){
   kernel_log = log_create("kernel.log", "KERNEL", true, LOG_LEVEL_INFO);
@@ -30,7 +54,7 @@ t_log* inicializar_kernel_log(void){
 }
 
 t_config* inicializar_kernel_config(void) {
-  t_config* kernel_config = config_create("kernel.config");
+  t_config* kernel_config = config_create("../kernel.config");
 
   if (kernel_config == NULL) {
     perror("ERROR - NO HAY CONFIG");
@@ -48,3 +72,4 @@ t_config* inicializar_kernel_config(void) {
 
   return kernel_config;
 }
+

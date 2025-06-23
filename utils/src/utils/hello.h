@@ -14,7 +14,7 @@
 #include <netinet/in.h>
 #include <unistd.h>
 #include <netdb.h>
-#include "../../kernel/src/include/estructuras.h"
+// #include "../../kernel/src/include/estructuras.h"
 
 typedef struct {
   char* ip;
