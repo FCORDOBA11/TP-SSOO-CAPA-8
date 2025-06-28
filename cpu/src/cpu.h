@@ -17,10 +17,20 @@ extern int ENTRADAS_CACHE;
 extern char* REEMPLAZO_CACHE;
 extern int RETARDO_CACHE;
 extern char* LOG_LEVEL;
+extern entrada_tlb_t* TLB;
+extern int ENTRADAS_TLB;
 
 #define MAX_ARGS 3
 #define MAX_ARG_LENGTH 64
 #define MAX_LINEA 256
+#define MAX_TLB_ENTRADAS 32
+
+typedef struct {
+  int pagina;
+  int marco;
+  uint64_t timestamp; // Para LRU
+  bool valido;
+} entrada_tlb_t;
 
 /* typedef enum {
   NOOP,
@@ -56,6 +66,12 @@ typedef struct instruccion_decodificada{
   char argumentos[MAX_ARGS][MAX_ARG_LENGTH]; // Array con los argumentos
 } instruccion_decodificada_t;
 
+// Estructura para pid pc
+typedef struct{
+  int pid;
+  int pc;
+} pc_pid_proceso_t;
+
 // Funciones de inicialización de configs y conexiones
 t_log* inicializar_cpu_log(char* identificador_cpu);
 t_config* inicializar_cpu_config(void);
@@ -79,6 +95,9 @@ char* instruccion_a_string(op_code tipo);
 
 char* formatear_argumentos(instruccion_decodificada_t* instruccion);
 
+// recibir PID PC
+pc_pid_proceso_t* recibir_pc_pid(int socket, argumentos_conexion* data)
+
 //ejecución de instrucciones
 bool ejecutar_instruccion(instruccion_decodificada_t* inst_dec, int* socket_memoria, int socket_dispatch, pcb_t* pcb, argumentos_conexion* data);
 mensaje_memoria_t ejecutar_write(instruccion_decodificada_t* inst_dec, int* socket_memoria, pcb_t* pcb);
@@ -87,5 +106,11 @@ mensaje_memoria_t ejecutar_read(instruccion_decodificada_t* inst_dec, int* socke
 // MANEJO DE PAQUETES
 void empaquetar_instruccion(t_paquete* paquete, instruccion_decodificada_t* instruccion);
 instruccion_decodificada_t* decodificar_instruccion(const char* instruccion_recibida);
+
+// Traduccion de direcciones
+typedef struct{
+  int marco;
+  int desplazamiento;
+} direccion_fisica_t;
 
 #endif
