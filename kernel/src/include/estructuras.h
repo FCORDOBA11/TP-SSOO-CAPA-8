@@ -96,6 +96,7 @@ extern t_log* kernel_log;
 
 //
 void* planificador_corto_plazo(void* _);
+void* mediano_plazo(pcb_t* pcb);
 void inicializar_dispositivo_io(char* nombre, int socket_io);
 void syscall_dump_memory(int pid);
 dispositivo_io_t* buscar_dispositivo_por_socket(int socket_io);

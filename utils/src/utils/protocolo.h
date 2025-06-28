@@ -21,6 +21,7 @@ typedef enum {
     GOTO,
     IO_SYS,
     INIT_PROC_SYS,
+    SUSPEND_PROC,
     DUMP_MEMORY_SYS,
     EXIT_SYS,
     INVALID_INSTRUCTION,

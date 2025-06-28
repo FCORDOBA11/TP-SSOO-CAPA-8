@@ -369,6 +369,7 @@ void io_fin_operacion(char* nombre) {
     }
 }
 
+
 void recibir_fin_io(int socket_io) {
     t_paquete* paquete = recibir_paquete_generico(socket_io);
     if (!paquete) return;

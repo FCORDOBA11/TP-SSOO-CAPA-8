@@ -3,6 +3,7 @@
 
 #include <stdlib.h>
 #include <stdio.h>
+#include <commons/temporal.h>
 
 typedef enum {
 	NEW,
@@ -18,7 +19,7 @@ typedef struct{
 	int pid;
 	int pc;
 	int me[7];
-	int mt[7];//pasar a timaerh
+	t_temporal* mt[7];//pasar a timaerh
 	estado_proceso estado;
 	int tamanio;
 	int tiempo_io;

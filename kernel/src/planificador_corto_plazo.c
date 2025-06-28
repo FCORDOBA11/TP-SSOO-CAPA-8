@@ -2,6 +2,7 @@
 #include <unistd.h>
 extern char* ALGORITMO_CORTO_PLAZO;
 
+
 void* planificador_corto_plazo(void* _){
     return NULL;
 }
@@ -63,3 +64,4 @@ void enviar_pcb_a_cpu(pcb_t* pcb) {
     enviar_paquete(paquete, socket_dispatch_cpu);
     eliminar_paquete(paquete);
 }*/
+

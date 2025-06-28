@@ -29,4 +29,6 @@ extern t_log* kernel_log;
 t_log* inicializar_kernel_log(void);
 t_config* inicializar_kernel_config(void);
 bool solicitar_inicio_proceso_memoria(int pid, int tamanio);
+bool solicitar_supencion_proceso_memoria(int pid);
+
 #endif

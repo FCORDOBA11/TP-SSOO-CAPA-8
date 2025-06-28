@@ -5,6 +5,7 @@ extern char* ALGORITMO_CORTO_PLAZO;
 extern char* ALGORITMO_INGRESO_A_READY;
 extern char* IP_MEMORIA;
 extern int PUERTO_MEMORIA;
+extern int TIEMPO_SUSPENSION;
 
 extern sem_t sem_largo_plazo;
 extern sem_t sem_corto_plazo;
@@ -39,7 +40,21 @@ bool solicitar_inicio_proceso_memoria(int pid, int tamanio) {
 
     return respuesta == 1;
 }
+bool solicitar_supencion_proceso_memoria(int pid) {
+    int socket_memoria = crear_conexion(kernel_log, IP_MEMORIA, PUERTO_MEMORIA);
 
+    t_paquete* paquete = crear_paquete(SUSPEND_PROC);
+    agregar_a_paquete(paquete, &pid, sizeof(int));
+    enviar_paquete(paquete, socket_memoria);
+
+    int respuesta = 0;
+    recv(socket_memoria, &respuesta, sizeof(int), MSG_WAITALL);
+
+    eliminar_paquete(paquete);
+    close(socket_memoria);
+
+    return respuesta == 1;
+}
 
 bool menor_tamanio(void* a, void* b) {
     pcb_t* pcb_a = (pcb_t*)a;
@@ -103,5 +118,16 @@ void* planificador_largo_plazo(void* _) {
         pthread_mutex_unlock(&mutex_cola_new);
 
     }
+    return NULL;
+}
+
+void* mediano_plazo(pcb_t* pcb){
+    sleep(TIEMPO_SUSPENSION);
+    if(pcb->estado==BLOCKED){
+        cambiar_estado(pcb,SUSP_BLOKED);
+        solicitar_supencion_proceso_memoria(pcb->pid);
+        sem_post(&sem_largo_plazo);
+    }
+
     return NULL;
 }

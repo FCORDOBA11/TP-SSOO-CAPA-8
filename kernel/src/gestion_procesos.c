@@ -13,6 +13,11 @@ pcb_t* crear_pcb(int tamanio) {
     nuevo_proceso->pc =0;
     memset(nuevo_proceso->me, 0, sizeof(nuevo_proceso->me));
     memset(nuevo_proceso->mt, 0, sizeof(nuevo_proceso->mt));
+    for(int i=1;i<7;i++){
+        nuevo_proceso->mt[i]=temporal_create();
+        temporal_stop(nuevo_proceso->mt[i]);
+    }
+    nuevo_proceso->mt[NEW]=temporal_create();
     nuevo_proceso->tamanio = tamanio;
     return nuevo_proceso;
 }
@@ -38,6 +43,8 @@ void cambiar_estado(pcb_t* pcb, estado_proceso nuevo_estado) {
             estado_proceso_a_string(nuevo_estado));
     pcb->estado = nuevo_estado;
     pcb->me[nuevo_estado]++;
+    temporal_stop(pcb->mt[pcb->estado]);
+    temporal_resume(pcb->mt[nuevo_estado]);
       // Encolar en la nueva cola
     switch (nuevo_estado) {
         case NEW:
