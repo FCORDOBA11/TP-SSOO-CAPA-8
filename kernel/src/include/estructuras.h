@@ -1,50 +1,23 @@
 #ifndef ESTRUCTURAS_HILOS
 #define ESTRUCTURAS_HILOS
-
 #include <pthread.h>
 #include <semaphore.h>
 #include <commons/collections/list.h>
 #include <commons/log.h>
 #include <commons/collections/queue.h>
+#include <stdbool.h>
+#include <../../utils/src/utils/protocolo.h>
+#include <../../utils/src/utils/manejo_pcb.h>
+
+
+
+
 
 
 //STRUCTURAS
 //---------------------------------------------------------------
-/* typedef enum {
-	NEW,
-	READY,
-	BLOCKED,
-	EXEC,
-	EXIT, // <--- revisar nombre, conflicto con syscall EXIT
-	SUSP_BLOKED,
-	SUSP_READY
-} estado_proceso;
 
-typedef struct{
-	int pid;
-	int pc;
-	int me[7];
-	int mt[7];
-	estado_proceso estado;
-} pcb_t; */
-// typedef enum {
-//     INIT_PROC,
-//     //EXIT, // <--- revisar nombre, conflicto con syscall EXIT
-//     IO,
-//     DUMP_MEMORY
-// } syscall_type;
 
-// typedef struct {
-//     int pid;
-//     syscall_type tipo;
-
-//     // Parámetros opcionales según la syscall
-//     char* nombre_archivo;     // INIT_PROC
-//     int tamanio;              // INIT_PROC
-
-//     char* dispositivo;        // IO
-//     int duracion;             // IO
-// } t_syscall;
 
 /* typedef struct {
     pcb_t* pcb;
@@ -53,9 +26,9 @@ typedef struct{
 } t_io_request; */
 
 typedef struct {
-    char* nombre_io;
+    char* nombre;
     int socket_io;
-    t_queue* cola_bloqueados;
+    t_list* cola_bloqueados;
     bool ocupado;
 } dispositivo_io_t;
 
@@ -81,12 +54,26 @@ typedef struct {
     int duracion;          // en milisegundos, solo si es IO
 } t_respuesta_cpu;
 
+typedef struct {
+    int pid;
+    op_code tipo;
+
+    // Parámetros opcionales según la syscall
+    char* nombre_archivo;     // INIT_PROC
+    int tamanio;              // INIT_PROC
+
+     char* dispositivo;        // IO
+    int duracion;             // IO
+} t_syscall; 
+
 extern t_list* cola_new;
 extern t_list* cola_ready;
 extern t_list* cola_exec;
+extern t_list* cola_susp_ready;
+extern t_list* cola_susp_blocked;
 extern t_list* cola_blocked;
 extern t_list* cola_exit;
-extern t_queue* cola_io;
+extern t_list* cola_io;
 extern t_list* dispositivos_io;
 //-----------------------------------------------------------------
 
@@ -96,12 +83,38 @@ extern pthread_mutex_t mutex_cola_new;
 extern pthread_mutex_t mutex_cola_ready;
 extern pthread_mutex_t mutex_cola_exec;
 extern pthread_mutex_t mutex_cola_blocked;
+extern pthread_mutex_t mutex_cola_susp_blocked;
+extern pthread_mutex_t mutex_cola_susp_ready;
 extern pthread_mutex_t mutex_cola_exit;
 extern pthread_mutex_t mutex_cola_io;
+extern pthread_mutex_t mutex_dispositivos_io;
 
-extern sem_t sem_procesos_en_ready;
-extern sem_t sem_procesos_en_new;
-extern sem_t multiprogramacion_disponible;
+extern sem_t sem_largo_plazo;
+extern sem_t sem_corto_plazo;
+
+extern t_log* kernel_log;
+
+//
+void* planificador_corto_plazo(void* _);
+void* mediano_plazo(pcb_t* pcb);
+void inicializar_dispositivo_io(char* nombre, int socket_io);
+void syscall_dump_memory(int pid);
+dispositivo_io_t* buscar_dispositivo_por_socket(int socket_io);
+void recibir_fin_io(int socket_io);
+bool io_libre(char* dispositivo);
+bool io_existe(char* dispositivo);
+void io_enviar_peticion(char* nombre);
+void io_encolar_proceso(char* nombre, pcb_t* pcb, int duracion);
+pcb_t* buscar_pcb_por_pid(int pid);
+t_syscall* recibir_syscall(int socket_cpu);
+void remover_pcb_de_colas(pcb_t* pcb);
+void manejar_solicitud_io(int pid, char* dispositivo, int duracion, int socket_io);
+bool finalizar_proceso(int pid);
+pcb_t* crear_pcb(int tamanio);
+void destruir_syscall(t_syscall* syscall);
+void remover_pcb_de_colas(pcb_t* pcb);
+pcb_t* buscar_en_lista(t_list* lista, pthread_mutex_t* mutex, int pid);
+char* estado_proceso_a_string(estado_proceso proceso);
 //----------------------------------------------------------------------------
 
 #endif

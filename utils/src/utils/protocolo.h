@@ -21,9 +21,13 @@ typedef enum {
     GOTO,
     IO_SYS,
     INIT_PROC_SYS,
+    SUSPEND_PROC,
     DUMP_MEMORY_SYS,
     EXIT_SYS,
-  INVALID_INSTRUCTION
+    INVALID_INSTRUCTION,
+    FIN_IO,
+    FIN_PROC_SYS,
+    PCB_A_CPU
 } op_code;
 
 typedef struct {
@@ -37,6 +41,8 @@ typedef struct {
     int duracion;
 } t_io_request;
 
+
+
 /* void mandar_prceso_a_cpu (pcb_t* proceso, int modulo); */
 
 void empaquetar_proceso_ejecucion(t_paquete* paquete,pcb_t* proceso);
@@ -49,5 +55,5 @@ void enviar_paquete(t_paquete* paquete, int socket_cliente);
 void eliminar_paquete(t_paquete* paquete);
 t_paquete* recibir_paquete_generico(int socket_cliente);
 
-
+///
 #endif

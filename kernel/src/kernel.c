@@ -4,19 +4,44 @@
 #include <kernel.h>
 #include <commons/config.h>
 #include <commons/log.h>
+#include <semaphore.h>
 
-char* IP_MEMORIA;
-int PUERTO_MEMORIA = 0;
-int PUERTO_ESCUCHA_DISPATCH = 0;
-int PUERTO_ESCUCHA_INTERRUPT = 0;
-int PUERTO_ESCUCHA_IO = 0;
-char* ALGORITMO_CORTO_PLAZO;
-char* ALGORITMO_INGRESO_A_READY;
-int ALFA = 0;
-int ESTIMACION_INICIA = 0;
-int TIEMPO_SUSPENSION = 0;
-char* LOG_LEVEL;
+ char* IP_MEMORIA;
+ int PUERTO_MEMORIA;
+ int PUERTO_ESCUCHA_DISPATCH;
+ int PUERTO_ESCUCHA_INTERRUPT;
+ int PUERTO_ESCUCHA_IO;
+ char* ALGORITMO_CORTO_PLAZO;
+ char* ALGORITMO_INGRESO_A_READY;
+ int ALFA;
+ int ESTIMACION_INICIA;
+ int TIEMPO_SUSPENSION;
+ char* LOG_LEVEL;
+ int TIEMPO_SUSPENSION;
 
+t_list* cola_new;
+t_list* cola_ready;
+t_list* cola_exec;
+t_list* cola_susp_ready;
+t_list* cola_susp_blocked;
+t_list* cola_blocked;
+t_list* cola_exit;
+t_list* cola_io;
+t_list* dispositivos_io;
+
+pthread_mutex_t mutex_cola_new;
+pthread_mutex_t mutex_cola_ready;
+pthread_mutex_t mutex_cola_exec;
+pthread_mutex_t mutex_cola_blocked;
+pthread_mutex_t mutex_cola_susp_blocked;
+pthread_mutex_t mutex_cola_susp_ready;
+pthread_mutex_t mutex_cola_exit;
+pthread_mutex_t mutex_cola_io;
+pthread_mutex_t mutex_dispositivos_io;
+
+sem_t sem_largo_plazo;
+sem_t sem_corto_plazo;
+t_log* kernel_log;
 
 t_log* inicializar_kernel_log(void){
   kernel_log = log_create("kernel.log", "KERNEL", true, LOG_LEVEL_INFO);
@@ -30,7 +55,7 @@ t_log* inicializar_kernel_log(void){
 }
 
 t_config* inicializar_kernel_config(void) {
-  t_config* kernel_config = config_create("kernel.config");
+  t_config* kernel_config = config_create("../kernel.config");
 
   if (kernel_config == NULL) {
     perror("ERROR - NO HAY CONFIG");
@@ -42,7 +67,11 @@ t_config* inicializar_kernel_config(void) {
   PUERTO_MEMORIA = config_get_int_value(kernel_config, "PUERTO_MEMORIA");
   PUERTO_ESCUCHA_INTERRUPT = config_get_int_value(kernel_config, "PUERTO_ESCUCHA_INTERRUPT");
   PUERTO_ESCUCHA_DISPATCH = config_get_int_value(kernel_config, "PUERTO_ESCUCHA_DISPATCH");
+  ALGORITMO_CORTO_PLAZO= config_get_string_value(kernel_config,"ALGORITMO_CORTO_PLAZO");
+  ALGORITMO_INGRESO_A_READY = config_get_string_value(kernel_config,"ALGORITMO_INGRESO_A_READY");
+  TIEMPO_SUSPENSION=config_get_int_value(kernel_config,"TIEMPO_SUSPENSION");
   //ip_CPU = config_get_string_value(config, "IP_CPU"); // Recibe IO
 
   return kernel_config;
 }
+

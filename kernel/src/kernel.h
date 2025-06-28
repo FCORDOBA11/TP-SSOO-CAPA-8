@@ -18,8 +18,17 @@ extern int TIEMPO_SUSPENSION;
 extern char* LOG_LEVEL;
 extern t_log* kernel_log;
 
+/*typedef enum{
+    FIFO,
+    PMCP,
+    SRT,
+    SJF,
+}algoritmos_plani;*/ //no hacee falta porquese cmpran directamente
+
 // Funciones para inicializar log y configuración
 t_log* inicializar_kernel_log(void);
 t_config* inicializar_kernel_config(void);
+bool solicitar_inicio_proceso_memoria(int pid, int tamanio);
+bool solicitar_supencion_proceso_memoria(int pid);
 
 #endif

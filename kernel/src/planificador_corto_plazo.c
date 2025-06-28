@@ -1,9 +1,12 @@
 #include "./include/estructuras.h"
 #include <unistd.h>
+extern char* ALGORITMO_CORTO_PLAZO;
 
 
-
-void* planificador_corto_plazo(void* _) {
+void* planificador_corto_plazo(void* _){
+    return NULL;
+}
+/*void* planificador_corto_plazo(void* _) {
     while (1) {
         sem_wait(&sem_corto_plazo);
 
@@ -37,11 +40,11 @@ void* planificador_corto_plazo(void* _) {
         log_info(logger, "## (%d) Pasa del estado READY al estado EXEC", pcb->pid);
 
         // Enviar PCB a la CPU
-        enviar_pcb_a_cpu(pcb);
+        enviar_pcb_a_cpu(pcb,soketcpu);
 
         // Esperar respuesta de la CPU (manejo de syscalls en manejo_syscalls.c)
-        t_respuesta_cpu* respuesta = recibir_syscall(socket_dispatch_cpu);
-
+        //t_respuesta_cpu* respuesta = recibir_syscall(socket_dispatch_cpu);
+        //
         // Delegar manejo de syscalls a manejo_syscalls.c
         atender_syscall_cpu(pcb, respuesta);
 
@@ -49,8 +52,9 @@ void* planificador_corto_plazo(void* _) {
     }
     return NULL;
 }
+*/
 
-
+/*
 void enviar_pcb_a_cpu(pcb_t* pcb) {
     t_paquete* paquete = crear_paquete(PCB_A_CPU);
     agregar_a_paquete(paquete, &(pcb->pid), sizeof(int));
@@ -59,4 +63,5 @@ void enviar_pcb_a_cpu(pcb_t* pcb) {
 
     enviar_paquete(paquete, socket_dispatch_cpu);
     eliminar_paquete(paquete);
-}
+}*/
+

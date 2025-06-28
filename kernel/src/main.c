@@ -1,4 +1,5 @@
 #include "kernel.h"
+#include "../src/include/estructuras.h"
 #include <arpa/inet.h>
 #include <sys/socket.h>
 #include <commons/config.h>
@@ -9,9 +10,11 @@
 #include <netinet/in.h>
 #include <unistd.h>
 #include <netdb.h>
-
+extern sem_t sem_largo_plazo;
+extern sem_t sem_corto_plazo;
 // int conectar(char* ip, int puerto);
 void* conectarconmemoria(void* args);
+void* crear_hilo_modulo(void* arg);
 
 int main(int argc, char* argv[]) {
     if(argc != 3){
@@ -22,6 +25,9 @@ int main(int argc, char* argv[]) {
     char* path_pseudocodigo = argv[1];
     int tamanio_proceso = atoi(argv[2]);
     
+    printf("Path pseudocodigo: %s\n", path_pseudocodigo);
+    printf("Tamaño proceso: %d\n", tamanio_proceso);
+
     // inicializacion de Log y Config    
     t_log* kernel_log = inicializar_kernel_log();
     t_config* kernel_config = inicializar_kernel_config();     
@@ -32,6 +38,9 @@ int main(int argc, char* argv[]) {
     cola_exec = list_create();
     cola_blocked = list_create();
     cola_exit = list_create();
+    cola_susp_blocked = list_create();
+    cola_io = list_create(); 
+    cola_susp_ready = list_create();
     
     //inicializar mutex
 
@@ -41,13 +50,18 @@ int main(int argc, char* argv[]) {
     pthread_mutex_init(&mutex_cola_blocked, NULL);
     pthread_mutex_init(&mutex_cola_exit, NULL);
     pthread_mutex_init(&mutex_cola_io, NULL);
+    pthread_mutex_init(&mutex_cola_susp_blocked, NULL);
+    pthread_mutex_init(&mutex_cola_susp_ready, NULL);
+    pthread_mutex_init(&mutex_dispositivos_io, NULL);
     //inicializar semaforos
-    sem_init(&sem_procesos_en_ready, 0, 0);
-    sem_init(&sem_multiprogramacion, 0,0);
+    sem_init(&sem_corto_plazo, 0, 0);
+    sem_init(&sem_largo_plazo, 0,0);
 
     //crear hilos de planificacion
     pthread_t hilo_planificador;
     pthread_create(&hilo_planificador, NULL, planificador_corto_plazo, NULL);
+
+    printf("Kernel iniciado y listo para recibir procesos.\n");
 
     //crear proceso
     // for(int i=0;i<5;i++) {
@@ -62,22 +76,26 @@ int main(int argc, char* argv[]) {
     
     argumentos_conexion* memoria = cargar_argumentos(IP_MEMORIA,kernel_log,PUERTO_MEMORIA, "", "CONEXION_MEMORIA");
 
+    printf("Conectando a memoria en %s:%d\n", memoria->ip, memoria->puerto);
+
     pthread_t hilo_dispatch;
-    argumentos_conexiones* dispatch = cargar_argumentos(kernel_log,PUERTO_ESCUCHA_DISPATCH);
+    argumentos_conexion* dispatch = cargar_argumentos("",kernel_log,PUERTO_ESCUCHA_DISPATCH,"","conexion_dispatch_cpu");
     pthread_create(&hilo_dispatch,NULL, crear_hilo_modulo,dispatch);
 
     pthread_t hilo_interrupt;
-    argumentos_conexiones* interrupt = cargar_argumentos(kernel_log,PUERTO_ESCUCHA_INTERRUPT);
-    pthread_create(&hilo_interrupt,NULL, crear_hilo_modulo,);
+    argumentos_conexion* interrupt = cargar_argumentos("",kernel_log,PUERTO_ESCUCHA_INTERRUPT,"","conexion_interrupt_cpu");
+    pthread_create(&hilo_interrupt,NULL, crear_hilo_modulo,interrupt);
 
     pthread_t hilo_IO;
-    argumentos_conexiones* IO = cargar_argumentos(kernel_log,PUERTO_ESCUCHA_IO);
+    argumentos_conexion* IO = cargar_argumentos("",kernel_log,PUERTO_ESCUCHA_IO,"","conexion con ios");
     pthread_create(&hilo_IO, NULL, crear_hilo_modulo,IO);
-
+    printf("Hilos de conexión creados y esperando conexiones...\n");
     /* pthread_join(hilo_memoria,NULL); */
     pthread_join(hilo_interrupt,NULL);
     pthread_join(hilo_dispatch,NULL);
     pthread_join(hilo_IO,NULL);
+
+    
     // SOCKET CONEXION MEMORIA
     ////int socket_memoria_cliente = crear_conexion(kernel_log, IP_MEMORIA, PUERTO_MEMORIA);
     // HANDSHAKE
@@ -179,7 +197,7 @@ void* crear_hilo_modulo(void* arg){
     int socket_modulo = iniciar_servidor(args->logger, args->puerto);
     if (socket_modulo == -1) {
         log_error(args->logger, "Fallo la conexión con el modulo.");
-        return EXIT_FAILURE;
+        return NULL;
     }
     int socket_dispatch_server = iniciar_servidor(args->logger, args->puerto);
     int socket_dispatch_cliente = esperar_cliente(args->logger, socket_dispatch_server);
@@ -188,7 +206,7 @@ void* crear_hilo_modulo(void* arg){
 
 void* conectarconmemoria(void* arg){ 
     argumentos_memoria* args = (argumentos_memoria*) arg;
-    int socket_memoria = crear_conexion(args->ip, args->puerto);
+    int socket_memoria = crear_conexion(kernel_log,args->ip, args->puerto);
     if (socket_memoria == -1) {
         log_error(args->logger, "Fallo la conexión con la memoria.");
         return EXIT_FAILURE;
