@@ -65,24 +65,24 @@ void* conectar_kernel_dispatch(void* args) {
     
     log_info(data->logger, "## PID: %d - FETCH - Program Counter: %d", pc_pid_proceso->pid, pc_pid_proceso->pc);
 
-    int* socket_memoria = conexion_con_memoria(data, IP_MEMORIA, PUERTO_MEMORIA);
-    if (socket_memoria == -1) {
+    int socket_memoria = conexion_con_memoria(data, IP_MEMORIA, PUERTO_MEMORIA);
+    /* if (socket_memoria == -1) {
       destruir_pcb(pc_pid_proceso); // <---- REVISAR FUNCION, SE CAMBIARON ARGUMENTOS
       continue;
-    }
+    } */
 
     char* instruccion_recibida = recibir_instruccion_de_memoria(socket_memoria, pc_pid_proceso->pc);
     // a modo debug
     log_info(data->logger, "Instrucción recibida sin decodificar: '%s'", instruccion_recibida);
 
     // FASE DECODE
-    instruccion_decodificada_t* instruccion_decodificada = decodificar_instruccion(instruccion_recibida);
+    instruccion_t* instruccion_decodificada = decodificar_instruccion(instruccion_recibida);
     // checkeo de error
     if (!instruccion_decodificada) {
       log_error(data->logger, "Error al decodificar instrucción.");
       close(socket_memoria);
       free(instruccion_decodificada);
-      destruir_pcb(pc_pid_proceso); // <---- REVISAR FUNCION, SE CAMBIARON ARGUMENTOS
+      //destruir_pcb(pc_pid_proceso); // <---- REVISAR FUNCION, SE CAMBIARON ARGUMENTOS
       continue;
     }
     
@@ -108,7 +108,7 @@ void* conectar_kernel_dispatch(void* args) {
       send(socket_dispatch, &(pc_pid_proceso->pc), sizeof(int), 0);
       log_info(data->logger, "Interrupción enviada al Kernel para PID %d", pc_pid_proceso->pid);
 
-      destruir_pcb(pc_pid_proceso);
+      //destruir_pcb(pc_pid_proceso);
       break; 
     }
 
@@ -120,7 +120,7 @@ void* conectar_kernel_dispatch(void* args) {
  
     // LIBERAR RECURSOS
     free(instruccion_decodificada); // puntero instruccion
-    destruir_pcb(pc_pid_proceso); // puntero pcb
+    //destruir_pcb(pc_pid_proceso); // puntero pcb
     close(socket_memoria); // conexión efímera con Memoria
   }
 
@@ -128,10 +128,10 @@ void* conectar_kernel_dispatch(void* args) {
   pthread_exit(NULL);
 }
 
-bool ejecutar_instruccion(instruccion_decodificada_t* inst_dec, int* socket_memoria, int socket_dispatch, pc_pid_proceso_t* pc_pid_proceso, argumentos_conexion* data) {
+bool ejecutar_instruccion(instruccion_t* inst_dec, int socket_memoria, int socket_dispatch, pc_pid_proceso_t* pc_pid_proceso, argumentos_conexion* data) {
 
   char* argumentos_str = formatear_argumentos(inst_dec);
-  log_info(data->logger, "## PID: %d - Ejecutando: %s - <PARAMETROS>", pc_pid_proceso->pid, instruccion_a_string(inst_dec->tipo_instruccion), argumentos_str);
+  log_info(data->logger, "## PID: %d - Ejecutando: %s - %s", pc_pid_proceso->pid, instruccion_a_string(inst_dec->tipo_instruccion), argumentos_str);
   free(argumentos_str);
 
   bool modificar_pc = true;
@@ -155,7 +155,7 @@ bool ejecutar_instruccion(instruccion_decodificada_t* inst_dec, int* socket_memo
       break;
 
     case READ:
-      respuesta = ejecutar_read(inst_dec, socket_memoria, pcb);
+      respuesta = ejecutar_read(inst_dec, socket_memoria, pc_pid_proceso);
 
       if (respuesta.tipo == MEM_OK) {
         log_info(data->logger, "Datos leídos: %.*s", respuesta.tamanio, respuesta.datos);
@@ -174,6 +174,9 @@ bool ejecutar_instruccion(instruccion_decodificada_t* inst_dec, int* socket_memo
 
     // ---------------- INSTRUCCIONES PARA KERNEL ------------------------ // 
     case IO_SYS:
+      op_code codigo_op = IO_SYS;
+      t_paquete* paquete = crear_paquete(codigo_op);
+      enviar_paquete(paquete, socket_dispatch);
       break;
     case INIT_PROC_SYS:
       break;
@@ -195,11 +198,11 @@ bool ejecutar_instruccion(instruccion_decodificada_t* inst_dec, int* socket_memo
   return modificar_pc;
 }
 
-mensaje_memoria_t ejecutar_write(instruccion_decodificada_t* inst_dec, int* socket_memoria, pcb_t* pcb) {
+mensaje_memoria_t ejecutar_write(instruccion_t* inst_dec, int socket_memoria, pc_pid_proceso_t* pc_pid_proceso) {
   // COMUNICARSE CON MEMORIA A TRAVES DE SOCKETS
   mensaje_memoria_t respuesta;
 
-  send(socket_memoria, &(pcb->pid) , sizeof(int), 0); // PID
+  send(socket_memoria, &(pc_pid_proceso->pid) , sizeof(int), 0); // PID
 
   int dir_fisica = atoi(inst_dec->argumentos[0]);
   send(socket_memoria, &dir_fisica, sizeof(int), 0); // DIRECCION A ESCRIBIR
@@ -214,11 +217,11 @@ mensaje_memoria_t ejecutar_write(instruccion_decodificada_t* inst_dec, int* sock
   return respuesta;
 }
 
-mensaje_memoria_t ejecutar_read(instruccion_decodificada_t* inst_dec, int* socket_memoria, pcb_t* pcb) {
+mensaje_memoria_t ejecutar_read(instruccion_t* inst_dec, int socket_memoria, pc_pid_proceso_t* pc_pid_proceso) {
   // COMUNICARSE CON MEMORIA A TRAVES DE SOCKETS
   mensaje_memoria_t respuesta;
 
-  send(socket_memoria, &(pcb->pid), sizeof(int), 0); // PID
+  send(socket_memoria, &(pc_pid_proceso->pid), sizeof(int), 0); // PID
 
   int dir_fisica_a_leer = atoi(inst_dec->argumentos[0]);
   send(socket_memoria, &dir_fisica_a_leer, sizeof(int), 0);
@@ -253,7 +256,7 @@ void* conectar_kernel_interrupt(void* args) {
 }
 
 // FUNCION DECODE
-instruccion_decodificada_t* decodificar_instruccion(const char* instruccion_recibida) {
+instruccion_t* decodificar_instruccion(const char* instruccion_recibida) {
   // copio la instruccion recibida
   char instruccion_a_decodificar[MAX_LINEA];
   strncpy(instruccion_a_decodificar, instruccion_recibida, MAX_LINEA);
@@ -269,7 +272,7 @@ instruccion_decodificada_t* decodificar_instruccion(const char* instruccion_reci
   }
   if (cantArgs == 0) return NULL;  // Línea vacía o mal formada
 
-  instruccion_decodificada_t* instruccion = malloc(sizeof(instruccion_decodificada_t));
+  instruccion_t* instruccion = malloc(sizeof(instruccion_t));
   if (!instruccion) return NULL;
 
   instruccion->tipo_instruccion = instruccion_string_a_enum(vector_instruccion_argumentos[0]);
@@ -309,7 +312,7 @@ char* instruccion_a_string(op_code tipo) {
   }
 }
 
-void mandar_instruccion_a_cpu(instruccion_decodificada_t* instruccion, int modulo) {
+void mandar_instruccion_a_cpu(instruccion_t* instruccion, int modulo) {
   t_paquete* paquete = crear_paquete(DUMP_MEMORY_SYS);
   empaquetar_instruccion(paquete, instruccion);
   enviar_paquete(paquete, modulo);
@@ -317,7 +320,7 @@ void mandar_instruccion_a_cpu(instruccion_decodificada_t* instruccion, int modul
   return;
 }
 
-void empaquetar_instruccion(t_paquete* paquete, instruccion_decodificada_t* instruccion) {
+void empaquetar_instruccion(t_paquete* paquete, instruccion_t* instruccion) {
   agregar_a_paquete(paquete, &(instruccion->tipo_instruccion), sizeof(op_code));
   agregar_a_paquete(paquete, &(instruccion->cantidad_argumentos), sizeof(int));
   for (int i = 0; i < instruccion->cantidad_argumentos; i++) {
@@ -391,11 +394,11 @@ pc_pid_proceso_t* recibir_pc_pid(int socket, argumentos_conexion* data) {
     return NULL;
   }
 
-  return pc_pid_proceso
+  return pc_pid_proceso;
 }
 
 
-char* formatear_argumentos(instruccion_decodificada_t* instruccion) {
+char* formatear_argumentos(instruccion_t* instruccion) {
   if (!instruccion || !instruccion->argumentos || instruccion->cantidad_argumentos == 0)
     return strdup("");
 

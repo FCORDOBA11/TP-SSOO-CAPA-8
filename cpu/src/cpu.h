@@ -17,11 +17,8 @@ extern int ENTRADAS_CACHE;
 extern char* REEMPLAZO_CACHE;
 extern int RETARDO_CACHE;
 extern char* LOG_LEVEL;
-extern entrada_tlb_t* TLB;
 extern int ENTRADAS_TLB;
 
-#define MAX_ARGS 3
-#define MAX_ARG_LENGTH 64
 #define MAX_LINEA 256
 #define MAX_TLB_ENTRADAS 32
 
@@ -31,6 +28,8 @@ typedef struct {
   uint64_t timestamp; // Para LRU
   bool valido;
 } entrada_tlb_t;
+
+extern entrada_tlb_t* TLB;
 
 /* typedef enum {
   NOOP,
@@ -60,17 +59,6 @@ typedef struct {
   char datos[256];     // Para escritura o respuesta lectura
 } mensaje_memoria_t;
 
-typedef struct instruccion_decodificada{
-  op_code tipo_instruccion; // Tipo de instruccion (NOOP, WRITE, READ...)
-  int cantidad_argumentos; // Cantidad de argumentos que tiene la instruccion
-  char argumentos[MAX_ARGS][MAX_ARG_LENGTH]; // Array con los argumentos
-} instruccion_decodificada_t;
-
-// Estructura para pid pc
-typedef struct{
-  int pid;
-  int pc;
-} pc_pid_proceso_t;
 
 // Funciones de inicialización de configs y conexiones
 t_log* inicializar_cpu_log(char* identificador_cpu);
@@ -88,24 +76,24 @@ void* conectar_kernel_interrupt(void* args);
 // Funciones para instrucciones
 pcb_t* recibir_pcb(int socket_dispatch, argumentos_conexion* data);
 char* recibir_instruccion_de_memoria(int socket, int pc);
-instruccion_decodificada_t* decodificar_instruccion(const char* linea_original);
+instruccion_t* decodificar_instruccion(const char* linea_original);
 op_code instruccion_string_a_enum(char* instruccion_string);
-void mandar_instruccion_a_cpu(instruccion_decodificada_t* instruccion, int modulo);
+void mandar_instruccion_a_cpu(instruccion_t* instruccion, int modulo);
 char* instruccion_a_string(op_code tipo);
 
-char* formatear_argumentos(instruccion_decodificada_t* instruccion);
+char* formatear_argumentos(instruccion_t* instruccion);
 
 // recibir PID PC
-pc_pid_proceso_t* recibir_pc_pid(int socket, argumentos_conexion* data)
+pc_pid_proceso_t* recibir_pc_pid(int socket, argumentos_conexion* data);
 
 //ejecución de instrucciones
-bool ejecutar_instruccion(instruccion_decodificada_t* inst_dec, int* socket_memoria, int socket_dispatch, pcb_t* pcb, argumentos_conexion* data);
-mensaje_memoria_t ejecutar_write(instruccion_decodificada_t* inst_dec, int* socket_memoria, pcb_t* pcb);
-mensaje_memoria_t ejecutar_read(instruccion_decodificada_t* inst_dec, int* socket_memoria, pcb_t* pcb);
+bool ejecutar_instruccion(instruccion_t* inst_dec, int socket_memoria, int socket_dispatch, pc_pid_proceso_t* pc_pid_proceso, argumentos_conexion* data);
+mensaje_memoria_t ejecutar_write(instruccion_t* inst_dec, int socket_memoria, pc_pid_proceso_t* pc_pid_proceso);
+mensaje_memoria_t ejecutar_read(instruccion_t* inst_dec, int socket_memoria, pc_pid_proceso_t* pc_pid_proceso);
 
 // MANEJO DE PAQUETES
-void empaquetar_instruccion(t_paquete* paquete, instruccion_decodificada_t* instruccion);
-instruccion_decodificada_t* decodificar_instruccion(const char* instruccion_recibida);
+void empaquetar_instruccion(t_paquete* paquete, instruccion_t* instruccion);
+instruccion_t* decodificar_instruccion(const char* instruccion_recibida);
 
 // Traduccion de direcciones
 typedef struct{

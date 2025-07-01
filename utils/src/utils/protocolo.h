@@ -9,6 +9,9 @@
 #include "hello.h"
 #include "manejo_pcb.h"
 
+#define MAX_ARGS 3
+#define MAX_ARG_LENGTH 64
+
 typedef struct {
     int size;
     void* stream;
@@ -27,7 +30,10 @@ typedef enum {
     INVALID_INSTRUCTION,
     FIN_IO,
     FIN_PROC_SYS,
-    PCB_A_CPU
+    PCB_A_CPU,
+    SET_INSTRUCTIONS,
+    OP_INIT_PROCESO, //TODO VALIDAR/REEPLAZAR
+    OP_PEDIR_INSTRUCCION //TODO IDEM
 } op_code;
 
 typedef struct {
@@ -41,6 +47,18 @@ typedef struct {
     int duracion;
 } t_io_request;
 
+// Estructura para pid pc
+typedef struct{
+  int pid;
+  int pc;
+} pc_pid_proceso_t;
+
+
+typedef struct instruccion{
+  op_code tipo_instruccion; // Tipo de instruccion (NOOP, WRITE, READ...)
+  int cantidad_argumentos; // Cantidad de argumentos que tiene la instruccion
+  char argumentos[MAX_ARGS][MAX_ARG_LENGTH]; // Array con los argumentos
+} instruccion_t;
 
 
 /* void mandar_prceso_a_cpu (pcb_t* proceso, int modulo); */
@@ -54,6 +72,7 @@ void agregar_a_paquete(t_paquete* paquete, void* valor, int size);
 void enviar_paquete(t_paquete* paquete, int socket_cliente);
 void eliminar_paquete(t_paquete* paquete);
 t_paquete* recibir_paquete_generico(int socket_cliente);
+pc_pid_proceso_t* desempaquetar_pc_pid(t_paquete* paquete);
 
 ///
 #endif
