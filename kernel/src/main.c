@@ -30,7 +30,7 @@ int main(int argc, char* argv[]) {
 
     // inicializacion de Log y Config    
     t_log* kernel_log = inicializar_kernel_log();
-    t_config* kernel_config = inicializar_kernel_config();     
+    t_config* kernel_config = inicializar_kernel_config();
 
     //inicializar listas
     cola_new = list_create();
@@ -62,12 +62,6 @@ int main(int argc, char* argv[]) {
     pthread_create(&hilo_planificador, NULL, planificador_corto_plazo, NULL);
 
     printf("Kernel iniciado y listo para recibir procesos.\n");
-
-    //crear proceso
-    // for(int i=0;i<5;i++) {
-    //     pcb_t* proceso = crear_proceso();
-    //     mover_a_ready(proceso);
-    // }
     
     //LAS CONEXIONES A MEMORIA SON EFIMERAS. AKA: SE CREAN SOLO POR DEMANDA
     //ESTO NO SE NECESITA
@@ -76,7 +70,7 @@ int main(int argc, char* argv[]) {
     
     argumentos_conexion* memoria = cargar_argumentos(IP_MEMORIA,kernel_log,PUERTO_MEMORIA, "", "CONEXION_MEMORIA");
 
-    printf("Conectando a memoria en %s:%d\n", memoria->ip, memoria->puerto);
+    //cargarInstrucciones(path_pseudocodigo);
 
     pthread_t hilo_dispatch;
     argumentos_conexion* dispatch = cargar_argumentos("",kernel_log,PUERTO_ESCUCHA_DISPATCH,"","conexion_dispatch_cpu");
@@ -199,10 +193,20 @@ void* crear_hilo_modulo(void* arg){
         log_error(args->logger, "Fallo la conexión con el modulo.");
         return NULL;
     }
+    //TODO: esto no está bien, estamos iniciando dos veces el mismo servidor?
     int socket_dispatch_server = iniciar_servidor(args->logger, args->puerto);
     int socket_dispatch_cliente = esperar_cliente(args->logger, socket_dispatch_server);
     //poner swich
 }
+
+/* int conectar_a_modulo(void* arg) {
+    argumentos_conexiones* args = (argumentos_conexiones*) arg;
+    int socket_modulo = iniciar_servidor(args->logger, args->puerto);
+    if (socket_modulo == -1) {
+        log_error(args->logger, "Falló el intento de inicio del servidor. %s", arg->nombre_conexion);
+        return -1;
+    }
+} */
 
 void* conectarconmemoria(void* arg){ 
     argumentos_memoria* args = (argumentos_memoria*) arg;
@@ -221,5 +225,13 @@ void* conectarconmemoria(void* arg){
     log_info(args->logger, "Handshake enviado con nombre: %s", "kernel");
 
     ///poner swich case
+}
+
+
+instruccion_t* cargar_instrucciones(char* path_pseudocodigo, argumentos_conexion* args) {
+  int socket_memoria = crear_conexion(args->logger, args->ip, args->puerto);
+  t_paquete* paquete = crear_paquete(SET_INSTRUCTIONS);
+  agregar_a_paquete(paquete, path_pseudocodigo, sizeof(char*));
+  enviar_paquete(paquete, socket_memoria);
 }
 

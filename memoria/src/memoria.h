@@ -7,10 +7,12 @@
 #include <commons/bitarray.h>
 #include <commons/collections/list.h>
 #include <pthread.h>
+#include "../../utils/src/utils/protocolo.h"
 
 typedef struct{
   int puerto;
   t_log* logger;
+  int* socket_cliente;
 } argumentos_servidor_memoria;
 
 typedef struct{
@@ -35,8 +37,9 @@ extern char* PATH_INSTRUCCIONES;
 t_config* inicializar_config(void);
 t_log* inicializar_log(void);
 
-argumentos_servidor_memoria* cargar_argumentos(t_log* logger, int puerto);
+argumentos_servidor_memoria* cargar_argumentos_memoria(t_log* logger, int puerto);
 void* atender_cliente(void* arg);
+char** cargar_instrucciones(int pid);
 
 extern void* espacio_usuario;
 extern t_bitarray* bitmap_marcos;

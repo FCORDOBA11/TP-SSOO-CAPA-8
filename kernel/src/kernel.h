@@ -5,6 +5,8 @@
 #include <commons/config.h>
 #include <commons/log.h>
 
+#define MAX_INSTRUCCIONES 100
+
 extern char* IP_MEMORIA;
 extern int PUERTO_MEMORIA;
 extern int PUERTO_ESCUCHA_DISPATCH;
@@ -17,6 +19,7 @@ extern int ESTIMACION_INICIAL;
 extern int TIEMPO_SUSPENSION;
 extern char* LOG_LEVEL;
 extern t_log* kernel_log;
+extern instruccion_t instrucciones[MAX_INSTRUCCIONES];
 
 /*typedef enum{
     FIFO,

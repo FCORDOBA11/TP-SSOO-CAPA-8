@@ -14,6 +14,8 @@
 #include <netinet/in.h>
 #include <unistd.h>
 #include <netdb.h>
+#include <pthread.h>
+
 // #include "../../kernel/src/include/estructuras.h"
 
 typedef struct {

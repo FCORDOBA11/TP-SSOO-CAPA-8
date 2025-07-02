@@ -48,7 +48,7 @@ argumentos_servidor_memoria* cargar_argumentos(t_log* logger, int puerto){
   return argumentos;
 }
 
-void* atender_cliente(void* arg){
+void* atender_cliente(void* arg){ //TODO QUIZÁ ESTO QUEDE DEPRECADO
   argumentos_servidor_memoria* data = (argumentos_servidor_memoria*) arg;
   int socket_server_memoria = iniciar_servidor(data->logger, data->puerto);
   if (socket_server_memoria == -1) {
@@ -69,7 +69,9 @@ void* atender_cliente(void* arg){
 
     log_info(data->logger, "Nueva conexión aceptada");
 
-    atender_peticion(cliente_socket, data->logger);
+    data->socket_cliente = cliente_socket;
+
+    atender_peticion(data);
     log_info(data->logger, "Petición atendida, cerrando conexión con cliente");
 
     close(cliente_socket);
@@ -261,19 +263,23 @@ void manejo_pedir_instruccion(int socket_cliente){
 
 } //Recibe el PID y PC del CPU y devuelve la instruccion que corresponde
 
-void atender_peticion(int socket_cliente, t_log* logger) {
+void manejo_cargar_instrucciones(int socket_cliente) {
+  
+}
+
+void atender_peticion(argumentos_servidor_memoria* data) {
     int cod_op;
-    argumentos_servidor_memoria* data;
-    if (recv(socket_cliente, &cod_op, sizeof(int), 0) <= 0) {
-        log_error(logger, "Error recibiendo código de operación");
-        return;
-    }
-    switch (cod_op) {
+
+    t_paquete* paquete = recibir_paquete_generico(data->socket_cliente);
+    
+    switch (paquete->codigo_operacion) {
+        case SET_INSTRUCTIONS:
+
         case OP_INIT_PROCESO:
-            manejo_init_proc(socket_cliente);
+            manejo_init_proc(data->socket_cliente);
             break;
         case OP_PEDIR_INSTRUCCION:
-            manejo_pedir_instruccion(socket_cliente);
+            manejo_pedir_instruccion(data->socket_cliente);
             break;
         // Agregá más casos según el enunciado
         default:
