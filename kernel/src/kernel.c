@@ -55,7 +55,7 @@ t_log* inicializar_kernel_log(void){
 }
 
 t_config* inicializar_kernel_config(void) {
-  t_config* kernel_config = config_create("../kernel.config");
+  t_config* kernel_config = config_create("kernel.config");
 
   if (kernel_config == NULL) {
     perror("ERROR - NO HAY CONFIG");
