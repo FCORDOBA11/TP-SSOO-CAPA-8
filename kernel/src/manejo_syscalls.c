@@ -4,8 +4,7 @@
 #include <kernel.h>
 #include "../../utils/src/utils/manejo_pcb.c"
 
-void atender_syscall(int socket_consola) {
-    t_syscall* syscall = recibir_syscall(socket_consola);
+void atender_syscall(int socket_consola, t_syscall* syscall) {
 
     switch (syscall->tipo) {
         case INIT_PROC_SYS:
