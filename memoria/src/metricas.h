@@ -1,6 +1,7 @@
 #ifndef METRICAS_H
 #define METRICAS_H
 
+#include <commons/log.h>
 typedef struct {
     int pid;
     int accesos_tablas_paginas;
@@ -12,7 +13,7 @@ typedef struct {
 } metricas_proceso;
 
 metricas_proceso* crear_metricas (int pid);
-void mostrar_metricas (metricas_proceso* m);
+void mostrar_metricas_log(metricas_proceso* m, t_log* logger);
 void destruir_metricas(metricas_proceso* m);
 
 void inc_accesos_tablas(metricas_proceso* m);

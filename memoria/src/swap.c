@@ -8,6 +8,7 @@ t_list* tabla_swap = NULL;
 static char* swap_path = NULL;
 static size_t swap_size = 0;
 
+//Inicializa el archivo de swap y la tabla de swap
 bool inicializar_swap (const char* path, int tamanio){
     FILE* swapfile = fopen(path, "wb+");
     if (!swapfile) return false;
@@ -19,6 +20,7 @@ bool inicializar_swap (const char* path, int tamanio){
     return true;
 }
 
+//Libera recursos asociados al swap (tabla y path)
 void finalizar_swap(void) {
     if (swap_path) free(swap_path);
     if (tabla_swap) {
@@ -27,6 +29,7 @@ void finalizar_swap(void) {
     }
 }
 
+//Busca el primer offset libre en el archivo de swap
 uint32_t buscar_offset_libre (size_t tamanio_pagina){
     uint32_t offset = 0;
     while (offset + tamanio_pagina <= swap_size) {
@@ -44,6 +47,7 @@ uint32_t buscar_offset_libre (size_t tamanio_pagina){
     return (uint32_t)-1; // No hay espacio libre
 }
 
+//Busca el offset de una pagina especifica de un proceso en swap
 uint32_t buscar_offset_de_pagina(uint32_t pid, uint32_t pagina){
     for (int i = 0; i < list_size(tabla_swap); i++){
         entrada_swap_t* entrada = list_get(tabla_swap, i);//AVERIGUAR SEMAFORO
@@ -54,6 +58,7 @@ uint32_t buscar_offset_de_pagina(uint32_t pid, uint32_t pagina){
     return (uint32_t) -1;
 }
 
+//Escribe una pagina en el archivo swap y actualiza la tabla de swap
 bool escribir_pagina_en_swap (uint32_t pid, uint32_t pagina, void* buffer, size_t tamanio_pagina) {
     uint32_t offset = buscar_offset_libre(tamanio_pagina);
     if (offset == (uint32_t)-1) return false;
@@ -74,6 +79,7 @@ bool escribir_pagina_en_swap (uint32_t pid, uint32_t pagina, void* buffer, size_
     return true;
 }
 
+//Lee una pagina del archivo swap al buffer
 bool leer_pagina_de_swap (uint32_t pid, uint32_t pagina, void* buffer, size_t tamanio_pagina) {
     uint32_t offset = buscar_offset_de_pagina(pid, pagina);
     if (offset == (uint32_t)-1) return false;
@@ -87,32 +93,15 @@ bool leer_pagina_de_swap (uint32_t pid, uint32_t pagina, void* buffer, size_t ta
     return true;
 }
 
+//Elimina las paginas de un proceso en swap
 void eliminar_paginas_de_proceso_en_swap (uint32_t pid){
-    for (int i = 0; i < list_size(tabla_swap); i++) {
-        entrada_swap_t* entrada = list_get(tabla_swap, i); //AVERIGUAR SEMAFORO
+    for (int i = 0; i < list_size(tabla_swap); i) {
+        entrada_swap_t* entrada = list_get(tabla_swap, i);
         if (entrada->pid == pid) {
-            list_remove(tabla_swap, i);//AVERIGUAR SEMAFORO
+            list_remove(tabla_swap, i);
             free (entrada);
         } else {
             i++;
         }
     }
 }
-
-/* MODUS OPERANDI
-SUSPENCION DE PROCESO
-for (int i = 0; i < cantidad_paginas; i++) {
-    void* buffer_pagina = obtener_pagina_de_memoria(pid, i); // Tu función para obtener el puntero a la página i del proceso pid
-    escribir_pagina_en_swap(pid, i, buffer_pagina, TAM_PAGINA);
-} Esto guarda cada página del proceso en el swapfile y registra su ubicación en la estructura administrativa.
-
-RENAUDACION DE PROCESO
-for (int i = 0; i < cantidad_paginas; i++) {
-    void* buffer_pagina = reservar_espacio_en_memoria(pid, i); // Tu función para reservar espacio para la página i
-    leer_pagina_de_swap(pid, i, buffer_pagina, TAM_PAGINA);
-} Esto lee cada página del swapfile y la copia a la memoria principal del proceso.
-
-FINALIZACION DE UN PROCESO
-eliminar_paginas_de_proceso_en_swap(pid); // Elimina todas las páginas del proceso pid de swap
-
-*/

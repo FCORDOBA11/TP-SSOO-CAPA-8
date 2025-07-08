@@ -6,21 +6,34 @@
 #include <stdio.h>
 #include <commons/bitarray.h>
 #include <commons/collections/list.h>
+#include <sys/types.h>
+#include <sys/socket.h>
 #include <pthread.h>
 #include "metricas.h"
+#include "tablas.h"
+#include "swap.h"
 
+#define OP_INIT_PROC 1
+#define OP_SUSPENDER_PROC 2
+#define OP_DESUSPENDER_PROC 3
+#define OP_PEDIR_INSTRUCCION 4
+#define OP_LEER_MEMORIA 5
+#define OP_ESCRIBIR_MEMORIA 6
+#define OP_MEMORY_DUMP 7
+#define OP_FINALIZAR_PROC 8
 
 typedef struct{
-  int puerto;
+  int socket_cliente;
   t_log* logger;
 } argumentos_servidor_memoria;
 
 typedef struct{
   int pid;
-  int paginas_asign;
-  int* marcos_asign;
+  tabla_nivel* tabla_principal;
+  metricas_proceso* metricas;
   char** instrucciones;
-  metricas_proceso* metricas; // Estructura para almacenar métricas del proceso
+  int cantidad_instrucciones;
+  int* marcos_asignados;
 } proceso_mem;
 
 extern int PUERTO_MEMORIA;
@@ -35,26 +48,39 @@ extern char* LOG_LEVEL;
 extern char* DUMP_PATH;
 extern char* PATH_INSTRUCCIONES;
 
-extern void* espacio_usuario;
-extern t_bitarray* bitmap_marcos;
-extern t_log* memoria_logger;
 extern t_list* lista_procesos;
+extern t_bitarray* bitmap_marcos;
+extern void* espacio_usuario;
 
 t_config* inicializar_config(void);
 t_log* inicializar_log(void);
 argumentos_servidor_memoria* cargar_argumentos(t_log* logger, int puerto);
-void inicializar_espacio_usuario(void);
-void destruir_espacio_usuario(void);
-void inicializar_estructuras(void);
-void destruir_estructuras(void);
-void* atender_cliente(void* arg);
 
+void inicializar_espacio_usuario(t_log* logger);
+void destruir_espacio_usuario(void);
+void inicializar_estructuras(t_log* logger);
+void destruir_estructuras(void);
+
+void servidor_multihilo (int puerto, t_log* logger);
+void* hilo_cliente (void* arg);
+void atender_peticion(int socket_cliente, t_log* logger);
+char** cargar_instrucciones(int pid, int* cantidad, t_log* logger);
+
+int reservar_marcos_para_proceso(int cantidad_paginas, int* marcos_asignados);
+void liberar_marcos_de_proceso(int* marcos_asignados, int cantidad_paginas);
+void* obtener_pagina_de_memoria(proceso_mem* proc, int pagina);
+
+void manejo_init_proc(int socket_cliente, t_log* logger);
+void manejo_suspender_proc(int socket_cliente, t_log* logger);
+void manejo_desuspender_proc(int socket_cliente, t_log* logger);
+void manejo_pedir_instruccion(int socket_cliente, t_log* logger);
+void manejo_finalizar_proc(int socket_cliente, t_log* logger);
 
 
 /*
 SEMAFOROS
 */
 
-extern pthread_mutex_t* acc_lista_proc;
+extern pthread_mutex_t acc_lista_proc;
 
 #endif

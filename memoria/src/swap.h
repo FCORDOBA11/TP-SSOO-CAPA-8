@@ -21,7 +21,7 @@ void finalizar_swap(void);
 //Operaciones
 bool escribir_pagina_en_swap (uint32_t pid, uint32_t pagina, void* buffer, size_t tamanio_pagina);
 bool leer_pagina_de_swap (uint32_t pid, uint32_t pagina, void* buffer, size_t tamanio_pagina);
-void eliminar_paginas_de_proceso(uint32_t pid);
+void eliminar_paginas_de_proceso_en_swap(uint32_t pid);
 
 //Utils
 uint32_t buscar_offset_libre (size_t tamanio_pagina);

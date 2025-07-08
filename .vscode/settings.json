@@ -3,6 +3,7 @@
         "stdio.h": "c",
         "estructuras.h": "c",
         "hello.h": "c",
-        "memoria.h": "c"
+        "memoria.h": "c",
+        "string.h": "c"
     }
 }
