@@ -273,7 +273,10 @@ void manejar_solicitud_io(int pid, char* dispositivo, int duracion, int socket_i
 
     // 2. Cambiar estado y encolar en la cola del dispositivo
     cambiar_estado(pcb, BLOCKED);
-    inicializar_dispositivo_io(dispositivo, socket_io); // Asegúrate de que el dispositivo esté inicializado
+
+    //inicializar_dispositivo_io(dispositivo, socket_io); // Asegúrate de que el dispositivo esté inicializado
+
+    //buscar_dispositivo_por_socket(socket_io); // Asegúrate de que el dispositivo esté inicializado
 
     io_encolar_proceso(dispositivo, pcb, duracion);
 
@@ -317,9 +320,9 @@ void io_encolar_proceso(char* nombre, pcb_t* pcb, int duracion) {
     strncpy(req->dispositivo, nombre, sizeof(req->dispositivo));
     req->dispositivo[sizeof(req->dispositivo) - 1] = '\0';
     req->duracion = duracion;
-    pthread_mutex_lock(&mutex_cola_blocked);
+    pthread_mutex_lock(&mutex_cola_bloqueados);
     list_add(disp->cola_bloqueados, pcb);
-    pthread_mutex_unlock(&mutex_cola_blocked);
+    pthread_mutex_unlock(&mutex_cola_bloqueados);
     return;
 }
 
@@ -337,9 +340,9 @@ void io_enviar_peticion(char* nombre) {
     if (!disp) return;
     if (list_is_empty(disp->cola_bloqueados)) return;
 
-    pthread_mutex_lock(&mutex_cola_blocked);
+    pthread_mutex_lock(&mutex_cola_bloqueados);
     pcb_t* pcb = list_remove(disp->cola_bloqueados, 0);
-    pthread_mutex_unlock(&mutex_cola_blocked);
+    pthread_mutex_unlock(&mutex_cola_bloqueados);
     disp->ocupado = true;
 
     int pid = pcb->pid;

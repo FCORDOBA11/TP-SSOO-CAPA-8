@@ -23,6 +23,7 @@ typedef struct{
 	estado_proceso estado;
 	int tamanio;
 	int tiempo_io;
+	double estimacion;
 } pcb_t;
 
 

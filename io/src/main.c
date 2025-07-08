@@ -1,4 +1,5 @@
 #include <utils/hello.h>
+#include <utils/protocolo.h>
 #include "io.h"
 
 int main(int argc, char* argv[]) {
@@ -12,13 +13,18 @@ int main(int argc, char* argv[]) {
     t_config* io_config = inicializar_io_config();
 
     // Conectarse al Kernel
-    int socket_conexion_kernel = crear_conexion(io_log, IP_KERNEL, PUERTO_KERNEL);
+    int socket_kernel = crear_conexion(io_log, IP_KERNEL, PUERTO_KERNEL);
     if (socket_kernel == -1) {
         log_error(io_log, "No se pudo conectar al Kernel");
         return EXIT_FAILURE;
     }
     // HANDSHAKE
-    enviar_handshake(io_log, socket_conexion_kernel, nombre_dispositivo);
+    //enviar_handshake(io_log, socket_conexion_kernel, identificador_io);
+    t_paquete* paquete = crear_paquete(IO_NOMBRE);
+    uint32_t largo= strlen(identificador_io)+1;
+    agregar_a_paquete(paquete,&largo ,sizeof(uint32_t));
+    agregar_a_paquete(paquete, identificador_io,largo);
+    enviar_paquete(paquete,socket_kernel);
     log_info(io_log, "Conexión y handshake con kernel exitosa");
 
         while (1) {

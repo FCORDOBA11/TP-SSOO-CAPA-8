@@ -27,7 +27,8 @@ typedef enum {
     INVALID_INSTRUCTION,
     FIN_IO,
     FIN_PROC_SYS,
-    PCB_A_CPU
+    PCB_A_CPU,
+    IO_NOMBRE
 } op_code;
 
 typedef struct {

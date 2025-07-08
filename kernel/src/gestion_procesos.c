@@ -19,6 +19,7 @@ pcb_t* crear_pcb(int tamanio) {
     }
     nuevo_proceso->mt[NEW]=temporal_create();
     nuevo_proceso->tamanio = tamanio;
+    nuevo_proceso->estimacion = ESTIMACION_INICIAL;
     return nuevo_proceso;
 }
 
@@ -57,6 +58,7 @@ void cambiar_estado(pcb_t* pcb, estado_proceso nuevo_estado) {
             pthread_mutex_lock(&mutex_cola_ready);
             list_add(cola_ready, pcb);
             pthread_mutex_unlock(&mutex_cola_ready);
+            
             break;
 
         case BLOCKED:

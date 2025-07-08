@@ -39,8 +39,10 @@ int main(int argc, char* argv[]) {
     cola_blocked = list_create();
     cola_exit = list_create();
     cola_susp_blocked = list_create();
-    cola_io = list_create(); 
+    //cola_io = list_create(); 
     cola_susp_ready = list_create();
+    dispositivos_io = list_create();
+
     
     //inicializar mutex
 
@@ -49,7 +51,7 @@ int main(int argc, char* argv[]) {
     pthread_mutex_init(&mutex_cola_exec, NULL);
     pthread_mutex_init(&mutex_cola_blocked, NULL);
     pthread_mutex_init(&mutex_cola_exit, NULL);
-    pthread_mutex_init(&mutex_cola_io, NULL);
+    pthread_mutex_init(&mutex_dispositivos_io, NULL);
     pthread_mutex_init(&mutex_cola_susp_blocked, NULL);
     pthread_mutex_init(&mutex_cola_susp_ready, NULL);
     pthread_mutex_init(&mutex_dispositivos_io, NULL);
@@ -192,15 +194,35 @@ argumentos_memoria* cargar_memoria(char* ip,t_log* logger, int  puerto){
     return data;
 } */
 
-void* crear_hilo_modulo(void* arg){
-    argumentos_conexiones* args = (argumentos_conexiones*) arg;
-    int socket_modulo = iniciar_servidor(args->logger, args->puerto);
-    if (socket_modulo == -1) {
-        log_error(args->logger, "Fallo la conexión con el modulo.");
-        return NULL;
+void* crear_hilo_modulo_io(void* arg){
+    while(1){
+        argumentos_conexiones* args = (argumentos_conexiones*) arg;
+        int socket_modulo = iniciar_servidor(args->logger, args->puerto);
+        if (socket_modulo == -1) {
+            log_error(args->logger, "Fallo la conexión con el modulo.");
+            return NULL;
+        }
+        /*int socket_dispatch_server = iniciar_servidor(args->logger, args->puerto);
+        int socket_dispatch_cliente = esperar_cliente(args->logger, socket_dispatch_server);*/
+    t_paquete* paquete = recibir_paquete_generico(socket_modulo);
+    dispositivo_io_t* dispositivo_io = malloc(sizeof(dispositivo_io_t));
+    int offset = 0, size_nombre;
+    memcpy(&size_nombre, paquete->buffer->stream + offset, sizeof(int));
+    offset += sizeof(int);
+    memcpy(dispositivo_io->nombre, paquete->buffer->stream + offset, size_nombre);
+    offset += size_nombre;
+
+
+    dispositivo_io->cola_bloqueados = list_create();
+    dispositivo_io->ocupado = false;
+    dispositivo_io->socket_io = socket_modulo;
+
+    //zona critica
+    pthread_mutex_lock(&mutex_dispositivos_io);
+    list_add(dispositivos_io , dispositivo_io);
+    pthread_mutex_unlock(&mutex_dispositivos_io);
+    //
     }
-    int socket_dispatch_server = iniciar_servidor(args->logger, args->puerto);
-    int socket_dispatch_cliente = esperar_cliente(args->logger, socket_dispatch_server);
     //poner swich
 }
 
@@ -222,4 +244,3 @@ void* conectarconmemoria(void* arg){
 
     ///poner swich case
 }
-

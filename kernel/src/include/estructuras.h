@@ -73,8 +73,8 @@ extern t_list* cola_susp_ready;
 extern t_list* cola_susp_blocked;
 extern t_list* cola_blocked;
 extern t_list* cola_exit;
-extern t_list* cola_io;
 extern t_list* dispositivos_io;
+extern t_list* cola_bloquedos;
 //-----------------------------------------------------------------
 
 //SEMAFOROS
@@ -86,8 +86,8 @@ extern pthread_mutex_t mutex_cola_blocked;
 extern pthread_mutex_t mutex_cola_susp_blocked;
 extern pthread_mutex_t mutex_cola_susp_ready;
 extern pthread_mutex_t mutex_cola_exit;
-extern pthread_mutex_t mutex_cola_io;
 extern pthread_mutex_t mutex_dispositivos_io;
+extern pthread_mutex_t mutex_cola_bloqueados;
 
 extern sem_t sem_largo_plazo;
 extern sem_t sem_corto_plazo;
