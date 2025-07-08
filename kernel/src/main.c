@@ -12,9 +12,11 @@
 #include <netdb.h>
 extern sem_t sem_largo_plazo;
 extern sem_t sem_corto_plazo;
+cpu_t* verctor_de_cpus[5];
 // int conectar(char* ip, int puerto);
 void* conectarconmemoria(void* args);
 void* crear_hilo_modulo(void* arg);
+void* crear_conexiones_cpu(void*);
 
 int main(int argc, char* argv[]) {
     if(argc != 3){
@@ -55,6 +57,11 @@ int main(int argc, char* argv[]) {
     pthread_mutex_init(&mutex_cola_susp_blocked, NULL);
     pthread_mutex_init(&mutex_cola_susp_ready, NULL);
     pthread_mutex_init(&mutex_dispositivos_io, NULL);
+
+    for(int i =0; i< 5; i++){
+        pthread_mutex_init(&mutex_exec[i], NULL);
+    }
+
     //inicializar semaforos
     sem_init(&sem_corto_plazo, 0, 0);
     sem_init(&sem_largo_plazo, 0,0);
@@ -79,7 +86,7 @@ int main(int argc, char* argv[]) {
     argumentos_conexion* memoria = cargar_argumentos(IP_MEMORIA,kernel_log,PUERTO_MEMORIA, "", "CONEXION_MEMORIA");
 
     printf("Conectando a memoria en %s:%d\n", memoria->ip, memoria->puerto);
-
+    
     pthread_t hilo_dispatch;
     argumentos_conexion* dispatch = cargar_argumentos("",kernel_log,PUERTO_ESCUCHA_DISPATCH,"","conexion_dispatch_cpu");
     pthread_create(&hilo_dispatch,NULL, crear_hilo_modulo,dispatch);
@@ -88,6 +95,9 @@ int main(int argc, char* argv[]) {
     argumentos_conexion* interrupt = cargar_argumentos("",kernel_log,PUERTO_ESCUCHA_INTERRUPT,"","conexion_interrupt_cpu");
     pthread_create(&hilo_interrupt,NULL, crear_hilo_modulo,interrupt);
 
+    pthread_t conexions_cpus;
+    pthread_create(&conexions_cpus,NULL, crear_conexiones_cpu,NULL);
+    
     pthread_t hilo_IO;
     argumentos_conexion* IO = cargar_argumentos("",kernel_log,PUERTO_ESCUCHA_IO,"","conexion con ios");
     pthread_create(&hilo_IO, NULL, crear_hilo_modulo,IO);
@@ -243,4 +253,26 @@ void* conectarconmemoria(void* arg){
     log_info(args->logger, "Handshake enviado con nombre: %s", "kernel");
 
     ///poner swich case
+}
+
+void* crear_conexiones_cpu(void*){
+int id=1;
+    while(1){
+        cpu_t* cpu_a_cargar =malloc(sizeof(cpu_t));
+        int* cpu_a_cargar->sock_disp = iniciar_servidor(kernel_log, PUERTO_ESCUCHA_DISPATCH);
+        if (cpu_a_cargar->sock_disp == -1) {
+            log_error(kernel_log, "Fallo la conexión con el modulo.");
+            return NULL;
+        }
+        int* cpu_a_cargar->sock_interr = iniciar_servidor(kernel_log, PUERTO_ESCUCHA_INTERRUPT);
+        if (cpu_a_cargar->sock_interr == -1) {
+            log_error(kernel_log, "Fallo la conexión con el modulo.");
+            return NULL;
+        }
+        cpu_a_cargar->id = id;
+        cpu_a_cargar->ocupado = false;
+        verctor_de_cpus[id-1]= cpu_a_cargar;
+        id++;
+        
+    }
 }

@@ -3,6 +3,8 @@
 extern char* ALGORITMO_CORTO_PLAZO;
 
 
+pcb_t* proceso_en_ejecucion[5] = {NULL} ;
+
 void* planificador_corto_plazo(void* args) {
     while (1) {
         sem_wait(&sem_corto_plazo);
@@ -35,32 +37,29 @@ void* planificador_corto_plazo(void* args) {
 
 
         if (!pcb) continue;
-
+        
+        
         cambiar_estado(pcb, EXEC);
         log_info(kernel_log, "## (%d) Pasa del estado READY al estado EXEC", pcb->pid);
-
+        
+        
+                int cpu_id = obtener_id_cpu_libre();  //HACER
+                pthread_mutex_lock(&mutex_exec[cpu_id]);
+                proceso_en_ejecucion[cpu_id] = pcb;
+                pthread_mutex_unlock(&mutex_exec[cpu_id]);
         
         //Enviar PCB a la CPU 
         t_temporal* tiempoEnExecute = temporal_create();
-        enviar_pcb_a_cpu(pcb,soketcpu);
+        enviar_pcb_a_cpu(pcb, sockets_dispatch_cpu[cpu_id]); //CAMBIAR A LISTA DE CPUS
 
-    int tiempo_estimado_restante = pcb->estimacion;
-    while(strcmp(ALGORITMO_CORTO_PLAZO, "SRT") == 0 && tiempo_estimado_restante < ESTIMACION_INICIAL && tiempo_estimado_restante > 0) {
 
-        int tiempo_ejecutado = temporal_gettime(tiempoEnExecute);
-        tiempo_estimado_restante -= tiempo_ejecutado;
-
-        if (pcb->estimacion_restante < 0) pcb->estimacion_restante = 0;
-
-    }
-
-    if(tiempo_estimado_restante > ESTIMACION_INICIAL) {
-
-        
-
-    }
         //Esperar respuesta de la CPU (manejo de syscalls en manejo_syscalls.c)
-        t_syscall* respuesta = recibir_syscall(socket_dispatch_cpu);
+        t_syscall* respuesta = recibir_syscall(sockets_dispatch_cpu[cpu_id]);
+
+        pthread_mutex_lock(&mutex_exec[cpu_id]);
+        proceso_en_ejecucion[cpu_id] = NULL;
+        pthread_mutex_unlock(&mutex_exec[cpu_id]);
+
 
 
         int rafaga_real = temporal_gettime(tiempoEnExecute);
@@ -81,12 +80,12 @@ void* planificador_corto_plazo(void* args) {
 }
 
 
-void enviar_pcb_a_cpu(pcb_t* pcb) {
+void enviar_pcb_a_cpu(pcb_t* pcb, socket) {
     t_paquete* paquete = crear_paquete(PCB_A_CPU);
     agregar_a_paquete(paquete, &(pcb->pid), sizeof(int));
     agregar_a_paquete(paquete, &(pcb->pc), sizeof(int));
 
-    enviar_paquete(paquete, socket_dispatch_cpu);
+    enviar_paquete(paquete, socket);
     eliminar_paquete(paquete);
 }
 

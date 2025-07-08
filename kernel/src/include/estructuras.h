@@ -66,6 +66,13 @@ typedef struct {
     int duracion;             // IO
 } t_syscall; 
 
+typedef struct{
+    int id;
+    int* sock_interr;
+    int* sock_disp;
+    bool ocupado;
+}cpu_t;
+
 extern t_list* cola_new;
 extern t_list* cola_ready;
 extern t_list* cola_exec;
@@ -88,11 +95,14 @@ extern pthread_mutex_t mutex_cola_susp_ready;
 extern pthread_mutex_t mutex_cola_exit;
 extern pthread_mutex_t mutex_dispositivos_io;
 extern pthread_mutex_t mutex_cola_bloqueados;
+extern pthread_mutex_t mutex_exec[5];
+
 
 extern sem_t sem_largo_plazo;
 extern sem_t sem_corto_plazo;
 
 extern t_log* kernel_log;
+
 
 //
 void* planificador_corto_plazo(void* _);
