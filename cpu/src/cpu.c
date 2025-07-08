@@ -2,6 +2,7 @@
 #include <math.h>
 #include "cpu.h"
 #include "../../utils/src/utils/manejo_pcb.h"
+#include "../../kernel/src/include/estructuras.h"
 
 bool hay_interrupcion = false;
 int pid_interrumpido = -1;
@@ -117,6 +118,12 @@ void* conectar_kernel_dispatch(void* args) {
         hay_interrupcion = false;
       }
       pthread_mutex_unlock(&mutex_interrupcion);
+      
+
+      // actualizar pc para mandarlo
+      if (modificar_pc) {
+        pc_pid_proceso->pc++;
+      }
 
       if (interrumpir) {
         limpiar_cache(pc_pid_proceso->pid, CACHE, data->config->entradas_cache, socket_memoria, data);
@@ -124,7 +131,6 @@ void* conectar_kernel_dispatch(void* args) {
         interrupcion_t interrupcion;
         interrupcion.pid = pc_pid_proceso->pid;
         interrupcion.pc = pc_pid_proceso->pc;
-        snprintf(interrupcion.motivo, sizeof(interrupcion.motivo), "Interrupción recibida en CPU para PID %d", pc_pid_proceso->pid);
         t_paquete* paquete = crear_paquete(INTERRUPCION);
         agregar_a_paquete(paquete, &interrupcion, sizeof(interrupcion_t));
         enviar_paquete(paquete, socket_dispatch);
@@ -140,10 +146,6 @@ void* conectar_kernel_dispatch(void* args) {
         proceso_activo = false;
       }
 
-      // si no hubo interrupción, continuar normal
-      if (modificar_pc) {
-        pc_pid_proceso->pc++;
-      }
 
 
       // LIBERAR RECURSOS
@@ -192,7 +194,7 @@ bool ejecutar_instruccion(instruccion_t* inst_dec, int socket_memoria, int socke
   bool modificar_pc = true;
   op_code codigo_operacion;
   t_paquete* paquete = NULL;
-  envio_sys_t inst_sys_kernel;
+  t_syscall inst_kernel;
 
   switch (inst_dec->tipo_instruccion) {
     // --------- INSTRUCCIONES NORMALES ---------- // 
@@ -220,9 +222,14 @@ bool ejecutar_instruccion(instruccion_t* inst_dec, int socket_memoria, int socke
     case IO_SYS:
       codigo_operacion = IO_SYS;
       paquete = crear_paquete(codigo_operacion);
-      inst_sys_kernel.instruccion = *inst_dec;
-      inst_sys_kernel.pid = pc_pid_proceso->pid;
-      agregar_a_paquete(paquete, &inst_sys_kernel, sizeof(envio_sys_t));
+
+      inst_kernel.pid = pc_pid_proceso->pid;
+      inst_kernel.dispositivo = inst_dec->argumentos[0];
+      inst_kernel.duracion = atoi(inst_dec->argumentos[1]);
+      inst_kernel.tipo = IO_SYS; // quizas esto no es necesario, esta el op code del paquete
+
+
+      agregar_a_paquete(paquete, &inst_kernel, sizeof(t_syscall));
       enviar_paquete(paquete, socket_dispatch);
 
       break;
@@ -230,9 +237,14 @@ bool ejecutar_instruccion(instruccion_t* inst_dec, int socket_memoria, int socke
     case INIT_PROC_SYS:
       codigo_operacion = INIT_PROC_SYS;
       paquete = crear_paquete(codigo_operacion);
-      inst_sys_kernel.instruccion = *inst_dec;
-      inst_sys_kernel.pid = pc_pid_proceso->pid;
-      agregar_a_paquete(paquete, &inst_sys_kernel, sizeof(envio_sys_t));
+
+      inst_kernel.pid = pc_pid_proceso->pid;
+      inst_kernel.nombre_archivo = inst_dec->argumentos[0]; //
+      inst_kernel.tamanio = atoi(inst_dec->argumentos[1]);
+      inst_kernel.tipo = IO_SYS; // quizas esto no es necesario, esta el op code del paquete
+
+
+      agregar_a_paquete(paquete, &inst_kernel, sizeof(t_syscall));
       enviar_paquete(paquete, socket_dispatch);
       
       break;
