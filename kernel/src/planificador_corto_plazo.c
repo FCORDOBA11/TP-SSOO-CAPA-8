@@ -1,9 +1,10 @@
 #include "./include/estructuras.h"
 #include <unistd.h>
 extern char* ALGORITMO_CORTO_PLAZO;
-
+extern int ALFA;
 
 pcb_t* proceso_en_ejecucion[5] = {NULL} ;
+extern cpu_t* verctor_de_cpus[5];
 
 void* planificador_corto_plazo(void* args) {
     while (1) {
@@ -39,29 +40,40 @@ void* planificador_corto_plazo(void* args) {
         if (!pcb) continue;
         
         
+
+        
+        
+        int cpu_id = obtener_id_cpu_libre();  //HACER
+        pthread_mutex_lock(&mutex_exec[cpu_id]);
+        proceso_en_ejecucion[cpu_id] = pcb;
+        pthread_mutex_unlock(&mutex_exec[cpu_id]);
+
+
         cambiar_estado(pcb, EXEC);
+
+        t_temporal* tiempoEnExecute = temporal_create();
+       
+
         log_info(kernel_log, "## (%d) Pasa del estado READY al estado EXEC", pcb->pid);
         
-        
-                int cpu_id = obtener_id_cpu_libre();  //HACER
-                pthread_mutex_lock(&mutex_exec[cpu_id]);
-                proceso_en_ejecucion[cpu_id] = pcb;
-                pthread_mutex_unlock(&mutex_exec[cpu_id]);
-        
         //Enviar PCB a la CPU 
-        enviar_pcb_a_cpu(pcb, sockets_dispatch_cpu[cpu_id]); //CAMBIAR A LISTA DE CPUS
+        enviar_pcb_a_cpu(pcb, verctor_de_cpus[cpu_id]->sock_disp); //CAMBIAR A LISTA DE CPUS
 
 
         //Esperar respuesta de la CPU (manejo de syscalls en manejo_syscalls.c)
-        t_syscall* respuesta = recibir_syscall(sockets_dispatch_cpu[cpu_id]);
+        t_syscall* respuesta = recibir_syscall(verctor_de_cpus[cpu_id]->sock_disp);
+        
+        int rafaga_real = temporal_gettime(tiempoEnExecute);
+        
 
+        temporal_destroy(tiempoEnExecute);
 
         //Actualizar estimacion
         double estimacion_anterior = pcb->estimacion;
         pcb->estimacion = ALFA * rafaga_real + (1 - ALFA) * estimacion_anterior;
 
         //Delegar manejo de syscalls a manejo_syscalls.c
-        atender_syscall(socket_io, respuesta);  //ver tema socket
+        atender_syscall(respuesta);
 
 
 
@@ -71,12 +83,22 @@ void* planificador_corto_plazo(void* args) {
 }
 
 
-void enviar_pcb_a_cpu(pcb_t* pcb, socket) {
+void enviar_pcb_a_cpu(pcb_t* pcb, int socket) {
     t_paquete* paquete = crear_paquete(PCB_A_CPU);
     agregar_a_paquete(paquete, &(pcb->pid), sizeof(int));
     agregar_a_paquete(paquete, &(pcb->pc), sizeof(int));
 
     enviar_paquete(paquete, socket);
     eliminar_paquete(paquete);
+}
+
+
+int obtener_id_cpu_libre() {
+    for (int i = 0; i < 5; i++) {
+        if (!verctor_de_cpus[i]->ocupado) {
+            return verctor_de_cpus[i]->id;
+        }
+    }
+    return -1; // No hay CPU libre
 }
 

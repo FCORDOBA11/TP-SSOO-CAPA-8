@@ -12,10 +12,11 @@
 #include <netdb.h>
 extern sem_t sem_largo_plazo;
 extern sem_t sem_corto_plazo;
+extern pthread_mutex_t mutex_exec[5]; 
 cpu_t* verctor_de_cpus[5];
 // int conectar(char* ip, int puerto);
 void* conectarconmemoria(void* args);
-void* crear_hilo_modulo(void* arg);
+void* crear_hilo_modulo_io(void* arg);
 void* crear_conexiones_cpu(void*);
 
 int main(int argc, char* argv[]) {
@@ -33,7 +34,7 @@ int main(int argc, char* argv[]) {
     // inicializacion de Log y Config    
     t_log* kernel_log = inicializar_kernel_log();
     t_config* kernel_config = inicializar_kernel_config();     
-
+    printf("%d",PUERTO_ESCUCHA_IO);
     //inicializar listas
     cola_new = list_create();
     cola_ready = list_create();
@@ -56,7 +57,8 @@ int main(int argc, char* argv[]) {
     pthread_mutex_init(&mutex_dispositivos_io, NULL);
     pthread_mutex_init(&mutex_cola_susp_blocked, NULL);
     pthread_mutex_init(&mutex_cola_susp_ready, NULL);
-    pthread_mutex_init(&mutex_dispositivos_io, NULL);
+    pthread_mutex_init(&mutex_cola_bloqueados, NULL);
+
 
     for(int i =0; i< 5; i++){
         pthread_mutex_init(&mutex_exec[i], NULL);
@@ -87,24 +89,24 @@ int main(int argc, char* argv[]) {
 
     printf("Conectando a memoria en %s:%d\n", memoria->ip, memoria->puerto);
     
-    pthread_t hilo_dispatch;
+    /*pthread_t hilo_dispatch;
     argumentos_conexion* dispatch = cargar_argumentos("",kernel_log,PUERTO_ESCUCHA_DISPATCH,"","conexion_dispatch_cpu");
     pthread_create(&hilo_dispatch,NULL, crear_hilo_modulo,dispatch);
 
     pthread_t hilo_interrupt;
     argumentos_conexion* interrupt = cargar_argumentos("",kernel_log,PUERTO_ESCUCHA_INTERRUPT,"","conexion_interrupt_cpu");
-    pthread_create(&hilo_interrupt,NULL, crear_hilo_modulo,interrupt);
+    pthread_create(&hilo_interrupt,NULL, crear_hilo_modulo,interrupt);*/
 
     pthread_t conexions_cpus;
     pthread_create(&conexions_cpus,NULL, crear_conexiones_cpu,NULL);
     
     pthread_t hilo_IO;
     argumentos_conexion* IO = cargar_argumentos("",kernel_log,PUERTO_ESCUCHA_IO,"","conexion con ios");
-    pthread_create(&hilo_IO, NULL, crear_hilo_modulo,IO);
+    pthread_create(&hilo_IO, NULL, crear_hilo_modulo_io,IO);
     printf("Hilos de conexión creados y esperando conexiones...\n");
     /* pthread_join(hilo_memoria,NULL); */
-    pthread_join(hilo_interrupt,NULL);
-    pthread_join(hilo_dispatch,NULL);
+    /*pthread_join(hilo_interrupt,NULL);
+    pthread_join(hilo_dispatch,NULL);*/
     pthread_join(hilo_IO,NULL);
 
     
@@ -241,7 +243,7 @@ void* conectarconmemoria(void* arg){
     int socket_memoria = crear_conexion(kernel_log,args->ip, args->puerto);
     if (socket_memoria == -1) {
         log_error(args->logger, "Fallo la conexión con la memoria.");
-        return EXIT_FAILURE;
+        return (void*)EXIT_FAILURE;
     }
 
     log_info(args->logger, "Conectado al memoria en %s:%d", "ip_memoria", args->puerto);
@@ -252,6 +254,7 @@ void* conectarconmemoria(void* arg){
     send(socket_memoria, handshake, size, 0);
     log_info(args->logger, "Handshake enviado con nombre: %s", "kernel");
 
+    return NULL;
     ///poner swich case
 }
 

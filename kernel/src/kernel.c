@@ -6,18 +6,18 @@
 #include <commons/log.h>
 #include <semaphore.h>
 
- char* IP_MEMORIA;
- int PUERTO_MEMORIA;
- int PUERTO_ESCUCHA_DISPATCH;
- int PUERTO_ESCUCHA_INTERRUPT;
- int PUERTO_ESCUCHA_IO;
- char* ALGORITMO_CORTO_PLAZO;
- char* ALGORITMO_INGRESO_A_READY;
- int ALFA;
- int ESTIMACION_INICIA;
- int TIEMPO_SUSPENSION;
- char* LOG_LEVEL;
- int TIEMPO_SUSPENSION;
+char* IP_MEMORIA;
+int PUERTO_MEMORIA;
+int PUERTO_ESCUCHA_DISPATCH;
+int PUERTO_ESCUCHA_INTERRUPT;
+int PUERTO_ESCUCHA_IO;
+char* ALGORITMO_CORTO_PLAZO;
+char* ALGORITMO_INGRESO_A_READY;
+int ALFA;
+int ESTIMACION_INICIAL;
+int TIEMPO_SUSPENSION;
+char* LOG_LEVEL;
+int TIEMPO_SUSPENSION;
 
 t_list* cola_new;
 t_list* cola_ready;
@@ -38,6 +38,10 @@ pthread_mutex_t mutex_cola_susp_ready;
 pthread_mutex_t mutex_cola_exit;
 pthread_mutex_t mutex_cola_io;
 pthread_mutex_t mutex_dispositivos_io;
+pthread_mutex_t mutex_exec[5];
+pthread_mutex_t mutex_cola_bloqueados;
+
+
 
 sem_t sem_largo_plazo;
 sem_t sem_corto_plazo;

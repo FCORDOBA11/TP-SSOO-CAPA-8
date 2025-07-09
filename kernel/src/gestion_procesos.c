@@ -8,6 +8,7 @@ int pid_actual = 0;
 extern char* ALGORITMO_CORTO_PLAZO;
 extern cpu_t* verctor_de_cpus[5];
 pcb_t* procesos_en_ejecucion[5] = {NULL};
+extern int ESTIMACION_INICIAL;
 
 
 pcb_t* crear_pcb(int tamanio) {
@@ -149,14 +150,14 @@ void evaluar_posible_desalojo(pcb_t* nuevo_pcb) {
     }
 
     if (cpu_elegida != -1 && nuevo_pcb->estimacion < estimacion_mayor) {
-        log_info(kernel_log, "** Desalojo inteligente: (%d) < (%d), interrumpiendo CPU %d",
+        log_info(kernel_log, "** Desalojo inteligente: (%f) < (%f), interrumpiendo CPU %d",
         nuevo_pcb->estimacion, estimacion_mayor, cpu_elegida);
         enviar_interrupcion_a_cpu(verctor_de_cpus[cpu_elegida]->sock_interr);
     }
 }
 
 
-void enviar_interrupcion_a_cpu(int* socket_interrupt) {
+void enviar_interrupcion_a_cpu(int socket_interrupt) {
     // Enviar una señal de interrupción al CPU por el socket correspondiente
     // Por protocolo, se suele enviar el PID del proceso a interrumpir.
     // Aquí se asume que el socket ya está conectado y listo para enviar.

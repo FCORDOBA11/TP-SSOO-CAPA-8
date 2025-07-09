@@ -26,11 +26,6 @@ extern t_log* kernel_log;
 }algoritmos_plani;*/ //no hacee falta porquese cmpran directamente
 
 // Funciones para inicializar log y configuración
-t_log* inicializar_kernel_log(void);
-t_config* inicializar_kernel_config(void);
-bool solicitar_inicio_proceso_memoria(int pid, int tamanio);
-bool solicitar_supencion_proceso_memoria(int pid);
-void enviar_interrupcion_a_cpu(int* socket_interrupt);
-void recibir_interrupcion_y_actualizar_pcb(int socket);
+
 
 #endif

@@ -68,8 +68,8 @@ typedef struct {
 
 typedef struct{
     int id;
-    int* sock_interr;
-    int* sock_disp;
+    int sock_interr;
+    int sock_disp;
     bool ocupado;
 }cpu_t;
 
@@ -125,9 +125,17 @@ void destruir_syscall(t_syscall* syscall);
 void remover_pcb_de_colas(pcb_t* pcb);
 pcb_t* buscar_en_lista(t_list* lista, pthread_mutex_t* mutex, int pid);
 char* estado_proceso_a_string(estado_proceso proceso);
-void evaluar_posible_desalojo(pcb_t* pcb, int cpu_id);
+void evaluar_posible_desalojo(pcb_t* pcb);
 void enviar_pcb_a_cpu(pcb_t* pcb, int socket_cpu);
-
+void enviar_interrupcion_a_cpu(int socket_interrupt);
+t_log* inicializar_kernel_log(void);
+t_config* inicializar_kernel_config(void);
+bool solicitar_inicio_proceso_memoria(int pid, int tamanio);
+bool solicitar_supencion_proceso_memoria(int pid);
+void recibir_interrupcion_y_actualizar_pcb(int socket);
+dispositivo_io_t* buscar_dispositivo_io_por_nombre(t_list* dispositivos_io, char* nombre_buscado);
+int obtener_id_cpu_libre(void );
+void* atender_syscall(t_syscall* syscall);
 //----------------------------------------------------------------------------
 
 #endif

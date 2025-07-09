@@ -4,7 +4,9 @@
 #include <kernel.h>
 #include "../../utils/src/utils/manejo_pcb.c"
 
-void atender_syscall(int socket_consola, t_syscall* syscall) {
+extern pthread_mutex_t mutex_cola_bloqueados;
+
+void* atender_syscall(t_syscall* syscall) {
 
     switch (syscall->tipo) {
         case INIT_PROC_SYS:
@@ -22,12 +24,13 @@ void atender_syscall(int socket_consola, t_syscall* syscall) {
 
             log_info(kernel_log, "Proceso %d finalizado por syscall EXIT", syscall->pid);
             finalizar_proceso(syscall->pid);
-            //loguear_metricas_estado(buscar_pcb_por_pid(syscall->pid));
+            loguear_metricas_estado(buscar_pcb_por_pid(syscall->pid));
             break;
 
         case IO_SYS:
             // Manejar la solicitud de IO
-            manejar_solicitud_io(syscall->pid, syscall->dispositivo, syscall->duracion, socket_consola);
+            dispositivo_io_t* dispositivo = buscar_dispositivo_io_por_nombre(dispositivos_io, syscall->dispositivo);
+            manejar_solicitud_io(syscall->pid, syscall->dispositivo, syscall->duracion, dispositivo->socket_io);
             break;
         
         case DUMP_MEMORY_SYS: {
@@ -511,4 +514,14 @@ void syscall_dump_memory(int pid) {
         finalizar_proceso(pid);
         log_info(kernel_log, "Dump de memoria fallido para PID=%d. Proceso finalizado.", pid);
     }
+}
+
+dispositivo_io_t* buscar_dispositivo_io_por_nombre(t_list* dispositivos_io, char* nombre_buscado) {
+    for (int i = 0; i < list_size(dispositivos_io); i++) {
+        dispositivo_io_t* dispositivo = list_get(dispositivos_io, i);
+        if (strcmp(dispositivo->nombre, nombre_buscado) == 0) {
+            return dispositivo;
+        }
+    }
+    return NULL;
 }

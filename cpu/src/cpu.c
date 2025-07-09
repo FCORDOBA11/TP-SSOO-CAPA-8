@@ -128,12 +128,11 @@ void* conectar_kernel_dispatch(void* args) {
       if (interrumpir) {
         limpiar_cache(pc_pid_proceso->pid, CACHE, data->config->entradas_cache, socket_memoria, data);
         // enviar PID y PC al kernel para notificar interrupción
-        interrupcion_t interrupcion;
-        interrupcion.pid = pc_pid_proceso->pid;
-        interrupcion.pc = pc_pid_proceso->pc;
-        
+
         t_paquete* paquete = crear_paquete(INTERRUPCION);
-        agregar_a_paquete(paquete, &interrupcion, sizeof(interrupcion_t));
+        agregar_a_paquete(paquete, &pc_pid_proceso->pid, sizeof(int));
+        agregar_a_paquete(paquete, &pc_pid_proceso->pc, sizeof(int));
+
         enviar_paquete(paquete, socket_dispatch);
         eliminar_paquete(paquete);
 
