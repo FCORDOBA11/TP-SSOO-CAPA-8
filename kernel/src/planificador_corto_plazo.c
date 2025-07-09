@@ -49,21 +49,12 @@ void* planificador_corto_plazo(void* args) {
                 pthread_mutex_unlock(&mutex_exec[cpu_id]);
         
         //Enviar PCB a la CPU 
-        t_temporal* tiempoEnExecute = temporal_create();
         enviar_pcb_a_cpu(pcb, sockets_dispatch_cpu[cpu_id]); //CAMBIAR A LISTA DE CPUS
 
 
         //Esperar respuesta de la CPU (manejo de syscalls en manejo_syscalls.c)
         t_syscall* respuesta = recibir_syscall(sockets_dispatch_cpu[cpu_id]);
 
-        pthread_mutex_lock(&mutex_exec[cpu_id]);
-        proceso_en_ejecucion[cpu_id] = NULL;
-        pthread_mutex_unlock(&mutex_exec[cpu_id]);
-
-
-
-        int rafaga_real = temporal_gettime(tiempoEnExecute);
-        temporal_destroy(tiempoEnExecute);
 
         //Actualizar estimacion
         double estimacion_anterior = pcb->estimacion;

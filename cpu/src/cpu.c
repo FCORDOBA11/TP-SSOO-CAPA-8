@@ -1,21 +1,20 @@
+#include <pthread.h>
+#include <math.h>
 #include "cpu.h"
-#include "../../utils/src/utils/manejo_pcb.c"
-
-char* IP_MEMORIA;
-int PUERTO_MEMORIA = 0;
-char* IP_KERNEL;
-int PUERTO_KERNEL_DISPATCH = 0;
-int PUERTO_KERNEL_INTERRUPT = 0;
-int ENTRADAS_TLB = 0;
-char* REEMPLAZO_TLB;
-int ENTRADAS_CACHE = 0;
-char* REEMPLAZO_CACHE;
-int RETARDO_CACHE = 0;
-char* LOG_LEVEL;
+#include "../../utils/src/utils/manejo_pcb.h"
+#include "../../kernel/src/include/estructuras.h"
 
 bool hay_interrupcion = false;
 int pid_interrumpido = -1;
 pthread_mutex_t mutex_interrupcion = PTHREAD_MUTEX_INITIALIZER;
+// INFO PARA TRADUCIR DIRECCIONES
+// INFO DE CONFIG MEMORIA
+int tam_pagina = 64; // bytes
+int entradas_tabla = 4;
+int niveles = 2;
+int puntero_clock = 0; // apunta a la prox entrada;
+entrada_cache_t* CACHE = NULL;
+entrada_tlb_t* TLB = NULL;
 
 t_log* inicializar_cpu_log(char* identificador_cpu){
   char log_identificador_cpu[64];
@@ -25,12 +24,12 @@ t_log* inicializar_cpu_log(char* identificador_cpu){
     perror("ERROR - NO HAY LOGGER"); //Mensaje de error
     exit(EXIT_FAILURE);
   }
-
-
+  
   return cpu_log;
 }
 
-t_config* inicializar_cpu_config(void) {
+//VERSION NUEVA
+cpu_config_t* inicializar_cpu_config(void){
   t_config* cpu_config = config_create("config/cpu.config");
 
   if (cpu_config == NULL) {
@@ -38,19 +37,35 @@ t_config* inicializar_cpu_config(void) {
     exit(EXIT_FAILURE);  // corta el programa
   }
 
-  IP_KERNEL = config_get_string_value(cpu_config, "IP_KERNEL");
-  IP_MEMORIA = config_get_string_value(cpu_config, "IP_MEMORIA");
-  PUERTO_MEMORIA = config_get_int_value(cpu_config, "PUERTO_MEMORIA");
-  PUERTO_KERNEL_INTERRUPT = config_get_int_value(cpu_config, "PUERTO_KERNEL_INTERRUPT");
-  PUERTO_KERNEL_DISPATCH = config_get_int_value(cpu_config, "PUERTO_KERNEL_DISPATCH");
-  //ip_CPU = config_get_string_value(config, "IP_CPU"); // Recibe IO
+  cpu_config_t* config = malloc(sizeof(cpu_config_t));
+  config->ip_kernel = config_get_string_value(cpu_config, "IP_KERNEL");
+  config->ip_memoria = config_get_string_value(cpu_config, "IP_MEMORIA");
+  config->puerto_memoria = config_get_int_value(cpu_config, "PUERTO_MEMORIA");
+  config->puerto_kernel_interrupt = config_get_int_value(cpu_config, "PUERTO_KERNEL_INTERRUPT");
+  config->puerto_kernel_dispatch = config_get_int_value(cpu_config, "PUERTO_KERNEL_DISPATCH");
+  config->entradas_tlb = config_get_int_value(cpu_config, "ENTRADAS_TLB");
+  config->reemplazo_tlb = config_get_string_value(cpu_config, "REEMPLAZO_TLB");
+  config->reemplazo_cache = config_get_string_value(cpu_config, "REEMPLAZO_CACHE");
+  config->entradas_cache = config_get_int_value(cpu_config, "ENTRADAS_CACHE");
+  config->retardo_cache = config_get_int_value(cpu_config, "RETARDO_CACHE");
+  config->log_level = config_get_string_value(cpu_config, "LOG_LEVEL");
 
-  return cpu_config;
+  config->configuracion = cpu_config;
+  
+  return config;
+}
+
+argumentos_conexion_cpu* cargar_argumentos_cpu(cpu_config_t* config, t_log* logger, char* identificador, char* nombre_conexion) {
+  argumentos_conexion_cpu* argumentos = malloc(sizeof(argumentos_conexion_cpu));
+  argumentos->config = config;
+  argumentos->logger = logger;
+  argumentos->identificador = identificador;
+  argumentos->nombre_conexion = nombre_conexion;
+  return argumentos;
 }
 
 void* conectar_kernel_dispatch(void* args) {
-  argumentos_conexion* data = (argumentos_conexion*)args;
-  
+  argumentos_conexion_cpu* data = (argumentos_conexion_cpu*)args;
   // Conexion al kernel
   int socket_dispatch = conectar_y_hacer_handshake_con_kernel(data);
 
@@ -58,179 +73,101 @@ void* conectar_kernel_dispatch(void* args) {
   while (1) {
     log_info(data->logger, "Esperando PCB desde Kernel...");
 
-    pcb_t* pcb = recibir_pcb(socket_dispatch, data);
+    pc_pid_proceso_t* pc_pid_proceso = recibir_pc_pid(socket_dispatch, data);
 
-    log_info(data->logger, "## PID: %d - FETCH - Program Counter: %d", pcb->pid, pcb->pc);
+    bool proceso_activo = true;
 
-    int* socket_memoria = conexion_con_memoria(data, IP_MEMORIA, PUERTO_MEMORIA);
-    if (socket_memoria == -1) {
-      destruir_pcb(pcb);
-      continue;
+    while(proceso_activo){
+      log_info(data->logger, "## PID: %d - FETCH - Program Counter: %d", pc_pid_proceso->pid, pc_pid_proceso->pc);
+
+      // conexion con memoria abierta
+      int socket_memoria = conexion_con_memoria(data);
+      /* if (socket_memoria == -1) {
+        destruir_pcb(pc_pid_proceso); // <---- REVISAR FUNCION, SE CAMBIARON ARGUMENTOS
+        continue;
+      } */
+
+      char* instruccion_recibida = recibir_instruccion_de_memoria(socket_memoria, pc_pid_proceso->pc);
+      // a modo debug
+      log_info(data->logger, "Instrucción recibida sin decodificar: '%s'", instruccion_recibida);
+
+      // FASE DECODE
+      instruccion_t* instruccion_decodificada = decodificar_instruccion(instruccion_recibida);
+      free(instruccion_recibida);
+      // checkeo de error
+      if (!instruccion_decodificada) {
+        log_error(data->logger, "Error al decodificar instrucción.");
+        close(socket_memoria);
+        free(instruccion_decodificada);
+        //destruir_pcb(pc_pid_proceso); // <---- REVISAR FUNCION, SE CAMBIARON ARGUMENTOS
+        continue;
+      }
+
+      // a modo debug
+      log_info(data->logger, "Instrucción decodificada: %s", instruccion_a_string(instruccion_decodificada->tipo_instruccion));
+
+
+      // FASE EXECUTE
+      // solo para READ/WRITE
+      bool modificar_pc = ejecutar_instruccion(instruccion_decodificada, socket_memoria, socket_dispatch, pc_pid_proceso, data);
+
+      // CHEQUEAR INTERRUPCIONES
+      pthread_mutex_lock(&mutex_interrupcion);
+      bool interrumpir = hay_interrupcion && (pid_interrumpido == pc_pid_proceso->pid);
+      if (interrumpir) {
+        hay_interrupcion = false;
+      }
+      pthread_mutex_unlock(&mutex_interrupcion);
+      
+
+      // actualizar pc para mandarlo
+      if (modificar_pc) {
+        pc_pid_proceso->pc++;
+      }
+
+      if (interrumpir) {
+        limpiar_cache(pc_pid_proceso->pid, CACHE, data->config->entradas_cache, socket_memoria, data);
+        // enviar PID y PC al kernel para notificar interrupción
+        interrupcion_t interrupcion;
+        interrupcion.pid = pc_pid_proceso->pid;
+        interrupcion.pc = pc_pid_proceso->pc;
+        
+        t_paquete* paquete = crear_paquete(INTERRUPCION);
+        agregar_a_paquete(paquete, &interrupcion, sizeof(interrupcion_t));
+        enviar_paquete(paquete, socket_dispatch);
+        eliminar_paquete(paquete);
+
+        proceso_activo = false;
+        break;
+      }
+
+      // revisar si fue syscall
+      if (instruccion_decodificada->tipo_instruccion == EXIT_SYS || instruccion_decodificada->tipo_instruccion == IO_SYS || 
+        instruccion_decodificada->tipo_instruccion == INIT_PROC_SYS || instruccion_decodificada->tipo_instruccion == DUMP_MEMORY_SYS) {
+        proceso_activo = false;
+      }
+
+
+
+      // LIBERAR RECURSOS
+      free(instruccion_decodificada); // puntero instruccion
+      close(socket_memoria); // conexión efímera con Memoria
     }
 
-    char* instruccion_recibida = recibir_instruccion_de_memoria(socket_memoria, pcb->pc);
-    // a modo debug
-    log_info(data->logger, "Instrucción recibida sin decodificar: '%s'", instruccion_recibida);
-
-    // FASE DECODE
-    instruccion_decodificada_t* instruccion_decodificada = decodificar_instruccion(instruccion_recibida);
-    // checkeo de error
-    if (!instruccion_decodificada) {
-      log_error(data->logger, "Error al decodificar instrucción.");
-      close(socket_memoria);
-      free(instruccion_decodificada);
-      destruir_pcb(pcb);
-      continue;
-    }
+    free(pc_pid_proceso);
     
-    // a modo debug
-    log_info(data->logger, "Instrucción decodificada: %s", instruccion_a_string(instruccion_decodificada->tipo_instruccion));
-  
-
-    // FASE EXECUTE
-    // solo para READ/WRITE
-    bool modificar_pc = ejecutar_instruccion(instruccion_decodificada, socket_memoria, socket_dispatch, pcb, data);
-
-    // CHEQUEAR INTERRUPCIONES
-    pthread_mutex_lock(&mutex_interrupcion);
-    bool interrumpir = hay_interrupcion && (pid_interrumpido == pcb->pid);
-    if (interrumpir) {
-      hay_interrupcion = false;
-    }
-    pthread_mutex_unlock(&mutex_interrupcion);
-
-    if (interrumpir) {
-      // enviar PID y PC al kernel para notificar interrupción
-      send(socket_dispatch, &(pcb->pid), sizeof(int), 0);
-      send(socket_dispatch, &(pcb->pc), sizeof(int), 0);
-      log_info(data->logger, "Interrupción enviada al Kernel para PID %d", pcb->pid);
-
-      destruir_pcb(pcb);
-      break; 
-    }
-
-    // si no hubo interrupción, continuar normal
-    if(modificar_pc){
-      pcb->pc++;
-    }
-
- 
-    // LIBERAR RECURSOS
-    free(instruccion_decodificada); // puntero instruccion
-    destruir_pcb(pcb); // puntero pcb
-    close(socket_memoria); // conexión efímera con Memoria
   }
 
+  close(socket_dispatch);
   free(data);
   pthread_exit(NULL);
 }
 
-bool ejecutar_instruccion(instruccion_decodificada_t* inst_dec, int* socket_memoria, int socket_dispatch, pcb_t* pcb, argumentos_conexion* data) {
-
-  char* argumentos_str = formatear_argumentos(inst_dec);
-  log_info(data->logger, "## PID: %d - Ejecutando: %s - <PARAMETROS>", pcb->pid, instruccion_a_string(inst_dec->tipo_instruccion), argumentos_str);
-  free(argumentos_str);
-
-  bool modificar_pc = true;
-  mensaje_memoria_t respuesta;
-  switch (inst_dec->tipo_instruccion) {
-    // --------- INSTRUCCIONES NORMALES ---------- // 
-    case NOOP:
-      // No hace nada
-      break;
-
-    case WRITE:
-      respuesta = ejecutar_write(inst_dec, socket_memoria, pcb);
-
-      if (respuesta.tipo == MEM_OK) {
-        log_info(data->logger, "Escritura exitosa");
-      }
-      else {
-        log_error(data->logger, "Error escribiendo memoria");
-      }
-
-      break;
-
-    case READ:
-      respuesta = ejecutar_read(inst_dec, socket_memoria, pcb);
-
-      if (respuesta.tipo == MEM_OK) {
-        log_info(data->logger, "Datos leídos: %.*s", respuesta.tamanio, respuesta.datos);
-      }
-      else {
-        log_error(data->logger, "Error leyendo memoria");
-      }
-      
-      break;
-
-    case GOTO:
-      int nuevo_pc = atoi(inst_dec->argumentos[0]);
-      pcb->pc = nuevo_pc;
-      modificar_pc = false;
-      break;
-
-    // ---------------- INSTRUCCIONES PARA KERNEL ------------------------ // 
-    case IO_SYS:
-      break;
-    case INIT_PROC_SYS:
-      break;
-    case DUMP_MEMORY_SYS:
-      mandar_instruccion_a_cpu(inst_dec, socket_dispatch);
-      break;
-
-    case EXIT_SYS:
-      // ENVIAR TIPO PRIMERO
-      send(socket_dispatch, &(inst_dec->tipo_instruccion), sizeof(op_code), 0);
-      send(socket_dispatch, &(pcb->pid), sizeof(int), 0);
-
-      break;
-
-    default:
-      log_error(data->logger, "Instrucción inválida");
-  }
-
-  return modificar_pc;
-}
-
-mensaje_memoria_t ejecutar_write(instruccion_decodificada_t* inst_dec, int* socket_memoria, pcb_t* pcb) {
-  // COMUNICARSE CON MEMORIA A TRAVES DE SOCKETS
-  mensaje_memoria_t respuesta;
-
-  send(socket_memoria, &(pcb->pid) , sizeof(int), 0); // PID
-
-  int dir_fisica = atoi(inst_dec->argumentos[0]);
-  send(socket_memoria, &dir_fisica, sizeof(int), 0); // DIRECCION A ESCRIBIR
-
-  char* texto_a_escribir_memoria = inst_dec->argumentos[1];
-  send(socket_memoria, texto_a_escribir_memoria, strlen(texto_a_escribir_memoria) + 1, 0); // DATOS A ESCRIBIR
-
-  // NO SE QUE TIPO DE RESP
-  char respuesta_memoria;
-  recv(socket_memoria, &respuesta_memoria, sizeof(char), 0);
-
-  return respuesta;
-}
-
-mensaje_memoria_t ejecutar_read(instruccion_decodificada_t* inst_dec, int* socket_memoria, pcb_t* pcb) {
-  // COMUNICARSE CON MEMORIA A TRAVES DE SOCKETS
-  mensaje_memoria_t respuesta;
-
-  send(socket_memoria, &(pcb->pid), sizeof(int), 0); // PID
-
-  int dir_fisica_a_leer = atoi(inst_dec->argumentos[0]);
-  send(socket_memoria, &dir_fisica_a_leer, sizeof(int), 0);
-  // serializar mensaje antes de enviar
-  int tamanio = atoi(inst_dec->argumentos[1]);
-  recv(socket_memoria, &tamanio, sizeof(int), 0);
-
-  return respuesta;
-}
-
 void* conectar_kernel_interrupt(void* args) {
-  argumentos_conexion* data = (argumentos_conexion*)args;
+  argumentos_conexion_cpu* data = (argumentos_conexion_cpu*)args;
   int socket_interrupt = conectar_y_hacer_handshake_con_kernel(data);
 
-  while(1){
+  while (1) {
     int pid_recibido;
     if (recv(socket_interrupt, &pid_recibido, sizeof(int), 0) <= 0) {
       log_error(data->logger, "Fallo recepción en INTERRUPT");
@@ -242,15 +179,163 @@ void* conectar_kernel_interrupt(void* args) {
     pid_interrumpido = pid_recibido;
     pthread_mutex_unlock(&mutex_interrupcion);
 
-    log_info(data->logger, "## Llega interrupción al puerto Interrupt");
+    log_info(data->logger, "Llega interrupción al puerto Interrupt");
   }
 
 
   pthread_exit(NULL);
 }
 
+bool ejecutar_instruccion(instruccion_t* inst_dec, int socket_memoria, int socket_dispatch, pc_pid_proceso_t* pc_pid_proceso, argumentos_conexion_cpu* data) {
+
+  char* argumentos_str = formatear_argumentos(inst_dec);
+  log_info(data->logger, "PID: %d - Ejecutando: %s - %s", pc_pid_proceso->pid, instruccion_a_string(inst_dec->tipo_instruccion), argumentos_str);
+  free(argumentos_str);
+
+  bool modificar_pc = true;
+  op_code codigo_operacion;
+  t_paquete* paquete = NULL;
+  t_syscall inst_kernel;
+
+  switch (inst_dec->tipo_instruccion) {
+    // --------- INSTRUCCIONES NORMALES ---------- // 
+    case NOOP:
+      // No hace nada
+      break;
+
+    case WRITE:
+      ejecutar_write(inst_dec, socket_memoria, pc_pid_proceso, data);
+
+      break;
+
+    case READ:
+      ejecutar_read(inst_dec, socket_memoria, pc_pid_proceso, data);
+      
+      break;
+
+    case GOTO:
+      int nuevo_pc = atoi(inst_dec->argumentos[0]);
+      pc_pid_proceso->pc = nuevo_pc;
+      modificar_pc = false;
+      break;
+
+    // ---------------- INSTRUCCIONES PARA KERNEL ------------------------ // 
+    case IO_SYS:
+      codigo_operacion = IO_SYS;
+      paquete = crear_paquete(codigo_operacion);
+
+      inst_kernel.pid = pc_pid_proceso->pid;
+      inst_kernel.dispositivo = inst_dec->argumentos[0];
+      inst_kernel.duracion = atoi(inst_dec->argumentos[1]);
+      inst_kernel.tipo = IO_SYS; // quizas esto no es necesario, esta el op code del paquete
+
+
+      agregar_a_paquete(paquete, &inst_kernel, sizeof(t_syscall));
+      enviar_paquete(paquete, socket_dispatch);
+
+      break;
+
+    case INIT_PROC_SYS:
+      codigo_operacion = INIT_PROC_SYS;
+      paquete = crear_paquete(codigo_operacion);
+
+      inst_kernel.pid = pc_pid_proceso->pid;
+      inst_kernel.nombre_archivo = inst_dec->argumentos[0]; //
+      inst_kernel.tamanio = atoi(inst_dec->argumentos[1]);
+      inst_kernel.tipo = IO_SYS; // quizas esto no es necesario, esta el op code del paquete
+
+
+      agregar_a_paquete(paquete, &inst_kernel, sizeof(t_syscall));
+      enviar_paquete(paquete, socket_dispatch);
+      
+      break;
+
+    case DUMP_MEMORY_SYS:
+      codigo_operacion = DUMP_MEMORY_SYS;
+      paquete = crear_paquete(codigo_operacion);
+      agregar_a_paquete(paquete, &(pc_pid_proceso->pid), sizeof(int));
+      enviar_paquete(paquete, socket_dispatch);
+
+      break;
+
+    case EXIT_SYS:
+      codigo_operacion = EXIT_SYS;
+      paquete = crear_paquete(codigo_operacion);
+      agregar_a_paquete(paquete, &(pc_pid_proceso->pid), sizeof(int));
+      enviar_paquete(paquete, socket_dispatch);
+
+      limpiar_cache(pc_pid_proceso->pid, CACHE, data->config->entradas_cache, socket_memoria, data);
+
+      break;
+
+    default:
+      log_error(data->logger, "Instrucción inválida");
+  }
+
+  return modificar_pc;
+}
+
+void ejecutar_write(instruccion_t* inst_dec, int socket_memoria, pc_pid_proceso_t* pc_pid_proceso, argumentos_conexion_cpu* data) {
+  int dir_logica = atoi(inst_dec->argumentos[0]);
+  char* valor_a_escribir = inst_dec->argumentos[1];
+  int dir_fisica = traducir_direccion_logica(dir_logica, pc_pid_proceso->pid, data, socket_memoria);
+
+  // enviar solicitud de escritura
+  t_paquete* paquete = crear_paquete(WRITE);
+  agregar_a_paquete(paquete, &(pc_pid_proceso->pid), sizeof(int));
+  agregar_a_paquete(paquete, &dir_fisica, sizeof(int));
+  agregar_a_paquete(paquete, valor_a_escribir, strlen(valor_a_escribir) + 1); // +1 para incluir el '\0'
+  enviar_paquete(paquete, socket_memoria);
+
+  // recibir respuesta de memoria
+  respuesta_memoria_t respuesta;
+  ssize_t bytes_recibidos = recv(socket_memoria, &respuesta, sizeof(respuesta_memoria_t), MSG_WAITALL);
+  if (bytes_recibidos <= 0) {
+    log_error(data->logger, "Error al recibir respuesta de memoria");
+    eliminar_paquete(paquete);
+    return;
+  }
+  // si todo salió bien, loguear la acción
+
+  log_info(data->logger, "PID: %d - Acción: WRITE - Dirección física: %d - Valor: %s", pc_pid_proceso->pid, dir_fisica, valor_a_escribir);
+  eliminar_paquete(paquete);
+}
+
+void ejecutar_read(instruccion_t* inst_dec, int socket_memoria, pc_pid_proceso_t* pc_pid_proceso, argumentos_conexion_cpu* data) {  
+  int dir_logica = atoi(inst_dec->argumentos[0]);
+  int tamanio = atoi(inst_dec->argumentos[1]);
+  int dir_fisica = traducir_direccion_logica(dir_logica, pc_pid_proceso->pid, data, socket_memoria);
+
+  // enviar solicitud de lectura
+  t_paquete* paquete = crear_paquete(READ);
+  agregar_a_paquete(paquete, &(pc_pid_proceso->pid), sizeof(int));
+  agregar_a_paquete(paquete, &dir_fisica, sizeof(int));
+  agregar_a_paquete(paquete, &tamanio, sizeof(int));
+  enviar_paquete(paquete, socket_memoria);
+
+  // recibir valor leído
+  char* valor_leido = malloc(tamanio + 1);
+  if (!valor_leido) {
+    log_error(data->logger, "Error de malloc en ejecutar_read");
+    eliminar_paquete(paquete);
+    return;
+  }
+
+  ssize_t bytes_recibidos = recv(socket_memoria, valor_leido, tamanio, MSG_WAITALL);
+  if (bytes_recibidos <= 0) {
+    log_error(data->logger, "Error al recibir respuesta de memoria");
+    free(valor_leido);
+    eliminar_paquete(paquete);
+    return;
+  }
+
+  valor_leido[bytes_recibidos] = '\0';
+  log_info(data->logger, "PID: %d - Acción: READ - Dirección física: %d - Valor: %s", pc_pid_proceso->pid, dir_fisica, valor_leido);
+  eliminar_paquete(paquete);
+}
+
 // FUNCION DECODE
-instruccion_decodificada_t* decodificar_instruccion(const char* instruccion_recibida) {
+instruccion_t* decodificar_instruccion(const char* instruccion_recibida) {
   // copio la instruccion recibida
   char instruccion_a_decodificar[MAX_LINEA];
   strncpy(instruccion_a_decodificar, instruccion_recibida, MAX_LINEA);
@@ -266,7 +351,7 @@ instruccion_decodificada_t* decodificar_instruccion(const char* instruccion_reci
   }
   if (cantArgs == 0) return NULL;  // Línea vacía o mal formada
 
-  instruccion_decodificada_t* instruccion = malloc(sizeof(instruccion_decodificada_t));
+  instruccion_t* instruccion = malloc(sizeof(instruccion_t));
   if (!instruccion) return NULL;
 
   instruccion->tipo_instruccion = instruccion_string_a_enum(vector_instruccion_argumentos[0]);
@@ -306,15 +391,15 @@ char* instruccion_a_string(op_code tipo) {
   }
 }
 
-void mandar_instruccion_a_cpu(instruccion_decodificada_t* instruccion, int modulo) {
-  t_paquete* paquete = crear_paquete(DUMP_MEMORY_SYS);
+void mandar_instruccion_a_cpu(instruccion_t* instruccion, int modulo, op_code codigo_operacion) {
+  t_paquete* paquete = crear_paquete(codigo_operacion);
   empaquetar_instruccion(paquete, instruccion);
   enviar_paquete(paquete, modulo);
   eliminar_paquete(paquete);
   return;
 }
 
-void empaquetar_instruccion(t_paquete* paquete, instruccion_decodificada_t* instruccion) {
+void empaquetar_instruccion(t_paquete* paquete, instruccion_t* instruccion) {
   agregar_a_paquete(paquete, &(instruccion->tipo_instruccion), sizeof(op_code));
   agregar_a_paquete(paquete, &(instruccion->cantidad_argumentos), sizeof(int));
   for (int i = 0; i < instruccion->cantidad_argumentos; i++) {
@@ -324,9 +409,9 @@ void empaquetar_instruccion(t_paquete* paquete, instruccion_decodificada_t* inst
   }
 }
 
-int conexion_con_memoria(argumentos_conexion* data, char* ip, int puerto){
+int conexion_con_memoria(argumentos_conexion_cpu* data){
   // Conexión a Memoria (efímera)
-  int socket_memoria = crear_conexion(data->logger, IP_MEMORIA, PUERTO_MEMORIA);
+  int socket_memoria = crear_conexion(data->logger, data->config->ip_memoria, data->config->puerto_memoria);
 
   return socket_memoria;
 }
@@ -348,70 +433,61 @@ char* recibir_instruccion_de_memoria(int socket, int pc) {
     return NULL;
   }
 
-  return instruccion; // No te olvides de hacer free luego
+  return instruccion;
 }
 
-int conectar_y_hacer_handshake_con_kernel(argumentos_conexion* data) {
-  // Conexion al kernel
-  int socket = crear_conexion(data->logger, data->ip, data->puerto);
+int conectar_y_hacer_handshake_con_kernel(argumentos_conexion_cpu* data) {
+  char* ip;
+  int puerto;
+
+  if (strcmp(data->nombre_conexion, "DISPATCH") == 0) {
+    ip = data->config->ip_kernel;
+    puerto = data->config->puerto_kernel_dispatch;
+  }
+  else if (strcmp(data->nombre_conexion, "INTERRUPT") == 0) {
+    ip = data->config->ip_kernel;
+    puerto = data->config->puerto_kernel_interrupt;
+  }
+
+  int socket = crear_conexion(data->logger, ip, puerto);
   if (socket == -1) {
-    log_error(data->logger, "Fallo la conexión con %s.", data->nombre_conexion);
+    log_error(data->logger, "Fallo la conexión con %s en %s:%d.", data->nombre_conexion, ip, puerto);
     free(data);
     pthread_exit(NULL);
   }
 
-  log_info(data->logger, "Conectado a %s en %s:%d", data->nombre_conexion, data->ip, data->puerto);
+  log_info(data->logger, "Conectado a %s en %s:%d", data->nombre_conexion, ip, puerto);
   log_info(data->logger, "%s conectada. Esperando peticiones...", data->identificador);
 
-  // Enviar handshake
+  // Handshake
   char* handshake = data->identificador;
   uint32_t size = strlen(handshake) + 1;
   send(socket, &size, sizeof(uint32_t), 0);
   send(socket, handshake, size, 0);
-  log_info(data->logger, "Handshake enviado con ID: %s", data->identificador);
-  log_info(data->logger, "Conexión y handshake exitosos");
+  log_info(data->logger, "Handshake enviado con ID: %s", handshake);
 
   return socket;
 }
 
-pcb_t* recibir_pcb(int socket_dispatch, argumentos_conexion* data) {
-  uint32_t size_paquete;
-  if (recv(socket_dispatch, &size_paquete, sizeof(uint32_t), MSG_WAITALL) <= 0) {
-    log_error(data->logger, "Fallo al recibir tamaño del paquete del Kernel.");
+pc_pid_proceso_t* recibir_pc_pid(int socket, argumentos_conexion_cpu* data) {
+  t_paquete* paquete = recibir_paquete_generico(socket);
+  if (!paquete) {
+    log_error(data->logger, "Fallo al recibir paquete del Kernel.");
     return NULL;
   }
 
-  void* buffer_paquete = malloc(size_paquete);
-  if(!buffer_paquete) return NULL;
-
-  // Recibo el stream completo del paquete
-  if (recv(socket_dispatch, buffer_paquete, size_paquete, MSG_WAITALL) <= 0) {
-    log_error(data->logger, "Fallo al recibir paquete completo del Kernel.");
-    free(buffer_paquete);
+  pc_pid_proceso_t* pc_pid_proceso = desempaquetar_pc_pid(paquete);
+  if (!pc_pid_proceso) {
+    log_error(data->logger, "Fallo al desempaquetar PCB del Kernel.");
+    eliminar_paquete(paquete);
     return NULL;
   }
 
-  t_buffer* tbuffer = malloc(sizeof(t_buffer));
-  if (!tbuffer) {
-    free(buffer_paquete);
-    return NULL;
-  }
-
-  tbuffer->size = size_paquete;
-  tbuffer->stream = buffer_paquete;
-
-  t_paquete paquete;
-  paquete.buffer = tbuffer;
-
-  pcb_t* pcb = desempaquetar_pcb_t(&paquete);
-
-  free(tbuffer->stream);
-  free(tbuffer);
-
-  return pcb;
+  return pc_pid_proceso;
 }
 
-char* formatear_argumentos(instruccion_decodificada_t* instruccion) {
+
+char* formatear_argumentos(instruccion_t* instruccion) {
   if (!instruccion || !instruccion->argumentos || instruccion->cantidad_argumentos == 0)
     return strdup("");
 
@@ -433,4 +509,242 @@ char* formatear_argumentos(instruccion_decodificada_t* instruccion) {
   }
 
   return resultado;
+}
+
+void inicializar_cache(int entradas, char* algoritmo) {
+  CACHE = malloc(sizeof(entrada_cache_t) * entradas);
+  for (int i = 0; i < entradas; i++) {
+    CACHE[i].pagina = -1;
+    CACHE[i].marco = -1;
+    CACHE[i].dir_fisica = -1;
+    CACHE[i].modificado = false;
+    CACHE[i].uso = false;
+    memset(CACHE[i].contenido, 0, sizeof(CACHE[i].contenido));
+  }
+}
+
+void inicializar_tlb(int entradas_tlb, char* reemplazo_tlb) {
+  // Inicializar TLB con las configuraciones
+  TLB = malloc(sizeof(entrada_tlb_t) * entradas_tlb);
+  for (int i = 0; i < entradas_tlb; i++) {
+    TLB[i].valido = false;  // Marcás todas como vacías
+  }
+}
+
+int traducir_direccion_logica(int direccion_logica, int pid, argumentos_conexion_cpu* data, int socket_memoria){
+  int entradas_tlb = data->config->entradas_tlb;
+  int entradas_cache = data->config->entradas_cache;
+
+  int nro_pagina = direccion_logica / tam_pagina;
+  int desplazamiento = 0;
+  
+  // consultar cache primero
+  if(entradas_cache > 0){
+    int resultado_cache = consulta_cache(nro_pagina, entradas_cache);
+    if(resultado_cache != -1){
+      log_info(data->logger, "PID: %d - CACHE HIT - Página: %d", pid, nro_pagina);
+      return resultado_cache + desplazamiento; // Retornar dirección física
+    } else {
+      log_info(data->logger, "PID: %d - CACHE MISS - Página: %d", pid, nro_pagina);
+    }
+  }
+  
+  // consulta tlb
+  if(entradas_tlb > 0){
+    int resultado = consulta_tlb(nro_pagina, entradas_tlb);
+    if(resultado != -1){
+      log_info(data->logger, "PID: %d - TLB HIT - Página: %d", pid, nro_pagina);
+      return resultado + desplazamiento; // Retornar dirección física
+    } else {
+      log_info(data->logger, "PID: %d - TLB MISS - Pagina: %d", pid, nro_pagina);
+    }  
+  }
+  
+  // Obtener marco desde memoria
+  int marcoMemoria = obtener_marco_de_memoria(nro_pagina, pid, data, socket_memoria);
+
+  log_info(data->logger, "PID: %d - OBTENER MARCO - Página: %d - Marco: %d", pid, nro_pagina, marcoMemoria);
+  // cargar pagina cache
+  cargar_pagina_cache(nro_pagina, data->config->reemplazo_cache, entradas_cache, data, socket_memoria, marcoMemoria, pid);
+  // cargar pagina tlb
+  cargar_pagina_tlb(nro_pagina, data->config->reemplazo_tlb, entradas_tlb, data, marcoMemoria);
+
+  return marcoMemoria + desplazamiento; // Retornar dirección física
+}
+
+int consulta_tlb(int nro_pagina, int entradas_tlb) {
+  // Recorremos TLB buscando la página
+  int i;
+  for(i = 0; i < entradas_tlb; i++) {
+    if (TLB[i].pagina == nro_pagina && TLB[i].valido) {
+      TLB[i].timestamp = time(NULL); // Actualizamos timestamp para LRU
+      return TLB[i].marco; // TLB HIT
+    }
+  }
+  return -1; 
+}
+
+void cargar_pagina_tlb(int nro_pagina, char* reemplazo_tlb, int entradas_tlb, argumentos_conexion_cpu* data, int marco_memoria) {
+  // Buscar entrada vacía primero
+  for (int i = 0; i < entradas_tlb; i++) {
+    if (!TLB[i].valido) {
+      TLB[i].pagina = nro_pagina;
+      TLB[i].marco = marco_memoria; 
+      TLB[i].valido = true;
+      TLB[i].timestamp = time(NULL);
+      return;
+    }
+  }
+  // Reemplazo de TLB según el algoritmo
+  if (strcmp(data->config->reemplazo_tlb, "FIFO") == 0) {
+    // FIFO: reemplazar la primera entrada
+    TLB[0].pagina = nro_pagina;
+    TLB[0].marco = marco_memoria;
+    TLB[0].valido = true;
+    TLB[0].timestamp = time(NULL); // Actualizar timestamp
+  } else if (strcmp(data->config->reemplazo_tlb, "LRU") == 0) {
+    // LRU: reemplazar la entrada menos recientemente usada
+    int lru_index = 0;
+    time_t oldest_time = TLB[0].timestamp;
+
+    for (int i = 1; i < entradas_tlb; i++) {
+      if (TLB[i].timestamp < oldest_time) {
+        oldest_time = TLB[i].timestamp;
+        lru_index = i;
+      }
+    }
+
+    TLB[lru_index].pagina = nro_pagina;
+    TLB[lru_index].marco = marco_memoria;
+    TLB[lru_index].valido = true;
+    TLB[lru_index].timestamp = time(NULL); // Actualizar timestamp
+  }
+}
+
+void limpiar_tlb(int entradas_tlb) {
+  for (int i = 0; i < entradas_tlb; i++) {
+    TLB[i].pagina = -1; // Indicar que está vacía
+    TLB[i].marco = -1; // Indicar que no hay marco asociado
+    TLB[i].valido = false;
+    TLB[i].timestamp = 0; // Reiniciar timestamp
+  }
+}
+
+int consulta_cache(int nro_pagina, int entradas_cache){
+  int i;
+  usleep(250*1000); // retardo 250ms
+  for(i=0; i< entradas_cache; i++){
+    if(CACHE[i].pagina == nro_pagina){
+      // CACHE[i].uso = true; // Actualizar uso
+      return CACHE[i].marco; // CACHE HIT
+    }
+  }
+
+  return -1; // CACHE MISS
+}
+
+void cargar_pagina_cache(int nro_pagina, char* reemplazo_cache, int entradas_cache, argumentos_conexion_cpu* data, int socket_memoria, int marco_memoria, int pid) {
+  // primero clock
+  if (strcmp(reemplazo_cache, "CLOCK") == 0) {
+    while (1) {
+      entrada_cache_t* entrada = &CACHE[puntero_clock];
+
+      if (!entrada->uso) {
+        if (entrada->modificado) {
+          enviar_pagina_a_memoria(entrada->pagina, entrada->marco, socket_memoria);
+          log_info(data->logger, "PID: %d - Memory Update - Página: %d - Frame: %d", pid, entrada->pagina, entrada->marco);
+        }
+
+        entrada->pagina = nro_pagina;
+        entrada->marco = marco_memoria;
+        entrada->modificado = false;
+        entrada->uso = true;
+
+        log_info(data->logger, "PID: %d - Cache Add - Página: %d", pid, entrada->pagina);
+        puntero_clock = (puntero_clock + 1) % entradas_cache;
+        return;
+      }
+
+      entrada->uso = false;
+      puntero_clock = (puntero_clock + 1) % entradas_cache;
+    
+    }
+  } else if(strcmp(reemplazo_cache, "CLOCK-M") == 0) {
+    // CLOCK-M: similar a CLOCK pero con manejo de modificaciones
+    while (1) {
+      entrada_cache_t* entrada = &CACHE[puntero_clock];
+
+      if (!entrada->uso) {
+        if (entrada->modificado) {
+          enviar_pagina_a_memoria(entrada->pagina, entrada->marco, socket_memoria);
+          log_info(data->logger, "PID: %d - Memory Update - Página: %d - Frame: %d", pid, entrada->pagina, entrada->marco);
+        }
+
+        entrada->pagina = nro_pagina;
+        entrada->marco = marco_memoria;
+        entrada->modificado = false;
+        entrada->uso = true;
+
+        log_info(data->logger, "PID: %d - Cache Add - Página: %d", pid, entrada->pagina);
+        puntero_clock = (puntero_clock + 1) % entradas_cache;
+        return;
+      }
+
+      entrada->uso = false;
+      puntero_clock = (puntero_clock + 1) % entradas_cache;
+    }
+  } else {
+    log_error(data->logger, "Algoritmo de reemplazo de cache no soportado: %s", reemplazo_cache);
+  }
+}
+
+void limpiar_cache(int pid, entrada_cache_t* cache, int entradas_cache, int socket_memoria, argumentos_conexion_cpu* data) {
+  for (int i = 0; i < entradas_cache; i++) {
+    entrada_cache_t* entrada = &CACHE[i];
+    if (entrada->modificado) {
+      enviar_pagina_a_memoria(entrada->pagina, entrada->marco, socket_memoria);
+    }
+
+    // Invalida la entrada
+    entrada->pagina = -1;
+    entrada->marco = -1;
+    entrada->modificado = false;
+    entrada->uso = false;
+    memset(entrada->contenido, 0, sizeof(entrada->contenido));
+  }
+}
+
+void enviar_pagina_a_memoria(int pagina, int marco, int socket_memoria){
+  t_paquete* paquete = crear_paquete(PAGINA_CACHE_ACTUALIZADA);
+  agregar_a_paquete(paquete, &pagina, sizeof(int));
+  agregar_a_paquete(paquete, &marco, sizeof(int));
+  enviar_paquete(paquete, socket_memoria);
+}
+
+
+int obtener_marco_de_memoria(int nro_pagina, int pid, argumentos_conexion_cpu* data, int socket_memoria){
+  int pagina_nivel_1 = ((int)(nro_pagina / pow(entradas_tabla, niveles - 1))) % entradas_tabla;
+  int pagina_nivel_2 = ((int)(nro_pagina / pow(entradas_tabla, niveles - 2))) % entradas_tabla;
+  int pagina_nivel_3 = ((int)(nro_pagina / pow(entradas_tabla, niveles - 3))) % entradas_tabla;
+
+  // ENVIAR PID Y PAGINAS
+  solicitud_marco_memoria_t solicitud;
+  solicitud.pid = pid;
+  solicitud.pagina_nivel_1 = pagina_nivel_1;
+  solicitud.pagina_nivel_2 = pagina_nivel_2;
+  solicitud.pagina_nivel_3 = pagina_nivel_3;
+
+  t_paquete* paquete = crear_paquete(SOLICITUD_MARCO_MEMORIA);
+  agregar_a_paquete(paquete, &solicitud, sizeof(solicitud_marco_memoria_t));
+  enviar_paquete(paquete, socket_memoria);
+
+  int dir_fisica = 0;
+  if(recv(socket_memoria, &dir_fisica, sizeof(int), MSG_WAITALL) <= 0) {
+    log_error(data->logger, "Error al recibir marco de memoria");
+    return -1; // Error al recibir marco
+  }
+
+  log_info(data->logger, "PID: %d - Marco recibido de Memoria: %d", pid, dir_fisica);
+
+  return dir_fisica; // Retornar dirección física
 }

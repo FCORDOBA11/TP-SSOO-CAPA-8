@@ -1,10 +1,10 @@
-#include <utils/hello.h>
 #include <pthread.h>
 #include <stdio.h>
-#include "utils/protocolo.h"
+#include "utils/hello.h"
+//#include "utils/protocolo.h"
 #include "cpu.h"
 
-int main(int argc, char* argv[]) {
+int main(int argc, char* argv[]){
     if (argc != 2) {
         printf("Uso: %s [identificador_cpu]\n", argv[0]);
         return EXIT_FAILURE;
@@ -12,15 +12,18 @@ int main(int argc, char* argv[]) {
 
     char* identificador_cpu = argv[1];
     t_log* cpu_log = inicializar_cpu_log(identificador_cpu);
-    t_config* cpu_config = inicializar_cpu_config();
+    cpu_config_t* cpu_config = inicializar_cpu_config();
+    inicializar_tlb(cpu_config->entradas_tlb, cpu_config->reemplazo_tlb);
+    inicializar_cache(cpu_config->entradas_cache, cpu_config->reemplazo_cache);
 
     pthread_t hilo_dispatch, hilo_interrupt;
-    argumentos_conexion* argumentos_dispatch = cargar_argumentos(IP_KERNEL, cpu_log, PUERTO_KERNEL_DISPATCH, identificador_cpu, "DISPATCH");
+    argumentos_conexion_cpu* argumentos_dispatch = cargar_argumentos_cpu(cpu_config, cpu_log, identificador_cpu, "DISPATCH");
+    // argumentos_conexion* argumentos_dispatch = cargar_argumentos(IP_KERNEL, cpu_log, PUERTO_KERNEL_DISPATCH, identificador_cpu, "DISPATCH");
     pthread_create(&hilo_dispatch, NULL, conectar_kernel_dispatch, argumentos_dispatch);
 
-    argumentos_conexion* interrupt = cargar_argumentos(IP_KERNEL, cpu_log, PUERTO_KERNEL_INTERRUPT, identificador_cpu, "INTERRUPT");
+    argumentos_conexion_cpu* interrupt = cargar_argumentos_cpu(cpu_config, cpu_log, identificador_cpu, "INTERRUPT");
+    // argumentos_conexion* interrupt = cargar_argumentos(IP_KERNEL, cpu_log, PUERTO_KERNEL_INTERRUPT, identificador_cpu, "INTERRUPT");
     pthread_create(&hilo_interrupt, NULL, conectar_kernel_interrupt, interrupt);
-
 
     // log_info(cpu_log, "configuraciones leidas correctamente");
 
@@ -55,7 +58,6 @@ int main(int argc, char* argv[]) {
     // log_info(logger,"mensjae2");
     // enviar_mensaje(momo, socket_dispatch);
     
-    
     // shutdown(sock_dispatch,SHUT_RDWR);
     
     /*int sock_memoria = conectar(ip_memoria, puerto_memoria);
@@ -76,7 +78,7 @@ int main(int argc, char* argv[]) {
     pthread_join(hilo_dispatch, NULL);
     pthread_join(hilo_interrupt, NULL);
 
-    config_destroy(cpu_config);
+    config_destroy(cpu_config->configuracion);
     log_destroy(cpu_log);
 
     return 0;

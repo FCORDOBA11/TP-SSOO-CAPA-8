@@ -26,33 +26,6 @@ pcb_t* crear_pcb(int tamanio) {
     nuevo_proceso->estimacion = ESTIMACION_INICIAL;
     return nuevo_proceso;
 }
-#include "./include/estructuras.h"
-#include <stdlib.h>
-#include <stdio.h>
-#include <kernel.h>
-#include "../../utils/src/utils/manejo_pcb.h"
-
-int pid_actual = 0;
-extern char* ALGORITMO_CORTO_PLAZO;
-pcb_t* procesos_en_ejecucion[5] = {NULL};
-
-
-pcb_t* crear_pcb(int tamanio) {
-    pcb_t* nuevo_proceso = malloc(sizeof(pcb_t));
-    nuevo_proceso->pid = pid_actual++;
-    nuevo_proceso->estado = NEW;
-    nuevo_proceso->pc =0;
-    memset(nuevo_proceso->me, 0, sizeof(nuevo_proceso->me));
-    memset(nuevo_proceso->mt, 0, sizeof(nuevo_proceso->mt));
-    for(int i=1;i<7;i++){
-        nuevo_proceso->mt[i]=temporal_create();
-        temporal_stop(nuevo_proceso->mt[i]);
-    }
-    nuevo_proceso->mt[NEW]=temporal_create();
-    nuevo_proceso->tamanio = tamanio;
-    nuevo_proceso->estimacion = ESTIMACION_INICIAL;
-    return nuevo_proceso;
-}
 
 
 char* estado_proceso_a_string(estado_proceso estado) {
@@ -90,13 +63,9 @@ void cambiar_estado(pcb_t* pcb, estado_proceso nuevo_estado) {
             list_add(cola_ready, pcb);
             pthread_mutex_unlock(&mutex_cola_ready);
 
-        evaluar_posible_desalojo(pcb);
+            evaluar_posible_desalojo(pcb);
 
-    sem_post(&sem_corto_plazo);
-            
             break;
-
-
 
         case BLOCKED:
             pthread_mutex_lock(&mutex_cola_blocked);
@@ -123,8 +92,8 @@ void cambiar_estado(pcb_t* pcb, estado_proceso nuevo_estado) {
 
         case EXEC:
             // No se encola en EXEC porque se está ejecutando, se gestiona por CPU
-            proceso_en_ejecucion = pcb;
-
+            procesos_en_ejecucion[3] = pcb;
+            //MIRAR ESTOOOOOOOO
             break;
     }
     
@@ -183,11 +152,11 @@ void evaluar_posible_desalojo(pcb_t* nuevo_pcb) {
         log_info(kernel_log, "** Desalojo inteligente: (%d) < (%d), interrumpiendo CPU %d",
         nuevo_pcb->estimacion, estimacion_mayor, cpu_elegida);
         enviar_interrupcion_a_cpu(verctor_de_cpus[cpu_elegida]->sock_interr);
-    }
+    }
 }
 
 
-void enviar_interrupcion_a_cpu(int socket_interrupt) {
+void enviar_interrupcion_a_cpu(int* socket_interrupt) {
     // Enviar una señal de interrupción al CPU por el socket correspondiente
     // Por protocolo, se suele enviar el PID del proceso a interrumpir.
     // Aquí se asume que el socket ya está conectado y listo para enviar.
@@ -211,21 +180,24 @@ void enviar_interrupcion_a_cpu(int socket_interrupt) {
     } else {
         log_info(kernel_log, "Interrupción enviada a CPU (socket %d) para PID %d", socket_interrupt, pid_a_interrumpir);
     }
+
+    recibir_interrupcion_y_actualizar_pcb(socket_interrupt);
 }
 //
 
 
-//------------------------VER ESTO -----------------------------
+void recibir_interrupcion_y_actualizar_pcb(int socket) {
+    t_paquete* paquete = recibir_paquete_generico(socket);
+    int offset = 0, pid, pc;
+    memcpy(&pid, paquete->buffer->stream + offset, sizeof(int));
+    offset += sizeof(int);
+    memcpy(&pc, paquete->buffer->stream + offset, sizeof(int));
+    eliminar_paquete(paquete);
 
-// ...después de enviar_interrupcion_a_cpu(verctor_de_cpus[cpu_elegida]->sock_interr);
-
-// 1. Recibir el PCB actualizado desde la CPU
-pcb_t* pcb_actualizado = recibir_pcb_actualizado(verctor_de_cpus[cpu_elegida]->sock_cpu);
-
-// 2. Agregar el PCB a la cola ready de forma segura
-pthread_mutex_lock(&mutex_cola_ready);
-list_add(cola_ready, pcb_actualizado);
-pthread_mutex_unlock(&mutex_cola_ready);
-
-// 3. (Opcional) Loggear el evento
-log_info(kernel_log, "PCB %d recibido de CPU %d y agregado a READY", pcb_actualizado->pid, cpu_elegida);
+    pcb_t* pcb = buscar_pcb_por_pid(pid);
+    if (pcb != NULL) {
+        pcb->pc = pc;
+        cambiar_estado(pcb, READY);
+        // Agregar a cola ready, etc
+    }
+}

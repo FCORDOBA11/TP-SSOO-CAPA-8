@@ -101,3 +101,21 @@ t_paquete* recibir_paquete_generico(int socket_cliente) {
     return paquete;
 }
 
+// nueva funcion para desempaquetar el PID y PC
+pc_pid_proceso_t* desempaquetar_pc_pid(t_paquete* paquete) {
+    if (paquete->buffer->size < sizeof(int) * 2) {
+        eliminar_paquete(paquete);
+        return NULL;
+    }
+    
+    pc_pid_proceso_t* pc_pid = malloc(sizeof(pc_pid_proceso_t));
+    int offset = 0;
+
+    memcpy(&(pc_pid->pid), paquete->buffer->stream + offset, sizeof(int));
+    offset += sizeof(int);
+    memcpy(&(pc_pid->pc), paquete->buffer->stream + offset, sizeof(int));
+    offset += sizeof(int);
+
+    eliminar_paquete(paquete);
+    return pc_pid;
+}

@@ -1,21 +1,36 @@
 #include "memoria.h"
-#include "utils/hello.h"
 #include <stdio.h>
 #include <stdlib.h>
+#include "../../utils/src/utils/hello.h"
+ int PUERTO_MEMORIA;
+ int TAM_MEMORIA;
+ int TAM_PAGINA;
+ int ENTRADAS_POR_TABLA;
+ int CANTIDAD_NIVELES;
+ int RETARDO_MEMORIA;
+ char* PATH_SWAPFILE;
+ int RETARDO_SWAP;
+ char* LOG_LEVEL;
+ char* DUMP_PATH;
+ char* PATH_INSTRUCCIONES;
 
-int PUERTO_MEMORIA = 0;
+t_list* lista_procesos;
+t_bitarray* bitmap_marcos;
+void* espacio_usuario;
+pthread_mutex_t acc_lista_proc = PTHREAD_MUTEX_INITIALIZER;
 
+//Inicializa el logger de memoria
 t_log* inicializar_log(void) {
   t_log* memoria_log = log_create("memoria.log", "MEMORIA", true, LOG_LEVEL_INFO); // Crea .log
   if (memoria_log == NULL) {
     perror("ERROR - NO HAY LOGGER"); //Mensaje de error
-    free(memoria_log);
     exit(EXIT_FAILURE);  // corta el programa
   }
   log_info(memoria_log, "----------LOG MODULO MEMORIA----------");
   return memoria_log;
 }
 
+//Inicializa la config de memoria
 t_config* inicializar_config(void) {
   t_config* memoria_config = config_create("memoria.config");
 
@@ -40,243 +55,483 @@ t_config* inicializar_config(void) {
   return memoria_config;
 }
 
-argumentos_servidor_memoria* cargar_argumentos(t_log* logger, int puerto){
+//Carga argumentos para el hilo de servidor
+argumentos_servidor_memoria* cargar_argumentos_m(t_log* logger, int puerto){
   argumentos_servidor_memoria* argumentos = malloc(sizeof(argumentos_servidor_memoria));
   argumentos->logger = logger;
-  argumentos->puerto = puerto;
+  argumentos->socket_cliente = puerto;
 
   return argumentos;
 }
 
-void* atender_cliente(void* arg){
-  argumentos_servidor_memoria* data = (argumentos_servidor_memoria*) arg;
-  int socket_server_memoria = iniciar_servidor(data->logger, data->puerto);
-  if (socket_server_memoria == -1) {
-    log_error(data->logger, "Error: fallo al iniciar servidor en puerto %d.", data->puerto);
-    return NULL;
+//Reserva e inicializa el espacio de usuario (RAM) 
+void inicializar_espacio_usuario(t_log* logger) {
+  espacio_usuario = malloc(TAM_MEMORIA);
+  if(!espacio_usuario){
+    log_error(logger, "Error al reservar el espacio de usuario.");
+    exit(EXIT_FAILURE);
   }
-
-  log_info(data->logger, "Servidor iniciado correctamente en puerto %d, esperando conexiones...", data->puerto);
-
-  while (1) {
-    struct sockaddr_in cliente_addr;
-    socklen_t addr_len = sizeof(cliente_addr);
-    int cliente_socket = accept(socket_server_memoria, (struct sockaddr*)&cliente_addr, &addr_len);
-    if (cliente_socket == -1) {
-      log_error(data->logger, "Error en accept()");
-      continue;
-    }
-
-    log_info(data->logger, "Nueva conexión aceptada");
-
-    atender_peticion(cliente_socket, data->logger);
-    log_info(data->logger, "Petición atendida, cerrando conexión con cliente");
-
-    close(cliente_socket);
-  }
-
-  close(socket_server_memoria);
-  return NULL;
+  memset(espacio_usuario, 0, TAM_MEMORIA); // Inicializa el espacio de usuario a cero
 }
 
-void inicializar_estructuras (void){
-  argumentos_servidor_memoria* data;
-  espacio_usuario = malloc(TAM_MEMORIA);
-  if(espacio_usuario == NULL){
-    log_error(data->logger, "Error al reservar el espacio de usuario.");
-    exit (EXIT_FAILURE);
-  }
-  memset(espacio_usuario, 0, TAM_MEMORIA);
-// RESERVA ESPACIO DE USUARIO
+//Libera el espacio de usuario reservado (RAM)
+void destruir_espacio_usuario(void) {
+  free (espacio_usuario);
+}
+
+//Inicializa las estructuras principales del modulo (memoria, bitmap, lista de procesos, swap)
+void inicializar_estructuras (t_log* logger){
+  
+  inicializar_espacio_usuario(logger); // Reserva espacio de usuario
   int cant_marcos = TAM_MEMORIA / TAM_PAGINA;
-  char* bits = calloc(cant_marcos / 8 + 1);
+  char* bits = calloc(1, cant_marcos / 8 + 1);
   bitmap_marcos = bitarray_create_with_mode (bits, cant_marcos/8 + 1, LSB_FIRST);
-  for (int i = 0; i < cant_marcos; i++){
-    bitarray_clean_bit(bitmap_marcos, i);
-  } 
-  log_info(data->logger, "Bitmap inicializado con %d marcos libres", cant_marcos);
-  // CREA LOS MARCOS Y LOS LIBERA TODOS AL INICIALIZAR
-
-  /* Como manejar: 
-    bitarray_test_bit () Ver si un marco esta libre
-    bitarray_set_bit () Ocupa un marco
-    bitarray_clear_bit () Libera un marco
-    bitarray_destroy () Libera el bitarray y los marcos internos
-  */
-
+  log_info(logger, "Bitmap inicializado con %d marcos libres", cant_marcos);
   lista_procesos = list_create();
-  pthread_mutex_init(&acc_lista_proc, NULL);
+  inicializar_swap(PATH_SWAPFILE, TAM_MEMORIA);
 
 } 
 
-int calculo_pags_necesarias (int tamanio){
-  return (tamanio + TAM_PAGINA - 1)/ TAM_PAGINA;
-} //Calcula cantidad de paginas necesarias
+//Libera todas las estructuras creadas
+void destruir_estructuras (void){
+  destruir_espacio_usuario();
+  bitarray_destroy(bitmap_marcos);
+  list_destroy_and_destroy_elements(lista_procesos, free);
+  finalizar_swap();
+}
 
-bool marcos_libres (int paginas){
-  int libres = 0;
-  int total_marcos = TAM_MEMORIA / TAM_PAGINA;
-  for(int i = 0; i < total_marcos; i++){
-    if(!bitarray_test_bit(bitmap_marcos, i)){
-      libres++;
-    }
+//Funcion que ejecuta cada hilo de cliente para atender peticiones
+void* hilo_cliente(void* arg){
+  argumentos_servidor_memoria* datos = (argumentos_servidor_memoria*) arg;
+  int socket_cliente = datos->socket_cliente;
+  t_log* logger = datos->logger;
+  free(datos);
+
+  while (1){
+    atender_peticion(socket_cliente, logger);
+    break;
   }
-  return libres >= paginas;
-} //Verifica espacio libre en memoria (Marcos)
+  close (socket_cliente);
+  return NULL;
+}
 
-void crear_proceso(int pid, int pags_necesarias){
-  argumentos_servidor_memoria* data;
-  if(!marcos_libres(pags_necesarias)){
-    log_error(data->logger, "No hay suficientes marcos libres para el proceso PID %d", pid);
-    return; //Si no hay espacio, no crea el proceso
-  } //Verifica si hay espacio libre
-  log_info(data->logger, "Creando proceso PID %d con %d paginas", pid, pags_necesarias);
-  //Si hay espacio, crea el proceso
-  proceso_mem* proceso = malloc(sizeof(proceso_mem));
-  proceso->pid = pid;
-  proceso->paginas_asign = pags_necesarias;
-  proceso->marcos_asign = malloc(sizeof(int)* pags_necesarias);
+//Lanza el servidor multihilo, acepta conexiones y crea hilos para cada cliente
+void servidor_multihilo(int puerto, t_log* logger){
+  int server_fd = socket(AF_INET, SOCK_STREAM, 0);
+  struct sockaddr_in direccion = {0};
+  direccion.sin_family = AF_INET;
+  direccion.sin_addr.s_addr = INADDR_ANY;
+  direccion.sin_port = htons(puerto);
 
-  int j = 0;
-  for (int i = 0; j < pags_necesarias; i++){
-    if(!bitarray_test_bit(bitmap_marcos, i)){
-      bitarray_set_bit(bitmap_marcos, i);
-      proceso->marcos_asign [j++] = i;
+  bind (server_fd, (struct sockaddr*)&direccion, sizeof(direccion));
+  listen (server_fd, SOMAXCONN);
 
+  log_info(logger, "Servidor escuchando en puerto %d", puerto);
+
+  while (1){
+    int socket_cliente = accept(server_fd, NULL, NULL);
+    if (socket_cliente == -1){
+      log_error(logger, "Error en accept()");
+      continue;
     }
+    log_info(logger, "## Kernel Conectado - FD del socket: %d", socket_cliente);
+
+    argumentos_servidor_memoria* datos = malloc(sizeof(argumentos_servidor_memoria));
+    datos->socket_cliente = socket_cliente;
+    datos->logger = logger;
+
+    pthread_t hilo;
+    pthread_create(&hilo, NULL, hilo_cliente, datos);
+    pthread_detach(hilo);
+
   }
+}
 
-  proceso->instrucciones = cargar_instrucciones(pid);
-  pthread_mutex_lock (&acc_lista_proc); //Aisla la lista para agregar al proceso en memoria
-  list_add(lista_procesos, proceso);
-  pthread_mutex_unlock (&acc_lista_proc); //Libera la lista
+//Carga instrucciones de pseudocodigo de un proceso desde un archivo
+char** cargar_instrucciones(int pid, int* cantidad, t_log* logger){
 
-} //Crea la estructura del proceso
-
-char** cargar_instrucciones(int pid){
-    argumentos_servidor_memoria* data;
   char path[256];
-  sprintf(path, "%s%d", PATH_INSTRUCCIONES, pid);
+  snprintf(path, sizeof(path), "%s/%d.txt", PATH_INSTRUCCIONES, pid);
   FILE* archivo = fopen(path, "r");
+
   if(!archivo){
-    log_error(data->logger, "No se pudo abrir el script PID %d", pid);
+    log_error(logger, "No se pudo abrir el script PID %d", pid);
     return NULL;
   } 
   
-  char** instrucciones = NULL; //Array de strings
-  char* linea = NULL; //Linea de archivo
-  size_t len = 0;
-  int cont = 0; //Cant de instrucciones leidas
-  while (getline(&linea, &len, archivo) != -1){
-    instrucciones = realloc(instrucciones, sizeof(char*) * (cont + 1));
-    instrucciones [cont++] = strdup(strtok(linea, "\n"));
-  }
+  char** instrucciones = NULL; 
+  char buffer [256];
+  int cont = 0;
 
+  while (fgets(buffer, sizeof(buffer), archivo)) {
+    string_trim_right(buffer);
+    instrucciones = realloc(instrucciones, sizeof(char*) * (cont + 1));
+    instrucciones[cont] = strdup(buffer);
+    cont++;
+  }
   fclose(archivo);
-  free(linea);
+  *cantidad = cont;
   return instrucciones;
 
 }
 
-void manejo_init_proc (int socket_cliente){
-  int pid;
-  int tamanio;
-  argumentos_servidor_memoria* data;
-  recv(socket_cliente, &pid, sizeof(int), 0);
-  recv(socket_cliente, &tamanio, sizeof(int), 0);
-  int paginas = calculo_pags_necesarias(tamanio);
-  if(marcos_libres(paginas)){ //Crea si hay espacio
-    crear_proceso(pid, paginas);
-    int ok = 1;
-    send (socket_cliente, &ok, sizeof(int), 0);
-    log_info(data->logger, "## PID: %d - Proceso creado - Tamanio: %d", pid, tamanio);
-  } else { //Si no hay espacio, tira error al logger
-    int fail = 0;
-    send (socket_cliente, &fail,sizeof(int), 0);
-    log_info(data->logger, "## PID: %d - FALLO AL CREAR PROCESO - Memoria insuficiente", pid);
+//Reserva marcos libres para un proceso y los guarda
+int reservar_marcos_para_proceso(int cantidad_paginas, int* marcos_asignados){
+  int marcos_libres = 0;
+  int total_marcos = TAM_MEMORIA / TAM_PAGINA;
+
+  for (int i = 0; i < total_marcos && marcos_libres < cantidad_paginas; i++){
+    if(!bitarray_test_bit(bitmap_marcos, i)){
+      marcos_asignados[marcos_libres] = i;
+      marcos_libres++;
+    }
   }
 
-} //Al recibir ordenes de KERNEL, crea un nuevo proceso SI HAY ESPACIO LIBRE
+  if(marcos_libres < cantidad_paginas){
+    return 0;
+  }
 
-//1. ¿Cuántas páginas?
-//2. ¿Hay espacio libre?
-//  - NO → FAIL
-//  - SI → reservar marcos
-//      cargar script
-//      guardar en lista
-//      OK
+  for(int i = 0; i < cantidad_paginas; i++){
+    bitarray_set_bit(bitmap_marcos, marcos_asignados[i]);
+  }
 
+  return 1;
+}
 
-void manejo_pedir_instruccion(int socket_cliente){
+//Libera marcos asignados
+void liberar_marcos_de_proceso(int* marcos_asignados, int cantidad_paginas){
+  for(int i = 0; i < cantidad_paginas; i++){
+    bitarray_clean_bit(bitmap_marcos, marcos_asignados[i]);
+  }
+}
+
+//Obtiene el puntero al inicio de una pagina
+void* obtener_pagina_de_memoria(proceso_mem* proc, int pagina) {
+  int marco = proc->marcos_asignados[pagina];
+  return espacio_usuario + marco * TAM_PAGINA;
+}
+
+//Atiende la inicializacion de un nuevo proceso (Carga instrucciones, reserva recursos y agrega a la lista)
+void manejo_init_proc (int socket_cliente, t_log* logger){
   int pid;
-  int pc;
-  argumentos_servidor_memoria* data;
+  recv(socket_cliente, &pid, sizeof(int), 0);
 
-  recv(socket_cliente, &pid, sizeof(int), 0); //Recibe pid
-  recv(socket_cliente, &pc, sizeof(int), 0); //Recibe pc
+  proceso_mem* proc = malloc(sizeof(proceso_mem));
+  proc->pid = pid;
+  proc->tabla_principal = crear_tabla_nivel(CANTIDAD_NIVELES, ENTRADAS_POR_TABLA);
+  proc->metricas = crear_metricas(pid);
+  proc->instrucciones = cargar_instrucciones (pid, &proc->cantidad_instrucciones, logger);
 
-  if (pc < 0) {
-    log_error(data->logger, "PC negativo recibido: %d", pc);
-    int error = -1;
-    send(socket_cliente, &error, sizeof(int), 0);
+  if (!proc->instrucciones){
+    int fail = -1;
+    send (socket_cliente, &fail, sizeof(int), 0);
+    destruir_tabla_nivel(proc->tabla_principal);
+    destruir_metricas(proc->metricas);
+    free (proc);
     return;
-  } //Verifica que el PC sea positivo
-  if (pid < 0) {
-    log_error(data->logger, "PID negativo recibido: %d", pid);
-    int error = -1;
-    send(socket_cliente, &error, sizeof(int), 0);
-    return;
-  } //Verifica que el PID sea positivo
-  if (pc >= ENTRADAS_POR_TABLA) {
-    log_error(data->logger, "PC fuera de rango: %d", pc);
-    int error = -1;
-    send(socket_cliente, &error, sizeof(int), 0);
-    return;
-  } //Verifica que el PC no sea mayor a la cantidad de entradas por tabla
+  }
 
-  proceso_mem* proceso = NULL;
-  pthread_mutex_lock(&acc_lista_proc); //Aisla la lista para recorrerla
-  for(int i = 0; i < list_size(lista_procesos); i++){
+  //Cantidad total de paginas
+  int cantidad_paginas = 1;
+  for(int i = 0; i < CANTIDAD_NIVELES; i++){
+    cantidad_paginas *= ENTRADAS_POR_TABLA;
+  }
+  proc->marcos_asignados = malloc(sizeof(int) * cantidad_paginas);
+
+  if (!reservar_marcos_para_proceso(cantidad_paginas, proc->marcos_asignados)) {
+    int resp = -2; // Sin espacio suficiente
+    send(socket_cliente, &resp, sizeof(int), 0);
+    log_error(logger, "No hay espacio suficiente para crear el proceso PID %d", pid);
+    for(int i = 0; i < proc->cantidad_instrucciones; i++){
+      free(proc->instrucciones[i]);
+    }
+    free(proc->instrucciones);
+    destruir_tabla_nivel(proc->tabla_principal);
+    destruir_metricas(proc->metricas);
+    free(proc->marcos_asignados);
+    free(proc);
+    return;
+  }
+
+  //Inicializa las entradas de la tabla principal
+  int* indices = calloc(CANTIDAD_NIVELES, sizeof(int));
+  for (int pagina = 0; pagina < cantidad_paginas; pagina++){
+    int resto = pagina;
+    //Calcula indices para cada nivel
+    for (int nivel = CANTIDAD_NIVELES - 1; nivel >= 0; nivel--) {
+      indices[nivel] = resto % ENTRADAS_POR_TABLA;
+      resto /= ENTRADAS_POR_TABLA;
+    }
+    
+    //Llega al ultimo nivel
+    tabla_nivel* tabla_actual = proc->tabla_principal;
+    for(int nivel = 0; nivel < CANTIDAD_NIVELES - 1; nivel++){
+      tabla_actual = list_get(tabla_actual->tablas_nivel, indices[nivel]);
+    }
+    tabla_paginas* tabla_pag = list_get(tabla_actual->tablas_nivel, indices[CANTIDAD_NIVELES - 1]);
+  
+    entrada_tabla_pag* entrada = malloc(sizeof(entrada_tabla_pag));
+    entrada->frame = proc->marcos_asignados[pagina];
+    entrada->presente = true;
+    entrada->modificado = false;
+    entrada->uso = false;
+
+    if(list_size(tabla_pag->entradas) > indices[CANTIDAD_NIVELES - 1]){
+      entrada_tabla_pag* anterior = list_remove(tabla_pag->entradas, indices[CANTIDAD_NIVELES - 1]);
+      free(anterior);
+    }
+    list_add_in_index(tabla_pag->entradas, indices[CANTIDAD_NIVELES - 1], entrada);
+  }
+  free(indices);
+
+  //Agrega el proceso a la lista de procesos
+  pthread_mutex_lock(&acc_lista_proc);
+  list_add(lista_procesos, proc);
+  pthread_mutex_unlock(&acc_lista_proc);
+
+  int ok = 0;
+  send (socket_cliente, &ok, sizeof(int),0);
+  log_info(logger, "## PID: %d - Proceso Creado - Tamaño: %d", pid, cantidad_paginas * TAM_PAGINA);
+
+}
+
+//Atiende la suspension de un proceso (Guarda paginas en swap y libera marcos))
+void manejo_suspender_proc (int socket_cliente, t_log* logger){
+  int pid;
+  recv(socket_cliente, &pid, sizeof(int), 0);
+
+  pthread_mutex_lock(&acc_lista_proc);
+  proceso_mem* proc = NULL;
+  for (int i = 0; i < list_size(lista_procesos); i++){
     proceso_mem* p = list_get(lista_procesos, i);
     if(p->pid == pid){
-      proceso = p;
+      proc = p;
       break;
     }
-  } //Busca el proceso en la lista y lo asigna a proceso
-  pthread_mutex_unlock(&acc_lista_proc); //Libera la lista
-  
-  if(proceso == NULL){
-    log_error(data->logger, "PID %d no encontrado al pedir instruccion", pid);
-    int error = -1;
-    send(socket_cliente, &error, sizeof(int), 0);
+  }
+  pthread_mutex_unlock(&acc_lista_proc);
+
+  if(!proc){
+    int fail = -1;
+    send(socket_cliente, &fail, sizeof(int), 0);
+    log_error(logger, "No se encontro el proceso PID %d para suspender", pid);
     return;
-  } //Se asegura que el proceso exista
+  }
 
-  char* instruccion = proceso->instrucciones[pc]; //Agarra la instruccion correspondiente
-  int longitud = strlen(instruccion)+1;
-  send(socket_cliente, &longitud, sizeof(int), 0);
-  send(socket_cliente, instruccion, longitud, 0);
-  log_info(data->logger, "## PID %d - Obtener instruccion: %d - Instruccion: %s", pid, pc, instruccion);
-  //Envia la instruccion al CPU (Longitud de instruccion y string)
+  int cantidad_paginas = 1;
+  for (int i = 0; i < CANTIDAD_NIVELES; i++) {
+    cantidad_paginas *= ENTRADAS_POR_TABLA;
+  }
 
-} //Recibe el PID y PC del CPU y devuelve la instruccion que corresponde
-
-void atender_peticion(int socket_cliente, t_log* logger) {
-    int cod_op;
-    argumentos_servidor_memoria* data;
-    if (recv(socket_cliente, &cod_op, sizeof(int), 0) <= 0) {
-        log_error(logger, "Error recibiendo código de operación");
-        return;
+  for(int i = 0; i < cantidad_paginas; i++){
+    void* buffer_pagina = obtener_pagina_de_memoria(proc, i);
+    if (!escribir_pagina_en_swap(pid, i, buffer_pagina, TAM_PAGINA)){
+      int fail = -2;
+      send(socket_cliente, &fail, sizeof(int), 0);
+      log_error(logger, "Error al escribir pagina %d de PID %d en SWAP", i, pid);
+      return;
     }
-    switch (cod_op) {
-        case OP_INIT_PROCESO:
-            manejo_init_proc(socket_cliente);
-            break;
-        case OP_PEDIR_INSTRUCCION:
-            manejo_pedir_instruccion(socket_cliente);
-            break;
-        // Agregá más casos según el enunciado
-        default:
-            log_error(data->logger, "Código de operación desconocido: %d", cod_op);
+    inc_bajadas_swap(proc->metricas);
+  }
+  
+  liberar_marcos_de_proceso(proc->marcos_asignados, cantidad_paginas);
+  int ok = 0;
+  send(socket_cliente, &ok, sizeof(int), 0);
+
+  log_info(logger, "## PID: %d - Proceso Suspendido (paginas guardades en swap y marcos liberados)", pid);
+
+}
+
+//Atiende la des-suspension de un proceso (Trae paginas de swap a memoria, reserva recursos y actualiza)
+void manejo_desuspender_proc(int socket_cliente, t_log* logger){
+  int pid;
+  recv(socket_cliente, &pid, sizeof(int), 0);
+
+  pthread_mutex_lock(&acc_lista_proc);
+  proceso_mem* proc = NULL;
+  for (int i = 0; i < list_size(lista_procesos); i++){
+    proceso_mem* p = list_get(lista_procesos, i);
+    if(p->pid == pid){
+      proc = p;
+      break;
+    }
+  }
+  pthread_mutex_unlock(&acc_lista_proc);
+
+  if(!proc){
+    int fail = -1;
+    send (socket_cliente, &fail, sizeof(int), 0);
+    log_error(logger, "No se encontro el proceso PID %d para des-suspender", pid);
+    return;
+  }
+
+  int cantidad_paginas = 1;
+  for (int i = 0; i < CANTIDAD_NIVELES; i++){
+    cantidad_paginas *= ENTRADAS_POR_TABLA;
+  }
+  proc->marcos_asignados = malloc(sizeof(int) * cantidad_paginas);
+
+  //Reserva en MP
+  if(!reservar_marcos_para_proceso(cantidad_paginas, proc->marcos_asignados)){
+    int fail = -2;
+    send(socket_cliente, &fail, sizeof(int), 0);
+    log_error(logger, "No hay espacio suficiente para des-suspender PID %d", pid);
+    free (proc->marcos_asignados);
+    return;
+  }
+
+//Trae cada pagina de swap a MP
+  for (int i = 0; i < cantidad_paginas; i++){
+    void* buffer_pagina = obtener_pagina_de_memoria(proc, i);
+    if(!leer_pagina_de_swap(pid, i, buffer_pagina, TAM_PAGINA)){
+      int fail = -3;
+      send (socket_cliente, &fail, sizeof(int), 0);
+      log_error(logger, "Error al leer pagina %d de PID %d desde swap", i, pid);
+      liberar_marcos_de_proceso(proc->marcos_asignados, cantidad_paginas);
+      free(proc->marcos_asignados);
+      proc->marcos_asignados = NULL;
+      return;
+    }
+    inc_subidas_memoria(proc->metricas);
+  }
+//Libera paginas en swap
+  eliminar_paginas_de_proceso_en_swap(pid);
+
+  int ok = 0;
+  send(socket_cliente, &ok, sizeof(int), 0);
+  log_info(logger, "## PID: %d - Proceso Des-suspendido (paginas traidas de swap a memoria principal)", pid);
+}
+
+//Atiende el pedido de instruccion de la CPU (Busca y envia la instruccion correspondeinte al PC)
+void manejo_pedir_instruccion(int socket_cliente, t_log* logger){
+  int pid;
+  int pc;
+  recv(socket_cliente, &pid, sizeof(int), 0);
+  recv(socket_cliente, &pc, sizeof(int), 0);
+
+  proceso_mem* proc = buscar_proceso_por_pid(pid);
+  if(!proc){
+    int fail = -1; // Proceso no encontrado
+    send(socket_cliente, &fail, sizeof(int), 0);
+    log_error(logger, "No se encontro el proceso PID %d al pedir instruccion", pid);
+    return;
+  }
+
+  if(pc < 0 || pc >= proc->cantidad_instrucciones){
+    int fail = -2;
+    send(socket_cliente, &fail, sizeof(int), 0);
+    log_error(logger, "PC %d fuera de rango para PID %d", pc, pid);
+    return;
+  }
+
+  char* instruccion = proc->instrucciones[pc];
+  send(socket_cliente, instruccion, strlen(instruccion) + 1, 0);
+
+  inc_instrucciones(proc->metricas);
+  log_info(logger, "## PID: %d - Obtener instrucción: %d - Instrucción: %s", 
+           pid, pc, instruccion);
+
+}
+
+//Atiende la finalizacion de un proceso (Libera recursos y elimina de lista)
+void manejo_finalizar_proc (int socket_cliente, t_log* logger){
+  int pid;
+  recv(socket_cliente, &pid, sizeof(int), 0);
+
+  pthread_mutex_lock(&acc_lista_proc);
+  proceso_mem* proc = NULL;
+  int index = -1;
+  for (int i = 0; i < list_size(lista_procesos); i++) {
+    proceso_mem* p = list_get(lista_procesos, i);
+    if (p->pid == pid) {
+      proc = p;
+      index = i;
+      break;
+    }
+  }
+  if (proc) {
+    list_remove(lista_procesos, index);
+  }
+  pthread_mutex_unlock(&acc_lista_proc);
+
+  if (!proc) {
+    int resp = -1; // Proceso no encontrado
+    send(socket_cliente, &resp, sizeof(int), 0);
+    return;
+  }
+
+  int cantidad_paginas = 1;
+  for (int i = 0; i < CANTIDAD_NIVELES; i++) {
+    cantidad_paginas *= ENTRADAS_POR_TABLA;
+  }
+  // Liberar marcos
+  liberar_marcos_de_proceso(proc->marcos_asignados, cantidad_paginas);
+  eliminar_paginas_de_proceso_en_swap(pid);
+
+  // Liberar instrucciones
+  for (int i = 0; i < proc->cantidad_instrucciones; i++)
+    free(proc->instrucciones[i]);
+  free(proc->instrucciones);
+
+  // Liberar métricas y tabla
+  mostrar_metricas_log(proc->metricas, logger);
+  destruir_metricas(proc->metricas);
+  destruir_tabla_nivel(proc->tabla_principal);
+
+  free(proc->marcos_asignados);
+  free(proc);
+
+  int resp = 0; // OK
+  send(socket_cliente, &resp, sizeof(int), 0);
+
+  log_info(logger, "## PID: %d - Proceso Destruido", pid);
+}
+
+//Atiende una peticion recibida por el socket con el switch case dependiendo de lo que se pida
+void atender_peticion(int socket_cliente, t_log* logger) {
+  int cod_op;
+  int bCheck = recv(socket_cliente, &cod_op, sizeof(int), 0);
+  if (bCheck <= 0) {
+      log_error(logger, "Error recibiendo código de operación");
+      return;
+  }
+  switch (cod_op) {
+    case OP_INIT_PROC:
+      manejo_init_proc(socket_cliente, logger);
+      break;
+    case OP_SUSPENDER_PROC:
+      manejo_suspender_proc(socket_cliente, logger);
+      break;
+    case OP_DESUSPENDER_PROC:
+      manejo_desuspender_proc(socket_cliente, logger);
+      break;
+    case OP_PEDIR_INSTRUCCION:
+      manejo_pedir_instruccion(socket_cliente, logger);
+      break;
+    case OP_LEER_MEMORIA:
+      manejo_leer_memoria(socket_cliente, logger);
+      break;
+    case OP_ESCRIBIR_MEMORIA:
+      manejo_escribir_memoria(socket_cliente, logger);
+      break;
+    case OP_MEMORY_DUMP:
+      manejo_memory_dump(socket_cliente, logger);
+      break;
+    case OP_FINALIZAR_PROC:
+      manejo_finalizar_proc(socket_cliente, logger);
+      break;
+    default:
+      log_error(logger, "Código de operación desconocido: %d", cod_op);
     }
 }
+
+/*MODUS OPERANDI
+OP_INIT_PROC 1
+OP_SUSPENDER_PROC 2
+OP_DESUSPENDER_PROC 3
+OP_PEDIR_INSTRUCCION 4
+OP_LEER_MEMORIA 5
+OP_ESCRIBIR_MEMORIA 6
+OP_MEMORY_DUMP 7
+OP_FINALIZAR_PROC 8
+*/

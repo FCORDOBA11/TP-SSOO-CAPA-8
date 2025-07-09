@@ -259,12 +259,12 @@ void* crear_conexiones_cpu(void*){
 int id=1;
     while(1){
         cpu_t* cpu_a_cargar =malloc(sizeof(cpu_t));
-        int* cpu_a_cargar->sock_disp = iniciar_servidor(kernel_log, PUERTO_ESCUCHA_DISPATCH);
+        cpu_a_cargar->sock_disp = iniciar_servidor(kernel_log, PUERTO_ESCUCHA_DISPATCH);
         if (cpu_a_cargar->sock_disp == -1) {
             log_error(kernel_log, "Fallo la conexión con el modulo.");
             return NULL;
         }
-        int* cpu_a_cargar->sock_interr = iniciar_servidor(kernel_log, PUERTO_ESCUCHA_INTERRUPT);
+        cpu_a_cargar->sock_interr = iniciar_servidor(kernel_log, PUERTO_ESCUCHA_INTERRUPT);
         if (cpu_a_cargar->sock_interr == -1) {
             log_error(kernel_log, "Fallo la conexión con el modulo.");
             return NULL;

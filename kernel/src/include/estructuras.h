@@ -125,6 +125,9 @@ void destruir_syscall(t_syscall* syscall);
 void remover_pcb_de_colas(pcb_t* pcb);
 pcb_t* buscar_en_lista(t_list* lista, pthread_mutex_t* mutex, int pid);
 char* estado_proceso_a_string(estado_proceso proceso);
+void evaluar_posible_desalojo(pcb_t* pcb, int cpu_id);
+void enviar_pcb_a_cpu(pcb_t* pcb, int socket_cpu);
+
 //----------------------------------------------------------------------------
 
 #endif
