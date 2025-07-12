@@ -44,6 +44,7 @@ void* atender_syscall(t_syscall* syscall) {
     }
 
     destruir_syscall(syscall);
+    return NULL;
 }
 
 
@@ -178,7 +179,7 @@ void finalizar_proceso_por_io(int pid) {
     remover_pcb_de_colas(pcb);
 
     // Loguear métricas si corresponde
-    loguear_metricas_estado();  // no hecho todavia
+    loguear_metricas_estado(pcb);  // no hecho todavia
 
     // kernel_logear la finalización
     log_info(kernel_log, "## (%d) Proceso finalizado correctamente.", pid);

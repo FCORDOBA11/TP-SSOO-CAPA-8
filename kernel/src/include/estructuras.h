@@ -136,6 +136,7 @@ void recibir_interrupcion_y_actualizar_pcb(int socket);
 dispositivo_io_t* buscar_dispositivo_io_por_nombre(t_list* dispositivos_io, char* nombre_buscado);
 int obtener_id_cpu_libre(void );
 void* atender_syscall(t_syscall* syscall);
+void* loguear_metricas_estado(pcb_t*);
 //----------------------------------------------------------------------------
 
 #endif

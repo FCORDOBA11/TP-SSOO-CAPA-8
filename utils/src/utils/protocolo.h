@@ -78,5 +78,9 @@ void eliminar_paquete(t_paquete* paquete);
 t_paquete* recibir_paquete_generico(int socket_cliente);
 pc_pid_proceso_t* desempaquetar_pc_pid(t_paquete* paquete);
 
+
+
+/////////////////////////
+t_paquete* recibir_paquete(int socket);
 ///
 #endif

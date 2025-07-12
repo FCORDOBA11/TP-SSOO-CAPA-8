@@ -207,23 +207,34 @@ argumentos_memoria* cargar_memoria(char* ip,t_log* logger, int  puerto){
 } */
 
 void* crear_hilo_modulo_io(void* arg){
+    argumentos_conexiones* args = (argumentos_conexiones*) arg;
+    int socket_modulo = iniciar_servidor(kernel_log, args->puerto);
     while(1){
-        argumentos_conexiones* args = (argumentos_conexiones*) arg;
-        int socket_modulo = iniciar_servidor(args->logger, args->puerto);
+        
+        
+        int cocket_psota = esperar_cliente(kernel_log,socket_modulo);
         if (socket_modulo == -1) {
             log_error(args->logger, "Fallo la conexión con el modulo.");
             return NULL;
         }
+        //if (socket_modulo == 0 )sleep(100);
         /*int socket_dispatch_server = iniciar_servidor(args->logger, args->puerto);
         int socket_dispatch_cliente = esperar_cliente(args->logger, socket_dispatch_server);*/
-    t_paquete* paquete = recibir_paquete_generico(socket_modulo);
+    t_paquete* paquete = recibir_paquete(cocket_psota);
     dispositivo_io_t* dispositivo_io = malloc(sizeof(dispositivo_io_t));
-    int offset = 0, size_nombre;
-    memcpy(&size_nombre, paquete->buffer->stream + offset, sizeof(int));
-    offset += sizeof(int);
+    int offset = 0;
+    uint32_t size_nombre=0;
+    //error aca
+        
+    memcpy(&size_nombre, paquete->buffer->stream + offset, sizeof(uint32_t));
+    offset += sizeof(uint32_t);
+    dispositivo_io->nombre = malloc(size_nombre);
     memcpy(dispositivo_io->nombre, paquete->buffer->stream + offset, size_nombre);
     offset += size_nombre;
+    dispositivo_io->socket_io=cocket_psota;
+    dispositivo_io->nombre[size_nombre - 1] = '\0';
 
+    log_info(kernel_log,"se cargo %d discpositivo %s y  %d",size_nombre,dispositivo_io->nombre,dispositivo_io->socket_io);
 
     dispositivo_io->cola_bloqueados = list_create();
     dispositivo_io->ocupado = false;
@@ -260,14 +271,16 @@ void* conectarconmemoria(void* arg){
 
 void* crear_conexiones_cpu(void*){
 int id=1;
+    int socket_serv_disp = iniciar_servidor(kernel_log, PUERTO_ESCUCHA_DISPATCH);
+    int socket_interrupt_server = iniciar_servidor(kernel_log, PUERTO_ESCUCHA_INTERRUPT);
     while(1){
         cpu_t* cpu_a_cargar =malloc(sizeof(cpu_t));
-        cpu_a_cargar->sock_disp = iniciar_servidor(kernel_log, PUERTO_ESCUCHA_DISPATCH);
+        cpu_a_cargar->sock_disp = esperar_cliente(kernel_log,socket_serv_disp);
         if (cpu_a_cargar->sock_disp == -1) {
             log_error(kernel_log, "Fallo la conexión con el modulo.");
             return NULL;
         }
-        cpu_a_cargar->sock_interr = iniciar_servidor(kernel_log, PUERTO_ESCUCHA_INTERRUPT);
+        cpu_a_cargar->sock_interr = esperar_cliente(kernel_log,socket_interrupt_server);
         if (cpu_a_cargar->sock_interr == -1) {
             log_error(kernel_log, "Fallo la conexión con el modulo.");
             return NULL;

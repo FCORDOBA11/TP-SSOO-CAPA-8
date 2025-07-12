@@ -120,7 +120,7 @@ bool finalizar_proceso(int pid) {
 
     return respuesta == 1;
 }
-void* loguear_metricas_estado() {
+void* loguear_metricas_estado(pcb_t*) {
     return NULL;
 }
 

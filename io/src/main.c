@@ -14,17 +14,23 @@ int main(int argc, char* argv[]) {
 
     // Conectarse al Kernel
     int socket_kernel = crear_conexion(io_log, IP_KERNEL, PUERTO_KERNEL);
+    enviar_handshake(io_log,socket_kernel,identificador_io);
     if (socket_kernel == -1) {
         log_error(io_log, "No se pudo conectar al Kernel");
         return EXIT_FAILURE;
+        liberar_conexion(socket_kernel);
     }
+    log_info(io_log,"socket kernel  %siden",identificador_io);
     // HANDSHAKE
     //enviar_handshake(io_log, socket_conexion_kernel, identificador_io);
+
     t_paquete* paquete = crear_paquete(IO_NOMBRE);
     uint32_t largo= strlen(identificador_io)+1;
     agregar_a_paquete(paquete,&largo ,sizeof(uint32_t));
     agregar_a_paquete(paquete, identificador_io,largo);
     enviar_paquete(paquete,socket_kernel);
+    eliminar_paquete(paquete);
+    
     log_info(io_log, "Conexión y handshake con kernel exitosa");
 
         while (1) {

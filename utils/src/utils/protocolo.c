@@ -100,7 +100,39 @@ t_paquete* recibir_paquete_generico(int socket_cliente) {
     paquete->buffer->stream = buffer;
     return paquete;
 }
+/////
+t_paquete* recibir_paquete(int socket) {
+    t_paquete* paquete = malloc(sizeof(t_paquete));
+    int bytes_recibidos;
 
+    bytes_recibidos = recv(socket, &(paquete->codigo_operacion), sizeof(op_code), 0);
+    if (bytes_recibidos <= 0) {
+        free(paquete);
+        return NULL;
+    }
+
+    paquete->buffer = malloc(sizeof(t_buffer));
+    bytes_recibidos = recv(socket, &(paquete->buffer->size), sizeof(int), 0);
+    if (bytes_recibidos <= 0) {
+        free(paquete->buffer);
+        free(paquete);
+        return NULL;
+    }
+
+    paquete->buffer->stream = malloc(paquete->buffer->size);
+    bytes_recibidos = recv(socket, paquete->buffer->stream, paquete->buffer->size, 0);
+    if (bytes_recibidos <= 0) {
+        free(paquete->buffer->stream);
+        free(paquete->buffer);
+        free(paquete);
+        return NULL;
+    }
+
+    return paquete;
+}
+
+
+//////
 // nueva funcion para desempaquetar el PID y PC
 pc_pid_proceso_t* desempaquetar_pc_pid(t_paquete* paquete) {
     if (paquete->buffer->size < sizeof(int) * 2) {
