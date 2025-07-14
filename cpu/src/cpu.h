@@ -1,90 +1,134 @@
 #ifndef CPU_H
 #define CPU_H
 
+#include "utils/hello.h"
 #include <commons/log.h>
 #include <commons/config.h>
+#include "../../utils/src/utils/protocolo.h"
 
-extern char* IP_MEMORIA;
-extern int PUERTO_MEMORIA;
-extern char* IP_KERNEL;
-extern int PUERTO_KERNEL_DISPATCH;
-extern int PUERTO_KERNEL_INTERRUPT;
-extern int ENTRADAS_TLB;
-extern char* REEMPLAZO_TLB;
-extern int ENTRADAS_CACHE;
-extern char* REEMPLAZO_CACHE;
-extern int RETARDO_CACHE;
-extern char* LOG_LEVEL;
-
-#define MAX_ARGS 3
-#define MAX_ARG_LENGTH 64
 #define MAX_LINEA 256
 
+// CACHE
+typedef struct{
+  int dir_fisica;
+  int pid;
+  int pagina;
+  int marco;
+  char contenido[256];
+  bool modificado;
+  bool uso;
+} entrada_cache_t;
+
+extern entrada_cache_t* CACHE;
+
+// TLB
 typedef struct {
-  char* ip;
-  int puerto;
-  char* identificador;
+  int pagina;
+  int marco;
+  uint64_t timestamp; // Para LRU
+  bool valido; // cargado
+} entrada_tlb_t;
+
+extern entrada_tlb_t* TLB;
+
+// estructura para solicitar marco a memoria
+typedef struct{
+  int pid;
+  int pagina_nivel_1;
+  int pagina_nivel_2;
+  int pagina_nivel_3;
+} solicitud_marco_memoria_t;
+
+// respuesta de memoria a instruccion 
+typedef struct {
+  char* valor_respuesta; 
+} respuesta_memoria_t;
+
+
+
+// estructura para interrupcion
+typedef struct {
+  int pid;
+  int pc;
+  char motivo[256];
+} interrupcion_t;
+
+// estructura para la config de cpu
+typedef struct {
+  char* ip_kernel;
+  char* ip_memoria;
+  int puerto_memoria;
+  int puerto_kernel_interrupt;
+  int puerto_kernel_dispatch;
+  int entradas_tlb;
+  char* reemplazo_tlb;
+  int entradas_cache;
+  char* reemplazo_cache;
+  int retardo_cache;
+  char* log_level;
+  t_config* configuracion;
+} cpu_config_t;
+
+typedef struct {
+  cpu_config_t* config;
   t_log* logger;
-  char* nombre_conexion; // DISPATCH O INTERRUPT
-} argumentos_conexion;
+  char* identificador;
+  char* nombre_conexion;
+} argumentos_conexion_cpu;
 
-typedef enum {
-  NOOP,
-  WRITE,
-  READ,
-  GOTO,
-  IO_SYS,
-  INIT_PROC_SYS,
-  DUMP_MEMORY_SYS,
-  EXIT_SYS,
-  INVALID_INSTRUCTION
-} instruccion_t;
-
-typedef struct instruccion_decodificada{
-  instruccion_t tipo_instruccion; // Tipo de instruccion (NOOP, WRITE, READ...)
-  int cantidad_argumentos; // Cantidad de argumentos que tiene la instruccion
-  char argumentos[MAX_ARGS][MAX_ARG_LENGTH]; // Array con los argumentos
-} instruccion_decodificada_t;
+// Traduccion de direcciones
+typedef struct {
+  int marco;
+  int desplazamiento;
+} direccion_fisica_t;
 
 // Funciones de inicialización de configs y conexiones
 t_log* inicializar_cpu_log(char* identificador_cpu);
-t_config* inicializar_cpu_config(void);
-int conectar_y_hacer_handshake_con_kernel(argumentos_conexion* data);
-int conexion_con_memoria(argumentos_conexion* data, char* ip, int puerto);
+cpu_config_t* inicializar_cpu_config(void);
+void inicializar_cache(int entradas, char* algoritmo);
+argumentos_conexion_cpu* cargar_argumentos_cpu(cpu_config_t* config, t_log* logger, char* identificador, char* nombre_conexion);
 
-// Carga argumentos para hilos
-argumentos_conexion* cargar_argumentos(char* ip, t_log* logger, int  puerto, char* identificador, char* nombre_conexion);
+int conectar_y_hacer_handshake_con_kernel(argumentos_conexion_cpu* data);
+int conexion_con_memoria(argumentos_conexion_cpu* data);
 
 // Hilos
 void* conectar_kernel_dispatch(void* args);
 void* conectar_kernel_interrupt(void* args);
 
 // Funciones para instrucciones
-pcb_t* recibir_pcb(int socket_dispatch, argumentos_conexion* data);
+//pcb_t* recibir_pcb(int socket_dispatch, argumentos_conexion* data);
 char* recibir_instruccion_de_memoria(int socket, int pc);
-instruccion_decodificada_t* decodificar_instruccion(const char* linea_original);
-instruccion_t instruccion_string_a_enum(char* instruccion_string);
-void mandar_instruccion_a_cpu(instruccion_decodificada_t* instruccion, int modulo);
-char* instruccion_a_string(instruccion_t tipo);
+instruccion_t* decodificar_instruccion(const char* linea_original);
+op_code instruccion_string_a_enum(char* instruccion_string);
+void mandar_instruccion_a_cpu(instruccion_t* instruccion, int modulo, op_code codigo_operacion);
+char* instruccion_a_string(op_code tipo);
+
+char* formatear_argumentos(instruccion_t* instruccion);
+
+// recibir PID PC
+pc_pid_proceso_t* recibir_pc_pid(int socket, argumentos_conexion_cpu* data);
+
+//ejecución de instrucciones
+bool ejecutar_instruccion(instruccion_t* inst_dec, int socket_memoria, int socket_dispatch, pc_pid_proceso_t* pc_pid_proceso, argumentos_conexion_cpu* data);
+void ejecutar_write(instruccion_t* inst_dec, int socket_memoria, pc_pid_proceso_t* pc_pid_proceso, argumentos_conexion_cpu* data);
+void ejecutar_read(instruccion_t* inst_dec, int socket_memoria, pc_pid_proceso_t* pc_pid_proceso, argumentos_conexion_cpu* data);
+int traducir_direccion_logica(int direccion_logica, int pid, argumentos_conexion_cpu* data, int socket_memoria);
+int obtener_marco_de_memoria(int nro_pagina, int pid, argumentos_conexion_cpu* data, int socket_memoria);
+
+// tlb, cache
+void inicializar_tlb(int entradas_tlb, char* reemplazo_tlb);
+void inicializar_cache(int entradas, char* algoritmo);
+int consulta_tlb(int nro_pagina, int entradas_tlb);
+int consulta_cache(int nro_pagina, int entradas_cache);
+void cargar_pagina_tlb(int nro_pagina, char* reemplazo_tlb, int entradas_tlb, argumentos_conexion_cpu* data, int marco_memoria);
+void cargar_pagina_cache(int nro_pagina, char* reemplazo_cache, int entradas_cache, argumentos_conexion_cpu* data, int socket_memoria, int marco_memoria, int pid);
+void limpiar_cache(int pid, entrada_cache_t* cache, int entradas_cache, int socket_memoria, argumentos_conexion_cpu* data);
+void enviar_pagina_a_memoria(int pagina, int marco, int socket_memoria);
 
 // MANEJO DE PAQUETES
-void empaquetar_instruccion(t_paquete* paquete, instruccion_decodificada_t* instruccion);
-instruccion_decodificada_t* decodificar_instruccion(const char* instruccion_recibida);
+void empaquetar_instruccion(t_paquete* paquete, instruccion_t* instruccion);
+//instruccion_t* decodificar_instruccion(const char* instruccion_recibida);
 
-// PROTOCOLO COMUNICACION CPU-MEMORIA
-typedef enum {
-  MEM_READ = 1,
-  MEM_WRITE = 2,
-  MEM_OK = 3,
-  MEM_ERROR = 4,
-} mensaje_tipo_t;
 
-typedef struct {
-  mensaje_tipo_t tipo;
-  int pid;             // Proceso que solicita
-  int direccion_fisica;
-  int tamanio;         // Para lectura
-  char datos[256];     // Para escritura o respuesta lectura
-} mensaje_memoria_t;
 
 #endif

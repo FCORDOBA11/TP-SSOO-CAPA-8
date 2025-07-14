@@ -2,14 +2,15 @@
 #include <unistd.h>
 #include <utils/protocolo.h>
 #include <kernel.h>
+#include "../../utils/src/utils/manejo_pcb.c"
 
+extern pthread_mutex_t mutex_cola_bloqueados;
 
-void atender_syscall(int socket_consola) {
-    t_syscall* syscall = recibir_syscall(socket_consola);
+void* atender_syscall(t_syscall* syscall) {
 
     switch (syscall->tipo) {
         case INIT_PROC_SYS:
-            pcb_t* pcb = crear_proceso(syscall->pid, syscall->size);
+            pcb_t* pcb = crear_pcb( syscall->tamanio);
             cambiar_estado(pcb, NEW);
             sem_post(&sem_largo_plazo);
             log_info(kernel_log, "## (%d) Se crea el proceso - Estado: NEW", pcb->pid);
@@ -23,12 +24,13 @@ void atender_syscall(int socket_consola) {
 
             log_info(kernel_log, "Proceso %d finalizado por syscall EXIT", syscall->pid);
             finalizar_proceso(syscall->pid);
-            //loguear_metricas_estado(buscar_pcb_por_pid(syscall->pid));
+            loguear_metricas_estado(buscar_pcb_por_pid(syscall->pid));
             break;
 
         case IO_SYS:
             // Manejar la solicitud de IO
-            manejar_solicitud_io(syscall->pid, syscall->dispositivo, syscall->duracion, socket_consola);
+            dispositivo_io_t* dispositivo = buscar_dispositivo_io_por_nombre(dispositivos_io, syscall->dispositivo);
+            manejar_solicitud_io(syscall->pid, syscall->dispositivo, syscall->duracion, dispositivo->socket_io);
             break;
         
         case DUMP_MEMORY_SYS: {
@@ -42,6 +44,7 @@ void atender_syscall(int socket_consola) {
     }
 
     destruir_syscall(syscall);
+    return NULL;
 }
 
 
@@ -123,28 +126,31 @@ t_syscall* recibir_syscall(int socket_cpu) {
 }
 
 
-static pcb_t* buscar_en_lista(t_list* lista, int pid) {
+pcb_t* buscar_en_lista(t_list* lista, pthread_mutex_t* mutex, int pid) {
+    pcb_t* resultado = NULL;
+    pthread_mutex_lock(mutex);
     for (int i = 0; i < list_size(lista); i++) {
-        pthread_mutex_lock(&lista);
         pcb_t* pcb = list_get(lista, i);
-        pthread_mutex_unlock(&lista);
-        if (pcb->pid == pid)
-            return pcb;
+        if (pcb->pid == pid) {
+            resultado = pcb;
+            break;
+        }
     }
-    return NULL;
+    pthread_mutex_unlock(mutex);
+    return resultado;
 }
 
 pcb_t* buscar_pcb_por_pid(int pid) {
     pcb_t* pcb = NULL;
 
     // Buscar en listas
-    if ((pcb = buscar_en_lista(cola_new, pid))) return pcb;
-    if ((pcb = buscar_en_lista(cola_ready, pid))) return pcb;
-    if ((pcb = buscar_en_lista(cola_exec, pid))) return pcb;
-    if ((pcb = buscar_en_lista(cola_blocked, pid))) return pcb;
-    if ((pcb = buscar_en_lista(cola_exit, pid))) return pcb;
-    if ((pcb = buscar_en_lista(cola_susp_ready, pid))) return pcb;
-    if ((pcb = buscar_en_lista(cola_susp_blocked, pid))) return pcb;
+    if ((pcb = buscar_en_lista(cola_new,&mutex_cola_new ,pid))) return pcb;
+    if ((pcb = buscar_en_lista(cola_ready,&mutex_cola_ready,pid))) return pcb;
+    if ((pcb = buscar_en_lista(cola_exec,&mutex_cola_exec ,pid))) return pcb;
+    if ((pcb = buscar_en_lista(cola_blocked,&mutex_cola_blocked, pid))) return pcb;
+    if ((pcb = buscar_en_lista(cola_exit,&mutex_cola_exit,pid))) return pcb;
+    if ((pcb = buscar_en_lista(cola_susp_ready,&mutex_cola_susp_ready,pid))) return pcb;
+    if ((pcb = buscar_en_lista(cola_susp_blocked,&mutex_cola_susp_blocked, pid))) return pcb;
 
     return NULL;
 }
@@ -173,7 +179,7 @@ void finalizar_proceso_por_io(int pid) {
     remover_pcb_de_colas(pcb);
 
     // Loguear métricas si corresponde
-    loguear_metricas_estado();  // no hecho todavia
+    loguear_metricas_estado(pcb);  // no hecho todavia
 
     // kernel_logear la finalización
     log_info(kernel_log, "## (%d) Proceso finalizado correctamente.", pid);
@@ -183,6 +189,36 @@ void finalizar_proceso_por_io(int pid) {
 }
 
 
+// Remueve el PCB de todas las colas del sistema
+// void remover_pcb_de_colas(pcb_t* pcb) {
+//     t_list* listas[] = {
+//         cola_new,
+//         cola_ready,
+//         cola_exec,
+//         cola_blocked,
+//         cola_susp_ready,
+//         cola_susp_blocked,
+//         cola_exit
+//     };
+//     int num_listas = sizeof(listas) / sizeof(listas[0]);
+
+//     for (int l = 0; l < num_listas; l++) {
+//         t_list* lista = listas[l];
+//         int index = -1;
+//         for (int i = 0; i < list_size(lista); i++) {
+//             if (list_get(lista, i) == pcb) {
+//                 index = i;
+//                 break;
+//             }
+//         }
+//         if (index != -1) {
+//             pthread_mutex_lock(&lista);
+//             list_remove(lista, index);
+//             pthread_mutex_unlock(&lista);
+//             // No break: si el PCB está en más de una lista, lo elimina de todas
+//         }
+//     }
+// }
 // Remueve el PCB de todas las colas del sistema
 void remover_pcb_de_colas(pcb_t* pcb) {
     t_list* listas[] = {
@@ -194,11 +230,22 @@ void remover_pcb_de_colas(pcb_t* pcb) {
         cola_susp_blocked,
         cola_exit
     };
+    pthread_mutex_t* mutexes[] = {
+        &mutex_cola_new,
+        &mutex_cola_ready,
+        &mutex_cola_exec,
+        &mutex_cola_blocked,
+        &mutex_cola_susp_ready,
+        &mutex_cola_susp_blocked,
+        &mutex_cola_exit
+    };
     int num_listas = sizeof(listas) / sizeof(listas[0]);
 
     for (int l = 0; l < num_listas; l++) {
         t_list* lista = listas[l];
+        pthread_mutex_t* mutex = mutexes[l];
         int index = -1;
+        pthread_mutex_lock(mutex);
         for (int i = 0; i < list_size(lista); i++) {
             if (list_get(lista, i) == pcb) {
                 index = i;
@@ -206,11 +253,11 @@ void remover_pcb_de_colas(pcb_t* pcb) {
             }
         }
         if (index != -1) {
-            pthread_mutex_lock(&lista);
+            
             list_remove(lista, index);
-            pthread_mutex_unlock(&lista);
             // No break: si el PCB está en más de una lista, lo elimina de todas
         }
+        pthread_mutex_unlock(mutex);
     }
 }
 
@@ -230,7 +277,10 @@ void manejar_solicitud_io(int pid, char* dispositivo, int duracion, int socket_i
 
     // 2. Cambiar estado y encolar en la cola del dispositivo
     cambiar_estado(pcb, BLOCKED);
-    inicializar_dispositivo_io(dispositivo, socket_io); // Asegúrate de que el dispositivo esté inicializado
+
+    //inicializar_dispositivo_io(dispositivo, socket_io); // Asegúrate de que el dispositivo esté inicializado
+
+    //buscar_dispositivo_por_socket(socket_io); // Asegúrate de que el dispositivo esté inicializado
 
     io_encolar_proceso(dispositivo, pcb, duracion);
 
@@ -274,9 +324,9 @@ void io_encolar_proceso(char* nombre, pcb_t* pcb, int duracion) {
     strncpy(req->dispositivo, nombre, sizeof(req->dispositivo));
     req->dispositivo[sizeof(req->dispositivo) - 1] = '\0';
     req->duracion = duracion;
-    pthread_mutex_lock(&mutex_cola_blocked);
+    pthread_mutex_lock(&mutex_cola_bloqueados);
     list_add(disp->cola_bloqueados, pcb);
-    pthread_mutex_unlock(&mutex_cola_blocked);
+    pthread_mutex_unlock(&mutex_cola_bloqueados);
     return;
 }
 
@@ -294,9 +344,9 @@ void io_enviar_peticion(char* nombre) {
     if (!disp) return;
     if (list_is_empty(disp->cola_bloqueados)) return;
 
-    pthread_mutex_lock(&mutex_cola_blocked);
-    pcb_t* pcb = list_remove(disp->cola_bloqueados);
-    pthread_mutex_unlock(&mutex_cola_blocked);
+    pthread_mutex_lock(&mutex_cola_bloqueados);
+    pcb_t* pcb = list_remove(disp->cola_bloqueados, 0);
+    pthread_mutex_unlock(&mutex_cola_bloqueados);
     disp->ocupado = true;
 
     int pid = pcb->pid;
@@ -324,6 +374,7 @@ void io_fin_operacion(char* nombre) {
         io_enviar_peticion(nombre);
     }
 }
+
 
 void recibir_fin_io(int socket_io) {
     t_paquete* paquete = recibir_paquete_generico(socket_io);
@@ -362,11 +413,13 @@ void recibir_fin_io(int socket_io) {
 
 // Busca el dispositivo IO por su socket
 dispositivo_io_t* buscar_dispositivo_por_socket(int socket_io) {
+    pthread_mutex_lock(&mutex_dispositivos_io);
     for (int i = 0; i < list_size(dispositivos_io); i++) {
         dispositivo_io_t* disp = list_get(dispositivos_io, i);
         if (disp->socket_io == socket_io)
             return disp;
     }
+    pthread_mutex_unlock(&mutex_dispositivos_io);
     return NULL;
 }
 
@@ -418,7 +471,7 @@ void inicializar_dispositivo_io(char* nombre, int socket_io) {
 
 void syscall_dump_memory(int pid) {
     // Crear conexión efímera a Memoria
-    int socket_memoria = crear_conexion(IP_MEMORIA, PUERTO_MEMORIA);
+    int socket_memoria = crear_conexion(kernel_log, IP_MEMORIA, PUERTO_MEMORIA);
     if (socket_memoria == -1) {
         log_error(kernel_log, "No se pudo conectar a Memoria para DUMP_MEMORY");
         cambiar_estado(buscar_pcb_por_pid(pid), EXIT);
@@ -438,10 +491,19 @@ void syscall_dump_memory(int pid) {
 
     // Esperar respuesta de Memoria
     int respuesta = 0;
-    recv(socket_memoria, &respuesta, sizeof(int), MSG_WAITALL);
+    ssize_t bytes_recibidos = recv(socket_memoria, &respuesta, sizeof(int), MSG_WAITALL);
 
     eliminar_paquete(paquete);
     close(socket_memoria);
+
+    if (bytes_recibidos <= 0) {
+    log_error(kernel_log, "Error al recibir respuesta de Memoria para DUMP_MEMORY (PID=%d)", pid);
+    cambiar_estado(pcb, EXIT);
+    sem_post(&sem_largo_plazo); // Despertar al planificador de largo plazo
+    finalizar_proceso(pid);
+    log_info(kernel_log, "Dump de memoria fallido para PID=%d. Proceso finalizado.", pid);
+    return;
+}
 
     if (respuesta == 1) {
         cambiar_estado(pcb, READY);
@@ -453,4 +515,14 @@ void syscall_dump_memory(int pid) {
         finalizar_proceso(pid);
         log_info(kernel_log, "Dump de memoria fallido para PID=%d. Proceso finalizado.", pid);
     }
+}
+
+dispositivo_io_t* buscar_dispositivo_io_por_nombre(t_list* dispositivos_io, char* nombre_buscado) {
+    for (int i = 0; i < list_size(dispositivos_io); i++) {
+        dispositivo_io_t* dispositivo = list_get(dispositivos_io, i);
+        if (strcmp(dispositivo->nombre, nombre_buscado) == 0) {
+            return dispositivo;
+        }
+    }
+    return NULL;
 }
