@@ -6,9 +6,11 @@ extern char* ALGORITMO_INGRESO_A_READY;
 extern char* IP_MEMORIA;
 extern int PUERTO_MEMORIA;
 extern int TIEMPO_SUSPENSION;
+extern char* NOMBRE_PROCESO;
 
 extern sem_t sem_largo_plazo;
 extern sem_t sem_corto_plazo;
+extern sem_t proceso_creado;
 extern pthread_mutex_t mutex_cola_new;
 extern pthread_mutex_t mutex_cola_ready;
 extern pthread_mutex_t mutex_cola_exec;
@@ -16,21 +18,42 @@ extern pthread_mutex_t mutex_cola_blocked;
 extern pthread_mutex_t mutex_cola_exit;
 extern pthread_mutex_t mutex_cola_io;
 extern pthread_mutex_t mutex_cola_susp_ready;
+extern pthread_mutex_t mutex_creacion_de_p;
 extern t_list* cola_susp_ready;
 extern t_log* kernel_log;
 void esperar_inicio_planificacion() {
-    printf("Planificador en STOP. Presione Enter para iniciar...\n");
+    log_info(kernel_log,"Planificador en STOP. Presione Enter para iniciar...\n");
     getchar();
     printf("Planificador de Largo Plazo iniciado.\n");
+
 }
 
-bool solicitar_inicio_proceso_memoria(int pid, int tamanio) {
+bool solicitar_inicio_proceso_memoria(char * nombre, int pid, int tamanio) {
     int socket_memoria = crear_conexion(kernel_log, IP_MEMORIA, PUERTO_MEMORIA);
-
+    int tamanio_nombre = strlen(nombre)+1;
     t_paquete* paquete = crear_paquete(INIT_PROC_SYS);
     agregar_a_paquete(paquete, &pid, sizeof(int));
     agregar_a_paquete(paquete, &tamanio, sizeof(int));
-    enviar_paquete(paquete, socket_memoria);
+    agregar_a_paquete(paquete,&tamanio_nombre, sizeof(int));
+    agregar_a_paquete(paquete,nombre, tamanio_nombre);
+    enviar_paquete(paquete,socket_memoria);
+    
+
+    int respuesta = 0;
+    recv(socket_memoria, &respuesta, sizeof(int), MSG_WAITALL);
+    log_info(kernel_log,"pase la respuesta de memoria %d", respuesta);
+    eliminar_paquete(paquete);
+    close(socket_memoria);
+
+    return respuesta == 1;
+}
+bool solicitar_desuspencion_proceso_memoria( int pid) {
+    int socket_memoria = crear_conexion(kernel_log, IP_MEMORIA, PUERTO_MEMORIA);
+  
+    t_paquete* paquete = crear_paquete(DESUSPEND_PROC);
+    agregar_a_paquete(paquete, &pid, sizeof(int));
+    enviar_paquete(paquete,socket_memoria);
+    
 
     int respuesta = 0;
     recv(socket_memoria, &respuesta, sizeof(int), MSG_WAITALL);
@@ -38,7 +61,7 @@ bool solicitar_inicio_proceso_memoria(int pid, int tamanio) {
     eliminar_paquete(paquete);
     close(socket_memoria);
 
-    return respuesta == 1;
+    return respuesta == 1; 
 }
 bool solicitar_supencion_proceso_memoria(int pid) {
     int socket_memoria = crear_conexion(kernel_log, IP_MEMORIA, PUERTO_MEMORIA);
@@ -72,9 +95,11 @@ void* planificador_largo_plazo(void* _) {
 
         // SUSP READY
         pthread_mutex_lock(&mutex_cola_susp_ready);
+        
+
         while (!list_is_empty(cola_susp_ready)) {
             pcb_t* pcb = list_get(cola_susp_ready, 0);
-            if (solicitar_inicio_proceso_memoria(pcb->pid, pcb->tamanio)) {
+            if (solicitar_desuspencion_proceso_memoria(pcb->pid)) {
                 list_remove(cola_susp_ready, 0);
                 cambiar_estado(pcb, READY);
                 sem_post(&sem_corto_plazo);
@@ -82,15 +107,17 @@ void* planificador_largo_plazo(void* _) {
             } else {
                 break;
             }
+           
         }
         pthread_mutex_unlock(&mutex_cola_susp_ready);
 
         // NEW
         pthread_mutex_lock(&mutex_cola_new);
+        log_info(kernel_log, "antes de algoritmo a FIFO");
         if (strcmp(ALGORITMO_INGRESO_A_READY,"FIFO")==0) {
             while (!list_is_empty(cola_new)) {
                 pcb_t* pcb = list_get(cola_new, 0);
-                if (solicitar_inicio_proceso_memoria(pcb->pid, pcb->tamanio)) {
+                if (solicitar_inicio_proceso_memoria(NOMBRE_PROCESO,pcb->pid, pcb->tamanio)) {
                     list_remove(cola_new, 0);
                     cambiar_estado(pcb, READY);
                     sem_post(&sem_corto_plazo);
@@ -101,10 +128,11 @@ void* planificador_largo_plazo(void* _) {
             }
         } else if (strcmp(ALGORITMO_INGRESO_A_READY,"PMCP")==0) {
             list_sort(cola_new, menor_tamanio);
+            log_info(kernel_log, "pase el list sort");
             int i = 0;
             while (i < list_size(cola_new)) {
                 pcb_t* pcb = list_get(cola_new, i);
-                if (solicitar_inicio_proceso_memoria(pcb->pid, pcb->tamanio)) {
+                if (solicitar_inicio_proceso_memoria(NOMBRE_PROCESO,pcb->pid, pcb->tamanio)) {
                     list_remove(cola_new, i);
                     cambiar_estado(pcb, READY);
                     sem_post(&sem_corto_plazo);
@@ -115,6 +143,7 @@ void* planificador_largo_plazo(void* _) {
                 }
             }
         }
+        sem_post(&proceso_creado);
         pthread_mutex_unlock(&mutex_cola_new);
 
     }

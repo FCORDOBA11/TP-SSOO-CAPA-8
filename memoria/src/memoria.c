@@ -4,17 +4,18 @@
 #include <stdlib.h>
 #include <commons/string.h>
 #include "../../utils/src/utils/hello.h"
- int PUERTO_MEMORIA;
- int TAM_MEMORIA;
- int TAM_PAGINA;
- int ENTRADAS_POR_TABLA;
- int CANTIDAD_NIVELES;
- int RETARDO_MEMORIA;
- char* PATH_SWAPFILE;
- int RETARDO_SWAP;
- char* LOG_LEVEL;
- char* DUMP_PATH;
- char* PATH_INSTRUCCIONES;
+
+int PUERTO_MEMORIA;
+int TAM_MEMORIA;
+int TAM_PAGINA;
+int ENTRADAS_POR_TABLA;
+int CANTIDAD_NIVELES;
+int RETARDO_MEMORIA;
+char* PATH_SWAPFILE;
+int RETARDO_SWAP;
+char* LOG_LEVEL;
+char* DUMP_PATH;
+char* PATH_INSTRUCCIONES;
 
 t_list* lista_procesos;
 t_bitarray* bitmap_marcos;
@@ -108,7 +109,7 @@ void* hilo_cliente(void* arg){
   int socket_cliente = datos->socket_cliente;
   t_log* logger = datos->logger;
   free(datos);
-
+  log_info(logger, "se creo el hilo cliente jijijijja");
   while (1){
     atender_peticion(socket_cliente, logger);
     break;
@@ -150,14 +151,15 @@ void servidor_multihilo(int puerto, t_log* logger){
 }
 
 //Carga instrucciones de pseudocodigo de un proceso desde un archivo
-char** cargar_instrucciones(int pid, int* cantidad, t_log* logger){
+char** cargar_instrucciones(char* nombreProc, int* cantidad, t_log* logger){
 
   char path[256];
-  snprintf(path, sizeof(path), "%s/%d.txt", PATH_INSTRUCCIONES, pid);
+  snprintf(path, sizeof(path), "%s/%s", PATH_INSTRUCCIONES, nombreProc);
+  
   FILE* archivo = fopen(path, "r");
 
   if(!archivo){
-    log_error(logger, "No se pudo abrir el script PID %d", pid);
+    log_error(logger, "No se pudo abrir el script de %s", nombreProc);
     return NULL;
   } 
   
@@ -166,12 +168,24 @@ char** cargar_instrucciones(int pid, int* cantidad, t_log* logger){
   int cont = 0;
 
   while (fgets(buffer, sizeof(buffer), archivo)) {
-    char* buffer_ptr = buffer;
-    string_trim_right(&buffer_ptr);
+    char* buffer_ptr = strdup(buffer);  // Crear copia dinámica
+    if (!buffer_ptr) {
+      log_error(logger, "Error al crear copia de buffer");
+      fclose(archivo);
+      return NULL;
+    }
+    string_trim_right(&buffer_ptr); 
     instrucciones = realloc(instrucciones, sizeof(char*) * (cont + 1));
-    instrucciones[cont] = strdup(buffer_ptr);
+    if (!instrucciones) {
+      log_error(logger, "Error al reservar memoria para instrucciones");
+      free(buffer_ptr);
+      fclose(archivo);
+      return NULL;
+    }
+    instrucciones[cont] = buffer_ptr;  // Usar directamente buffer_ptr (ya es dinámico)
     cont++;
   }
+
   fclose(archivo);
   *cantidad = cont;
   return instrucciones;
@@ -215,21 +229,41 @@ void* obtener_pagina_de_memoria(proceso_mem* proc, int pagina) {
 }
 
 //Atiende la inicializacion de un nuevo proceso (Carga instrucciones, reserva recursos y agrega a la lista)
-void manejo_init_proc (int socket_cliente, t_log* logger){
-  int pid;
-  recv(socket_cliente, &pid, sizeof(int), 0);
-
+void  manejo_init_proc (int socket_cliente, t_log* logger, t_paquete* paquete){
+  int pid=5, tamanioProc, tamanioNomb;
+  char* nombreProc;
+  int offset = 0;
+  memcpy(&pid, paquete->buffer->stream + offset, sizeof(int));
+  offset += sizeof(int);
+  log_info(logger,"pid %d", pid);
+  memcpy(&tamanioProc, paquete->buffer->stream + offset, sizeof(int));
+  offset += sizeof(int);
+  log_info(logger,"tamanioProc %d",tamanioProc);
+  memcpy(&tamanioNomb, paquete->buffer->stream + offset, sizeof(int));
+  offset += sizeof(int);
+  log_info(logger,"tamanioNomb %d",tamanioNomb);
+  nombreProc = malloc(tamanioNomb);
+  if (!nombreProc) {
+    log_error(logger, "Error al reservar memoria para nombreProc");
+    return;
+  }
+  
+  memcpy(nombreProc, paquete->buffer->stream + offset, tamanioNomb);
+  offset += tamanioNomb;
+  log_info(logger,"nombreProc %s",nombreProc);
+  
   proceso_mem* proc = malloc(sizeof(proceso_mem));
   proc->pid = pid;
   proc->tabla_principal = crear_tabla_nivel(CANTIDAD_NIVELES, ENTRADAS_POR_TABLA);
   proc->metricas = crear_metricas(pid);
-  proc->instrucciones = cargar_instrucciones (pid, &proc->cantidad_instrucciones, logger);
+  proc->instrucciones = cargar_instrucciones (nombreProc, &proc->cantidad_instrucciones, logger);
 
   if (!proc->instrucciones){
     int fail = -1;
     send (socket_cliente, &fail, sizeof(int), 0);
     destruir_tabla_nivel(proc->tabla_principal);
     destruir_metricas(proc->metricas);
+    free(nombreProc);
     free (proc);
     return;
   }
@@ -252,6 +286,7 @@ void manejo_init_proc (int socket_cliente, t_log* logger){
     destruir_tabla_nivel(proc->tabla_principal);
     destruir_metricas(proc->metricas);
     free(proc->marcos_asignados);
+    free(nombreProc);
     free(proc);
     return;
   }
@@ -270,6 +305,7 @@ void manejo_init_proc (int socket_cliente, t_log* logger){
     tabla_nivel* tabla_actual = proc->tabla_principal;
     for(int nivel = 0; nivel < CANTIDAD_NIVELES - 1; nivel++){
       tabla_actual = list_get(tabla_actual->tablas_nivel, indices[nivel]);
+      log_info(logger, "pase por la tabla %d", nivel);
     }
     tabla_paginas* tabla_pag = list_get(tabla_actual->tablas_nivel, indices[CANTIDAD_NIVELES - 1]);
   
@@ -296,12 +332,16 @@ void manejo_init_proc (int socket_cliente, t_log* logger){
   send (socket_cliente, &ok, sizeof(int),0);
   log_info(logger, "## PID: %d - Proceso Creado - Tamaño: %d", pid, cantidad_paginas * TAM_PAGINA);
 
+  // Liberar memoria temporal
+  free(nombreProc);
 }
 
 //Atiende la suspension de un proceso (Guarda paginas en swap y libera marcos))
-void manejo_suspender_proc (int socket_cliente, t_log* logger){
+void manejo_suspender_proc (int socket_cliente, t_log* logger, t_paquete* paquete){
   int pid;
-  recv(socket_cliente, &pid, sizeof(int), 0);
+  int offset = 0;
+  memcpy(&pid, paquete->buffer->stream + offset, sizeof(int));
+  offset += sizeof(int);
 
   pthread_mutex_lock(&acc_lista_proc);
   proceso_mem* proc = NULL;
@@ -346,9 +386,11 @@ void manejo_suspender_proc (int socket_cliente, t_log* logger){
 }
 
 //Atiende la des-suspension de un proceso (Trae paginas de swap a memoria, reserva recursos y actualiza)
-void manejo_desuspender_proc(int socket_cliente, t_log* logger){
+void manejo_desuspender_proc(int socket_cliente, t_log* logger, t_paquete* paquete){
   int pid;
-  recv(socket_cliente, &pid, sizeof(int), 0);
+  int offset = 0;
+  memcpy(&pid, paquete->buffer->stream + offset, sizeof(int));
+  offset += sizeof(int);
 
   pthread_mutex_lock(&acc_lista_proc);
   proceso_mem* proc = NULL;
@@ -383,7 +425,7 @@ void manejo_desuspender_proc(int socket_cliente, t_log* logger){
     return;
   }
 
-//Trae cada pagina de swap a MP
+  //Trae cada pagina de swap a MP
   for (int i = 0; i < cantidad_paginas; i++){
     void* buffer_pagina = obtener_pagina_de_memoria(proc, i);
     if(!leer_pagina_de_swap(pid, i, buffer_pagina, TAM_PAGINA)){
@@ -397,7 +439,7 @@ void manejo_desuspender_proc(int socket_cliente, t_log* logger){
     }
     inc_subidas_memoria(proc->metricas);
   }
-//Libera paginas en swap
+  //Libera paginas en swap
   eliminar_paginas_de_proceso_en_swap(pid);
 
   int ok = 0;
@@ -406,11 +448,13 @@ void manejo_desuspender_proc(int socket_cliente, t_log* logger){
 }
 
 //Atiende el pedido de instruccion de la CPU (Busca y envia la instruccion correspondeinte al PC)
-void manejo_pedir_instruccion(int socket_cliente, t_log* logger){
-  int pid;
-  int pc;
-  recv(socket_cliente, &pid, sizeof(int), 0);
-  recv(socket_cliente, &pc, sizeof(int), 0);
+void manejo_pedir_instruccion(int socket_cliente, t_log* logger, t_paquete* paquete){
+  int pid, pc;
+  int offset = 0;
+  memcpy(&pid, paquete->buffer->stream + offset, sizeof(int));
+  offset += sizeof(int);
+  memcpy(&pc, paquete->buffer->stream + offset, sizeof(int));
+  offset += sizeof(int);
 
   proceso_mem* proc = buscar_proceso_por_pid(pid);
   if(!proc){
@@ -428,7 +472,13 @@ void manejo_pedir_instruccion(int socket_cliente, t_log* logger){
   }
 
   char* instruccion = proc->instrucciones[pc];
-  send(socket_cliente, instruccion, strlen(instruccion) + 1, 0);
+  int tamInstruccion = strlen(instruccion) + 1;
+  t_paquete* paqueteEnviado = crear_paquete(OP_PEDIR_INSTRUCCION);
+  agregar_a_paquete(paqueteEnviado, &tamInstruccion, sizeof(int));
+  agregar_a_paquete(paqueteEnviado, &instruccion, strlen(instruccion) + 1);
+  
+  enviar_paquete(paqueteEnviado, socket_cliente);
+  eliminar_paquete(paqueteEnviado);
 
   inc_instrucciones(proc->metricas);
   log_info(logger, "## PID: %d - Obtener instrucción: %d - Instrucción: %s", 
@@ -437,9 +487,12 @@ void manejo_pedir_instruccion(int socket_cliente, t_log* logger){
 }
 
 //Atiende la finalizacion de un proceso (Libera recursos y elimina de lista)
-void manejo_finalizar_proc (int socket_cliente, t_log* logger){
+void manejo_finalizar_proc (int socket_cliente, t_log* logger, t_paquete* paquete){
   int pid;
-  recv(socket_cliente, &pid, sizeof(int), 0);
+  
+  int offset = 0;
+  memcpy(&pid, paquete->buffer->stream + offset, sizeof(int));
+  offset += sizeof(int);
 
   pthread_mutex_lock(&acc_lista_proc);
   proceso_mem* proc = NULL;
@@ -492,40 +545,38 @@ void manejo_finalizar_proc (int socket_cliente, t_log* logger){
 
 //Atiende una peticion recibida por el socket con el switch case dependiendo de lo que se pida
 void atender_peticion(int socket_cliente, t_log* logger) {
-  int cod_op;
-  int bCheck = recv(socket_cliente, &cod_op, sizeof(int), 0);
-  if (bCheck <= 0) {
-      log_error(logger, "Error recibiendo código de operación");
-      return;
-  }
-  switch (cod_op) {
-    case OP_INIT_PROC:
-      manejo_init_proc(socket_cliente, logger);
+  t_paquete* paqueteRecibido = recibir_paquete_generico(socket_cliente);
+
+  switch (paqueteRecibido->codigo_operacion) {
+    case INIT_PROC_SYS:
+      manejo_init_proc(socket_cliente, logger, paqueteRecibido);
       break;
-    case OP_SUSPENDER_PROC:
-      manejo_suspender_proc(socket_cliente, logger);
+    case SUSPEND_PROC:
+      manejo_suspender_proc(socket_cliente, logger, paqueteRecibido);
       break;
-    case OP_DESUSPENDER_PROC:
-      manejo_desuspender_proc(socket_cliente, logger);
+    case DESUSPEND_PROC:
+      manejo_desuspender_proc(socket_cliente, logger, paqueteRecibido);
       break;
     case OP_PEDIR_INSTRUCCION:
-      manejo_pedir_instruccion(socket_cliente, logger);
+      manejo_pedir_instruccion(socket_cliente, logger, paqueteRecibido);
       break;
-    case OP_LEER_MEMORIA:
-      manejo_leer_memoria(socket_cliente, logger);
+    case READ:
+      manejo_leer_memoria(socket_cliente, logger, paqueteRecibido);
       break;
-    case OP_ESCRIBIR_MEMORIA:
-      manejo_escribir_memoria(socket_cliente, logger);
+    case WRITE:
+      manejo_escribir_memoria(socket_cliente, logger, paqueteRecibido);
       break;
-    case OP_MEMORY_DUMP:
-      manejo_memory_dump(socket_cliente, logger);
+    case DUMP_MEMORY_SYS:
+      manejo_memory_dump(socket_cliente, logger, paqueteRecibido);
       break;
-    case OP_FINALIZAR_PROC:
-      manejo_finalizar_proc(socket_cliente, logger);
+    case FIN_PROC_SYS:
+      manejo_finalizar_proc(socket_cliente, logger, paqueteRecibido);
       break;
     default:
-      log_error(logger, "Código de operación desconocido: %d", cod_op);
+      log_error(logger, "Código de operación desconocido: %d", paqueteRecibido->codigo_operacion);
     }
+    
+    eliminar_paquete(paqueteRecibido);
 }
 
 /*MODUS OPERANDI

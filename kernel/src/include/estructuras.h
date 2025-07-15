@@ -96,7 +96,7 @@ extern pthread_mutex_t mutex_cola_exit;
 extern pthread_mutex_t mutex_dispositivos_io;
 extern pthread_mutex_t mutex_cola_bloqueados;
 extern pthread_mutex_t mutex_exec[5];
-
+extern pthread_mutex_t mutex_creacion_de_p;
 
 extern sem_t sem_largo_plazo;
 extern sem_t sem_corto_plazo;
@@ -106,6 +106,7 @@ extern t_log* kernel_log;
 
 //
 void* planificador_corto_plazo(void* _);
+void* planificador_largo_plazo(void* _);
 void* mediano_plazo(pcb_t* pcb);
 void inicializar_dispositivo_io(char* nombre, int socket_io);
 void syscall_dump_memory(int pid);
@@ -130,7 +131,7 @@ void enviar_pcb_a_cpu(pcb_t* pcb, int socket_cpu);
 void enviar_interrupcion_a_cpu(int socket_interrupt);
 t_log* inicializar_kernel_log(void);
 t_config* inicializar_kernel_config(void);
-bool solicitar_inicio_proceso_memoria(int pid, int tamanio);
+bool solicitar_inicio_proceso_memoria(char* nombre_proceso, int pid, int tamanio);
 bool solicitar_supencion_proceso_memoria(int pid);
 void recibir_interrupcion_y_actualizar_pcb(int socket);
 dispositivo_io_t* buscar_dispositivo_io_por_nombre(t_list* dispositivos_io, char* nombre_buscado);

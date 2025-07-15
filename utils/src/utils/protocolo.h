@@ -37,7 +37,8 @@ typedef enum {
     OP_PEDIR_INSTRUCCION, //TODO IDEM
     PAGINA_CACHE_ACTUALIZADA,
     SOLICITUD_MARCO_MEMORIA,
-    INTERRUPCION
+    INTERRUPCION,
+    DESUSPEND_PROC
 } op_code;
 typedef struct {
     op_code codigo_operacion;

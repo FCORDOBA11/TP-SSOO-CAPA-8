@@ -130,6 +130,7 @@ void* conectar_kernel_dispatch(void* args) {
         // enviar PID y PC al kernel para notificar interrupción
 
         t_paquete* paquete = crear_paquete(INTERRUPCION);
+        // PID Y PC
         agregar_a_paquete(paquete, &pc_pid_proceso->pid, sizeof(int));
         agregar_a_paquete(paquete, &pc_pid_proceso->pc, sizeof(int));
 
@@ -168,7 +169,7 @@ void* conectar_kernel_interrupt(void* args) {
 
   while (1) {
     int pid_recibido;
-    if (recv(socket_interrupt, &pid_recibido, sizeof(int), 0) <= 0) {
+    if (recv(socket_interrupt, &pid_recibido, sizeof(int), MSG_WAITALL) <= 0) {
       log_error(data->logger, "Fallo recepción en INTERRUPT");
       break;
     }
@@ -222,31 +223,36 @@ bool ejecutar_instruccion(instruccion_t* inst_dec, int socket_memoria, int socke
     case IO_SYS:
       codigo_operacion = IO_SYS;
       paquete = crear_paquete(codigo_operacion);
-
-      inst_kernel.pid = pc_pid_proceso->pid;
-      inst_kernel.dispositivo = inst_dec->argumentos[0];
-      inst_kernel.duracion = atoi(inst_dec->argumentos[1]);
-      inst_kernel.tipo = IO_SYS; // quizas esto no es necesario, esta el op code del paquete
-
-
-      agregar_a_paquete(paquete, &inst_kernel, sizeof(t_syscall));
+      // pid
+      agregar_a_paquete(paquete, &(pc_pid_proceso->pid), sizeof(int));
+      // largo char
+      int largo = strlen(inst_dec->argumentos[0])+1;
+      agregar_a_paquete(paquete, &largo, sizeof(int));
+      // dispositivo
+      agregar_a_paquete(paquete, inst_dec->argumentos[0], largo);
+      // duracion
+      agregar_a_paquete(paquete, inst_dec->argumentos[1], sizeof(int));
       enviar_paquete(paquete, socket_dispatch);
+
+      eliminar_paquete(paquete);
 
       break;
 
     case INIT_PROC_SYS:
       codigo_operacion = INIT_PROC_SYS;
       paquete = crear_paquete(codigo_operacion);
-
-      inst_kernel.pid = pc_pid_proceso->pid;
-      inst_kernel.nombre_archivo = inst_dec->argumentos[0]; //
-      inst_kernel.tamanio = atoi(inst_dec->argumentos[1]);
-      inst_kernel.tipo = IO_SYS; // quizas esto no es necesario, esta el op code del paquete
-
-
-      agregar_a_paquete(paquete, &inst_kernel, sizeof(t_syscall));
+      agregar_a_paquete(paquete, &(pc_pid_proceso->pid), sizeof(int));
+      // largo nombre
+      int largo = strlen(inst_dec->argumentos[0]) + 1;
+      agregar_a_paquete(paquete, &largo, sizeof(int));
+      // nombre proceso
+      agregar_a_paquete(paquete, inst_dec->argumentos[0], largo);
+      // tamaño
+      agregar_a_paquete(paquete, inst_dec->argumentos[1], sizeof(int));
       enviar_paquete(paquete, socket_dispatch);
-      
+
+      eliminar_paquete(paquete);
+
       break;
 
     case DUMP_MEMORY_SYS:
@@ -254,6 +260,8 @@ bool ejecutar_instruccion(instruccion_t* inst_dec, int socket_memoria, int socke
       paquete = crear_paquete(codigo_operacion);
       agregar_a_paquete(paquete, &(pc_pid_proceso->pid), sizeof(int));
       enviar_paquete(paquete, socket_dispatch);
+
+      eliminar_paquete(paquete);
 
       break;
 
@@ -334,17 +342,17 @@ void ejecutar_read(instruccion_t* inst_dec, int socket_memoria, pc_pid_proceso_t
 }
 
 // FUNCION DECODE
-instruccion_t* decodificar_instruccion(const char* instruccion_recibida) {
+instruccion_t* decodificar_instruccion(char* instruccion_recibida) {
   // copio la instruccion recibida
   char instruccion_a_decodificar[MAX_LINEA];
-  strncpy(instruccion_a_decodificar, instruccion_recibida, MAX_LINEA);
+  strncpy(instruccion_a_decodificar, instruccion_recibida, MAX_LINEA - 1);
   instruccion_a_decodificar[strcspn(instruccion_a_decodificar, "\r\n")] = '\0';
 
   // defino un vector para ir guardando argumentos
   char* vector_instruccion_argumentos[MAX_ARGS + 1];
   int cantArgs = 0;
   char* argumento = strtok(instruccion_a_decodificar, " ");
-  while (argumento && cantArgs < MAX_ARGS + 1) {
+  while (argumento && (cantArgs < MAX_ARGS + 1)) { // mientras haya argumentos y espacio
     vector_instruccion_argumentos[cantArgs++] = argumento;
     argumento = strtok(NULL, " ");
   }
@@ -415,22 +423,30 @@ int conexion_con_memoria(argumentos_conexion_cpu* data){
   return socket_memoria;
 }
 
-char* recibir_instruccion_de_memoria(int socket, int pc) {
+char* recibir_instruccion_de_memoria(int socket, int pc, int pid) {
   // Enviar el PC para obtener la instrucción
-  send(socket, &pc, sizeof(int), 0);
-
-  uint32_t size;
-  if (recv(socket, &size, sizeof(uint32_t), MSG_WAITALL) <= 0)
-    return NULL;
+  t_paquete* paquete = crear_paquete(OP_PEDIR_INSTRUCCION);
+  agregar_a_paquete(paquete, &pc, sizeof(int));
+  agregar_a_paquete(paquete, &pid, sizeof(int)); // Identificar el proceso
+  enviar_paquete(paquete, socket);
+  eliminar_paquete(paquete);
 
   char* instruccion = malloc(size);
   if (!instruccion)
     return NULL;
 
-  if (recv(socket, instruccion, size, MSG_WAITALL) <= 0) {
-    free(instruccion);
-    return NULL;
-  }
+  t_paquete* paquete = recibir_paquete_generico(socket);
+  int tamanioInst;
+  char* instruccion = NULL;
+  int offset = 0;
+
+  memcpy(&tamanioInst, paquete->stream + offset, sizeof(int));
+  offset += sizeof(int);
+
+  memcpy(instruccion, paquete->stream + offset, tamanioInst);
+  offset += tamanioInst;
+  
+  eliminar_paquete(paquete);
 
   return instruccion;
 }

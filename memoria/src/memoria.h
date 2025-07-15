@@ -12,15 +12,16 @@
 #include "metricas.h"
 #include "tablas.h"
 #include "swap.h"
+#include "../src/utils/protocolo.h"
 
-#define OP_INIT_PROC 1
-#define OP_SUSPENDER_PROC 2
-#define OP_DESUSPENDER_PROC 3
-#define OP_PEDIR_INSTRUCCION 4
-#define OP_LEER_MEMORIA 5
-#define OP_ESCRIBIR_MEMORIA 6
-#define OP_MEMORY_DUMP 7
-#define OP_FINALIZAR_PROC 8
+//#define OP_INIT_PROC 1
+//#define OP_SUSPENDER_PROC 2
+//#define OP_DESUSPENDER_PROC 3
+//#define OP_PEDIR_INSTRUCCION 4
+//#define OP_LEER_MEMORIA 5
+//#define OP_ESCRIBIR_MEMORIA 6
+//#define OP_MEMORY_DUMP 7
+//#define OP_FINALIZAR_PROC 8
 
 typedef struct{
   int socket_cliente;
@@ -64,21 +65,21 @@ void destruir_estructuras(void);
 void servidor_multihilo (int puerto, t_log* logger);
 void* hilo_cliente (void* arg);
 void atender_peticion(int socket_cliente, t_log* logger);
-char** cargar_instrucciones(int pid, int* cantidad, t_log* logger);
+char** cargar_instrucciones(char* nombreProc, int* cantidad, t_log* logger);
 
 int reservar_marcos_para_proceso(int cantidad_paginas, int* marcos_asignados);
 void liberar_marcos_de_proceso(int* marcos_asignados, int cantidad_paginas);
 void* obtener_pagina_de_memoria(proceso_mem* proc, int pagina);
 
-void manejo_init_proc(int socket_cliente, t_log* logger);
-void manejo_suspender_proc(int socket_cliente, t_log* logger);
-void manejo_desuspender_proc(int socket_cliente, t_log* logger);
-void manejo_pedir_instruccion(int socket_cliente, t_log* logger);
-void manejo_finalizar_proc(int socket_cliente, t_log* logger);
+void manejo_init_proc(int socket_cliente, t_log* logger, t_paquete* paquete);
+void manejo_suspender_proc(int socket_cliente, t_log* logger, t_paquete* paquete);
+void manejo_desuspender_proc(int socket_cliente, t_log* logger, t_paquete* paquete);
+void manejo_pedir_instruccion(int socket_cliente, t_log* logger, t_paquete* paquete);
+void manejo_finalizar_proc(int socket_cliente, t_log* logger, t_paquete* paquete);
 
-void manejo_leer_memoria(int socket_cliente, t_log* logger);
-void manejo_escribir_memoria(int socket_cliente, t_log* logger);
-void manejo_memory_dump(int socket_cliente, t_log* logger);
+void manejo_leer_memoria(int socket_cliente, t_log* logger, t_paquete* paquete);
+void manejo_escribir_memoria(int socket_cliente, t_log* logger, t_paquete* paquete);
+void manejo_memory_dump(int socket_cliente, t_log* logger, t_paquete* paquete);
 
 
 /*

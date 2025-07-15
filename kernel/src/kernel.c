@@ -40,11 +40,13 @@ pthread_mutex_t mutex_cola_io;
 pthread_mutex_t mutex_dispositivos_io;
 pthread_mutex_t mutex_exec[5];
 pthread_mutex_t mutex_cola_bloqueados;
+pthread_mutex_t mutex_creacion_de_p;
 
 
 
 sem_t sem_largo_plazo;
 sem_t sem_corto_plazo;
+sem_t proceso_creado;
 t_log* kernel_log;
 
 t_log* inicializar_kernel_log(void){
