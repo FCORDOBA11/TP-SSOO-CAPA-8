@@ -87,7 +87,7 @@ void* conectar_kernel_dispatch(void* args) {
         continue;
       } */
 
-      char* instruccion_recibida = recibir_instruccion_de_memoria(socket_memoria, pc_pid_proceso->pc);
+      char* instruccion_recibida = recibir_instruccion_de_memoria(socket_memoria, pc_pid_proceso->pc,pc_pid_proceso->pid);
       // a modo debug
       log_info(data->logger, "Instrucción recibida sin decodificar: '%s'", instruccion_recibida);
 
@@ -243,8 +243,8 @@ bool ejecutar_instruccion(instruccion_t* inst_dec, int socket_memoria, int socke
       paquete = crear_paquete(codigo_operacion);
       agregar_a_paquete(paquete, &(pc_pid_proceso->pid), sizeof(int));
       // largo nombre
-      int largo = strlen(inst_dec->argumentos[0]) + 1;
-      agregar_a_paquete(paquete, &largo, sizeof(int));
+      int largo_proc = strlen(inst_dec->argumentos[0]) + 1;
+      agregar_a_paquete(paquete, &largo_proc, sizeof(int));
       // nombre proceso
       agregar_a_paquete(paquete, inst_dec->argumentos[0], largo);
       // tamaño
@@ -425,28 +425,27 @@ int conexion_con_memoria(argumentos_conexion_cpu* data){
 
 char* recibir_instruccion_de_memoria(int socket, int pc, int pid) {
   // Enviar el PC para obtener la instrucción
-  t_paquete* paquete = crear_paquete(OP_PEDIR_INSTRUCCION);
-  agregar_a_paquete(paquete, &pc, sizeof(int));
-  agregar_a_paquete(paquete, &pid, sizeof(int)); // Identificar el proceso
-  enviar_paquete(paquete, socket);
-  eliminar_paquete(paquete);
+  t_paquete* paquete_a_enviar = crear_paquete(OP_PEDIR_INSTRUCCION);
+  agregar_a_paquete(paquete_a_enviar, &pc, sizeof(int));
+  agregar_a_paquete(paquete_a_enviar, &pid, sizeof(int)); // Identificar el proceso
+  enviar_paquete(paquete_a_enviar, socket);
+  eliminar_paquete(paquete_a_enviar);
 
-  char* instruccion = malloc(size);
-  if (!instruccion)
-    return NULL;
 
-  t_paquete* paquete = recibir_paquete_generico(socket);
+
+  t_paquete* paquete_a_recibir = recibir_paquete_generico(socket);
   int tamanioInst;
-  char* instruccion = NULL;
   int offset = 0;
 
-  memcpy(&tamanioInst, paquete->stream + offset, sizeof(int));
+  memcpy(&tamanioInst, paquete_a_recibir->buffer + offset, sizeof(int));
   offset += sizeof(int);
-
-  memcpy(instruccion, paquete->stream + offset, tamanioInst);
+    char* instruccion = malloc(tamanioInst);
+  if (!instruccion)
+    return NULL;
+  memcpy(instruccion, paquete_a_recibir->buffer + offset, tamanioInst);
   offset += tamanioInst;
   
-  eliminar_paquete(paquete);
+  eliminar_paquete(paquete_a_recibir);
 
   return instruccion;
 }

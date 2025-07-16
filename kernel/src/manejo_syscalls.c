@@ -3,7 +3,6 @@
 #include <utils/protocolo.h>
 #include <kernel.h>
 #include "../../utils/src/utils/manejo_pcb.c"
-extern char* NOMBRE_PROCESO;
 extern sem_t proceso_creado;
 extern pthread_mutex_t mutex_creacion_de_p;
 extern pthread_mutex_t mutex_cola_bloqueados;
@@ -12,14 +11,10 @@ void* atender_syscall(t_syscall* syscall) {
 
     switch (syscall->tipo) {
         case INIT_PROC_SYS:
-            pcb_t* pcb = crear_pcb( syscall->tamanio);
+            pcb_t* pcb = crear_pcb( syscall->tamanio,syscall->nombre_archivo);
             cambiar_estado(pcb, NEW);
-            pthread_mutex_lock(&mutex_creacion_de_p);
-            strcpy(NOMBRE_PROCESO,syscall->nombre_archivo);
             sem_post(&sem_largo_plazo);
             log_info(kernel_log, "## (%d) Se crea el proceso - Estado: NEW", pcb->pid);
-            sem_wait(&proceso_creado);
-            pthread_mutex_unlock(&mutex_creacion_de_p);
             break;
 
         case EXIT_SYS:

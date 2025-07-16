@@ -121,7 +121,7 @@ t_syscall* recibir_syscall(int socket_cpu);
 void remover_pcb_de_colas(pcb_t* pcb);
 void manejar_solicitud_io(int pid, char* dispositivo, int duracion, int socket_io);
 bool finalizar_proceso(int pid);
-pcb_t* crear_pcb(int tamanio);
+pcb_t* crear_pcb(int tamanio,char* nombre);
 void destruir_syscall(t_syscall* syscall);
 void remover_pcb_de_colas(pcb_t* pcb);
 pcb_t* buscar_en_lista(t_list* lista, pthread_mutex_t* mutex, int pid);

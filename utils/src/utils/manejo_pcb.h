@@ -24,6 +24,7 @@ typedef struct{
 	int tamanio;
 	int tiempo_io;
 	double estimacion;
+	char* nombre_archivo;
 } pcb_t;
 
 

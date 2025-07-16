@@ -15,11 +15,12 @@ extern sem_t sem_corto_plazo;
 extern sem_t proceso_creado;
 extern pthread_mutex_t mutex_exec[5]; 
 cpu_t* verctor_de_cpus[5];
+pthread_t conexions_cpus;
+
 // int conectar(char* ip, int puerto);
 void* conectarconmemoria(void* args);
 void* crear_hilo_modulo_io(void* arg);
 void* crear_conexiones_cpu(void*);
-char* NOMBRE_PROCESO;
 
 int main(int argc, char* argv[]) {
     if(argc != 3){
@@ -27,11 +28,11 @@ int main(int argc, char* argv[]) {
         return EXIT_FAILURE;
     }
 
-    NOMBRE_PROCESO = argv[1];
+    char* nombre_proceso = argv[1];
     int tamanio_proceso = atoi(argv[2]);
 
     
-    printf("Path pseudocodigo: %s\n", NOMBRE_PROCESO);
+    printf("Path pseudocodigo: %s\n", nombre_proceso);
     printf("Tamaño proceso: %d\n", tamanio_proceso);
 
     // inicializacion de Log y Config    
@@ -87,8 +88,7 @@ int main(int argc, char* argv[]) {
     //ESTO NO SE NECESITA
     /* pthread_t hilo_memoria;
     pthread_create(&hilo_memoria,NULL, conectarconmemoria, argumentos_memoria); */
-    pcb_t* pcb =crear_pcb(tamanio_proceso);
-    cambiar_estado(pcb,NEW);
+    crear_pcb(tamanio_proceso,nombre_proceso);
     pthread_t hilo_planificador_corto;
     pthread_create(&hilo_planificador_corto, NULL, planificador_corto_plazo, NULL);
     pthread_t hilo_planificador_largo;
@@ -106,7 +106,6 @@ int main(int argc, char* argv[]) {
     argumentos_conexion* interrupt = cargar_argumentos("",kernel_log,PUERTO_ESCUCHA_INTERRUPT,"","conexion_interrupt_cpu");
     pthread_create(&hilo_interrupt,NULL, crear_hilo_modulo,interrupt);*/
 
-    pthread_t conexions_cpus;
     pthread_create(&conexions_cpus,NULL, crear_conexiones_cpu,NULL);
     
     pthread_t hilo_IO;

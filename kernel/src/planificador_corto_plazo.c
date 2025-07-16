@@ -9,7 +9,7 @@ extern cpu_t* verctor_de_cpus[5];
 void* planificador_corto_plazo(void* args) {
     while (1) {
         sem_wait(&sem_corto_plazo);
-
+        log_info(kernel_log, "pase corto");
         pthread_mutex_lock(&mutex_cola_ready);
         pcb_t* pcb = NULL;
 
@@ -30,8 +30,8 @@ void* planificador_corto_plazo(void* args) {
             }
             if (min_idx != -1){
                 pcb = list_remove(cola_ready, min_idx);
+            }
         }
-    }
 
         pthread_mutex_unlock(&mutex_cola_ready); 
 

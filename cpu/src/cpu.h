@@ -97,8 +97,8 @@ void* conectar_kernel_interrupt(void* args);
 
 // Funciones para instrucciones
 //pcb_t* recibir_pcb(int socket_dispatch, argumentos_conexion* data);
-char* recibir_instruccion_de_memoria(int socket, int pc);
-instruccion_t* decodificar_instruccion(const char* linea_original);
+char* recibir_instruccion_de_memoria(int socket, int pc,int pid);
+instruccion_t* decodificar_instruccion(char* linea_original);
 op_code instruccion_string_a_enum(char* instruccion_string);
 void mandar_instruccion_a_cpu(instruccion_t* instruccion, int modulo, op_code codigo_operacion);
 char* instruccion_a_string(op_code tipo);

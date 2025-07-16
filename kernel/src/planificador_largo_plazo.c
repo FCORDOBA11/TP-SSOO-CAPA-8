@@ -6,7 +6,6 @@ extern char* ALGORITMO_INGRESO_A_READY;
 extern char* IP_MEMORIA;
 extern int PUERTO_MEMORIA;
 extern int TIEMPO_SUSPENSION;
-extern char* NOMBRE_PROCESO;
 
 extern sem_t sem_largo_plazo;
 extern sem_t sem_corto_plazo;
@@ -19,11 +18,18 @@ extern pthread_mutex_t mutex_cola_exit;
 extern pthread_mutex_t mutex_cola_io;
 extern pthread_mutex_t mutex_cola_susp_ready;
 extern pthread_mutex_t mutex_creacion_de_p;
+extern pthread_mutex_t mutex_fin_conexiones_cpu;
+extern pthread_t conexions_cpus;
+
 extern t_list* cola_susp_ready;
 extern t_log* kernel_log;
+
 void esperar_inicio_planificacion() {
     log_info(kernel_log,"Planificador en STOP. Presione Enter para iniciar...\n");
     getchar();
+    pthread_cancel(conexions_cpus);
+    pthread_join(conexions_cpus, NULL);
+
     printf("Planificador de Largo Plazo iniciado.\n");
 
 }
@@ -88,7 +94,6 @@ bool menor_tamanio(void* a, void* b) {
 
 void* planificador_largo_plazo(void* _) {
     esperar_inicio_planificacion();
-    //argumentos_conexion* args = (argumentos_conexion*) _;
     while (1) {
 
         sem_wait(&sem_largo_plazo);
@@ -117,7 +122,7 @@ void* planificador_largo_plazo(void* _) {
         if (strcmp(ALGORITMO_INGRESO_A_READY,"FIFO")==0) {
             while (!list_is_empty(cola_new)) {
                 pcb_t* pcb = list_get(cola_new, 0);
-                if (solicitar_inicio_proceso_memoria(NOMBRE_PROCESO,pcb->pid, pcb->tamanio)) {
+                if (solicitar_inicio_proceso_memoria(pcb->nombre_archivo,pcb->pid, pcb->tamanio)) {
                     list_remove(cola_new, 0);
                     cambiar_estado(pcb, READY);
                     sem_post(&sem_corto_plazo);
@@ -132,13 +137,14 @@ void* planificador_largo_plazo(void* _) {
             int i = 0;
             while (i < list_size(cola_new)) {
                 pcb_t* pcb = list_get(cola_new, i);
-                if (solicitar_inicio_proceso_memoria(NOMBRE_PROCESO,pcb->pid, pcb->tamanio)) {
+                if ((solicitar_inicio_proceso_memoria(pcb->nombre_archivo,pcb->pid, pcb->tamanio))) {
                     list_remove(cola_new, i);
                     cambiar_estado(pcb, READY);
                     sem_post(&sem_corto_plazo);
                     log_info(kernel_log, "Proceso %d pasó de NEW a READY", pcb->pid);
                     // No incrementes i porque la lista se achicó
                 } else {
+                    log_info(kernel_log,"itero %d",i);
                     i++;
                 }
             }

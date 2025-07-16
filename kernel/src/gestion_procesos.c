@@ -11,10 +11,12 @@ pcb_t* procesos_en_ejecucion[5] = {NULL};
 extern int ESTIMACION_INICIAL;
 
 
-pcb_t* crear_pcb(int tamanio) {
+pcb_t* crear_pcb(int tamanio,char* nombre_archivo) {
     pcb_t* nuevo_proceso = malloc(sizeof(pcb_t));
     nuevo_proceso->pid = pid_actual++;
     nuevo_proceso->estado = NEW;
+    nuevo_proceso->nombre_archivo = malloc(strlen(nombre_archivo)+1);
+    strcpy(nuevo_proceso->nombre_archivo, nombre_archivo);
     nuevo_proceso->pc =0;
     memset(nuevo_proceso->me, 0, sizeof(nuevo_proceso->me));
     memset(nuevo_proceso->mt, 0, sizeof(nuevo_proceso->mt));
@@ -25,6 +27,7 @@ pcb_t* crear_pcb(int tamanio) {
     nuevo_proceso->mt[NEW]=temporal_create();
     nuevo_proceso->tamanio = tamanio;
     nuevo_proceso->estimacion = ESTIMACION_INICIAL;
+    cambiar_estado(nuevo_proceso,NEW);
     return nuevo_proceso;
 }
 

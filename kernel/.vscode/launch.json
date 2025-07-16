@@ -7,7 +7,7 @@
       "type": "cppdbg",
       "request": "launch",
       "program": "${workspaceFolder}/bin/${workspaceFolderBasename}",
-      "args": ["andatea",342],
+      "args": ["PLANI_CORTO_PLAZO","1"],
       "stopAtEntry": false,
       "cwd": "${workspaceFolder}",
       "environment": [],
