@@ -1,25 +1,163 @@
 #include "tablas.h"
+#include "memoria.h"
 #include <stdlib.h>
+#include <commons/log.h>
 
-//Crea una tabla de nivel de paginacion multinivel
-tabla_nivel* crear_tabla_nivel(int nivel, int entradas_por_tabla){
-    tabla_nivel* tabla = malloc(sizeof(tabla_nivel)); //reserva memoria para estructura pcipal
-    tabla->tablas_nivel = list_create(); //crea lista vacia para guardar tablas de paginas
-    for(int i = 0; i < entradas_por_tabla; i++) { 
-        tabla_paginas* tabla_pag = malloc(sizeof(tabla_paginas)); //reserva memoria para tabla de paginas
-        tabla_pag->entradas = list_create(); //crea lista de entradas para tabla de paginas
-        list_add(tabla->tablas_nivel, tabla_pag); //agrega tabla de paginas a la lista (nivel)
+
+
+//crea tabla de paginas en un nivel x
+tabla_paginas* crear_tabla_paginas(int nivel, int entradas_por_tabla) {
+    //reserva memoria
+    tabla_paginas* tabla = malloc(sizeof(tabla_paginas)); //malloc para estructura tabla_paginas
+    if (!tabla) return NULL;        //tear down
+    
+    //crea array de entradas (puntero a tabla o a entrada)
+    tabla->entradas = calloc(entradas_por_tabla, sizeof(void*)); //calloc para n punteros
+    if (!tabla->entradas) {        //tear down
+        free(tabla);
+        return NULL;
     }
-    return tabla; //devuelve estructura
+    
+    //inicializa array de entradas
+    tabla->nivel = nivel;
+    //inicializa si es nivel final (en vez de ser tabla_paginas* sera entrada_tabla_pag*)
+    tabla->es_nivel_final = false;
+    
+    return tabla;
 }
 
-//Libera la memoria asociada a una tabla de nivel
-void destruir_tabla_nivel(tabla_nivel* tabla){
-    for (int i = 0; i < list_size(tabla->tablas_nivel); i++) {
-        tabla_paginas* tabla_pag = list_get(tabla->tablas_nivel, i); //agarra la tabla de paginas
-        list_destroy_and_destroy_elements(tabla_pag->entradas, free); //la libera
-        free(tabla_pag); //libera la tabla de paginas
+//destruye toda la estructura (es recursivo, por lo que se llama hasta tener la tabla final destruida)
+void destruir_tabla_paginas_recursivo(tabla_paginas* tabla) {
+    if (!tabla) return;        //tear down
+    for (int i = 0; i < ENTRADAS_POR_TABLA; i++) {
+        if (tabla->entradas[i] != NULL) {
+            if (tabla->es_nivel_final) { //si es ultima...
+                free(tabla->entradas[i]);
+            } else { //si no se vuelve a llamar
+                destruir_tabla_paginas_recursivo((tabla_paginas*)tabla->entradas[i]);
+            }
+        }
     }
-    list_destroy(tabla->tablas_nivel); //libera lista de tabla de paginas
-    free(tabla); //libera estructura principal
+    free(tabla->entradas);
+    free(tabla);
+}
+
+//crea estructura multinivel
+int crear_estructura_multinivel(tabla_paginas* tabla_raiz, int cantidad_paginas, int* marcos_asignados, t_log* logger) {
+    //para cada página del proceso...
+    for (int pagina = 0; pagina < cantidad_paginas; pagina++) {
+        //calcula indice de cada nivel
+        int indices[CANTIDAD_NIVELES];
+        int resto = pagina;
+        //dividir el número de página en índices para cada nivel
+        for (int nivel = CANTIDAD_NIVELES - 1; nivel >= 0; nivel--) {
+            indices[nivel] = resto % ENTRADAS_POR_TABLA;
+            resto /= ENTRADAS_POR_TABLA;
+        }
+        
+        //crea la estructura multinivel (arranca desde raiz (0))
+        tabla_paginas* tabla_actual = tabla_raiz;
+        
+        //recorre niveles menos el ultimo (donde va la data)
+        for (int nivel = 0; nivel < CANTIDAD_NIVELES - 1; nivel++) {
+            int indice = indices[nivel];
+            //chequeo (existe, si no, crear)
+            if (tabla_actual->entradas[indice] == NULL) {
+                tabla_paginas* nueva_tabla = crear_tabla_paginas(nivel + 1, ENTRADAS_POR_TABLA);
+                if (!nueva_tabla) {        //tear down
+                    log_error(logger, "Error al crear tabla de nivel %d", nivel + 1);
+                    return -1;
+                }
+                
+                //esu ltimo nivel?
+                nueva_tabla->es_nivel_final = (nivel + 1 == CANTIDAD_NIVELES - 1);
+                
+                //asigna tabla a indice (nivel)
+                tabla_actual->entradas[indice] = nueva_tabla;
+                
+                log_info(logger, "Creada tabla nivel %d en índice %d", nivel + 1, indice);
+            }
+            
+            //avanza al sgte nivel
+            tabla_actual = (tabla_paginas*)tabla_actual->entradas[indice];
+        }
+        
+        //ultimo nivel == crea ENTRADAS
+        int indice_final = indices[CANTIDAD_NIVELES - 1];
+        
+        //crea entrada con marco asignado
+        entrada_tabla_pag* entrada = malloc(sizeof(entrada_tabla_pag));
+
+        if (!entrada) {        //tera down
+            log_error(logger, "Error al crear entrada de página");
+            return -1;
+        }
+        
+        entrada->frame = marcos_asignados[pagina];  //marco asignado
+        entrada->presente = true;                   //bit p = 1
+        entrada->modificado = false;                //bit m = 0
+        entrada->uso = false;                      //bit u = 0
+        
+        //asigna entrada al ultimo indice (donde va la data)
+        tabla_actual->entradas[indice_final] = entrada;
+        
+        log_info(logger, "Página %d -> Marco %d (índices: %d,%d)", 
+                pagina, marcos_asignados[pagina], indices[0], indices[1]);
+    }
+    
+    return 0; //FUNCA !!!
+}
+
+//obteniene el marco fisico de una pagina
+int obtener_marco_de_pagina(tabla_paginas* tabla_raiz, int numero_pagina, t_log* logger) {
+    if (!tabla_raiz) {      //tear down
+        log_error(logger, "Tabla raíz es NULL");
+        return -1;
+    }
+    
+    //declarar indices para cada nivel
+    int indices[CANTIDAD_NIVELES];
+    int temp_pagina = numero_pagina;
+    
+    //calcula los indices
+    for (int i = CANTIDAD_NIVELES - 1; i >= 0; i--) {
+        indices[i] = temp_pagina % ENTRADAS_POR_TABLA;
+        temp_pagina /= ENTRADAS_POR_TABLA;
+    }
+    
+    //busca en la estructura multinivel desde raiz 0
+    tabla_paginas* tabla_actual = tabla_raiz;
+    
+    for (int nivel = 0; nivel < CANTIDAD_NIVELES; nivel++) {
+        int indice = indices[nivel];
+        
+        //validacion de indice en rango
+        if (indice < 0 || indice >= ENTRADAS_POR_TABLA) {
+            log_error(logger, "Índice fuera de rango en nivel %d: %d", nivel, indice);
+            return -1;
+        }
+        
+        //validacion de existencia
+        if (!tabla_actual->entradas[indice]) {
+            log_error(logger, "Entrada NULL en nivel %d, índice %d", nivel, indice);
+            return -1;
+        }
+        
+        //nivel final, la entrada es entrada_tabla_pag*
+        if (nivel == CANTIDAD_NIVELES - 1) {
+            entrada_tabla_pag* entrada = (entrada_tabla_pag*)tabla_actual->entradas[indice];
+            if (!entrada->presente) {
+                log_error(logger, "Página %d no presente en memoria", numero_pagina);
+                return -1;
+            }
+            return entrada->frame;
+        } else {
+            // no es nivel final, la entrada es tabla_paginas*
+            tabla_actual = (tabla_paginas*)tabla_actual->entradas[indice];
+        }
+    }
+    
+    //error navegando la estructura multinivel
+    log_error(logger, "Error navegando estructura multinivel para página %d", numero_pagina);
+    return -1;
 }

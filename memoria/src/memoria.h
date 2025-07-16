@@ -30,11 +30,12 @@ typedef struct{
 
 typedef struct{
   int pid;
-  tabla_nivel* tabla_principal;
+  tabla_paginas* tabla_principal;
   metricas_proceso* metricas;
   char** instrucciones;
   int cantidad_instrucciones;
   int* marcos_asignados;
+  int cantidad_paginas;
 } proceso_mem;
 
 extern int PUERTO_MEMORIA;
@@ -69,7 +70,7 @@ char** cargar_instrucciones(char* nombreProc, int* cantidad, t_log* logger);
 
 int reservar_marcos_para_proceso(int cantidad_paginas, int* marcos_asignados);
 void liberar_marcos_de_proceso(int* marcos_asignados, int cantidad_paginas);
-void* obtener_pagina_de_memoria(proceso_mem* proc, int pagina);
+void* obtener_pagina_de_memoria(proceso_mem* proc, int pagina, t_log* logger);
 
 void manejo_init_proc(int socket_cliente, t_log* logger, t_paquete* paquete);
 void manejo_suspender_proc(int socket_cliente, t_log* logger, t_paquete* paquete);
