@@ -9,7 +9,6 @@ extern int TIEMPO_SUSPENSION;
 
 extern sem_t sem_largo_plazo;
 extern sem_t sem_corto_plazo;
-extern sem_t proceso_creado;
 extern pthread_mutex_t mutex_cola_new;
 extern pthread_mutex_t mutex_cola_ready;
 extern pthread_mutex_t mutex_cola_exec;
@@ -23,12 +22,24 @@ extern pthread_t conexions_cpus;
 
 extern t_list* cola_susp_ready;
 extern t_log* kernel_log;
+extern t_list* lista_cpus;
+pcb_t** procesos_en_ejecucion = NULL;
 
 void esperar_inicio_planificacion() {
     log_info(kernel_log,"Planificador en STOP. Presione Enter para iniciar...\n");
     getchar();
     pthread_cancel(conexions_cpus);
     pthread_join(conexions_cpus, NULL);
+
+    int cantidad_cpus = list_size(lista_cpus);
+
+    for(int i =0; i < cantidad_cpus; i++){
+        pthread_mutex_init(&mutex_exec[i], NULL);
+    }
+
+    procesos_en_ejecucion = malloc(sizeof(pcb_t*) * cantidad_cpus);
+
+
 
     printf("Planificador de Largo Plazo iniciado.\n");
 
@@ -137,11 +148,11 @@ void* planificador_largo_plazo(void* _) {
             int i = 0;
             while (i < list_size(cola_new)) {
                 pcb_t* pcb = list_get(cola_new, i);
-                if ((solicitar_inicio_proceso_memoria(pcb->nombre_archivo,pcb->pid, pcb->tamanio))) {
+                if (solicitar_inicio_proceso_memoria(pcb->nombre_archivo,pcb->pid, pcb->tamanio)|| true) {
                     list_remove(cola_new, i);
                     cambiar_estado(pcb, READY);
                     sem_post(&sem_corto_plazo);
-                    log_info(kernel_log, "Proceso %d pasó de NEW a READY", pcb->pid);
+                    //log_info(kernel_log, "Proceso %d pasó de NEW a READY", pcb->pid);
                     // No incrementes i porque la lista se achicó
                 } else {
                     log_info(kernel_log,"itero %d",i);
@@ -149,8 +160,7 @@ void* planificador_largo_plazo(void* _) {
                 }
             }
         }
-        sem_post(&proceso_creado);
-        pthread_mutex_unlock(&mutex_cola_new);
+            pthread_mutex_unlock(&mutex_cola_new);
 
     }
     return NULL;

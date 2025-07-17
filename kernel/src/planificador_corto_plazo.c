@@ -2,9 +2,9 @@
 #include <unistd.h>
 extern char* ALGORITMO_CORTO_PLAZO;
 extern int ALFA;
+extern t_list* lista_cpus;
+extern pcb_t** procesos_en_ejecucion;
 
-pcb_t* proceso_en_ejecucion[5] = {NULL} ;
-extern cpu_t* verctor_de_cpus[5];
 
 void* planificador_corto_plazo(void* args) {
     while (1) {
@@ -45,7 +45,7 @@ void* planificador_corto_plazo(void* args) {
         
         int cpu_id = obtener_id_cpu_libre();  //HACER
         pthread_mutex_lock(&mutex_exec[cpu_id]);
-        proceso_en_ejecucion[cpu_id] = pcb;
+        procesos_en_ejecucion[cpu_id] = pcb;
         pthread_mutex_unlock(&mutex_exec[cpu_id]);
 
 
@@ -53,15 +53,16 @@ void* planificador_corto_plazo(void* args) {
 
         t_temporal* tiempoEnExecute = temporal_create();
        
-
-        log_info(kernel_log, "## (%d) Pasa del estado READY al estado EXEC", pcb->pid);
+        //esta de mas
+        //log_info(kernel_log, "## (%d) Pasa del estado READY al estado EXEC", pcb->pid);
         
         //Enviar PCB a la CPU 
-        enviar_pcb_a_cpu(pcb, verctor_de_cpus[cpu_id]->sock_disp); //CAMBIAR A LISTA DE CPUS
+        cpu_t* cpu =list_get(lista_cpus,cpu_id);
+        enviar_pcb_a_cpu(pcb, cpu->sock_interr); //CAMBIAR A LISTA DE CPUS
 
 
         //Esperar respuesta de la CPU (manejo de syscalls en manejo_syscalls.c)
-        t_syscall* respuesta = recibir_syscall(verctor_de_cpus[cpu_id]->sock_disp);
+        t_syscall* respuesta = recibir_syscall(cpu->sock_disp);
         
         int rafaga_real = temporal_gettime(tiempoEnExecute);
         
@@ -77,7 +78,7 @@ void* planificador_corto_plazo(void* args) {
 
 
 
-        free(respuesta);
+        //free(respuesta);
     }
     return NULL;
 }
@@ -93,10 +94,12 @@ void enviar_pcb_a_cpu(pcb_t* pcb, int socket) {
 }
 
 
-int obtener_id_cpu_libre() {
-    for (int i = 0; i < 5; i++) {
-        if (!verctor_de_cpus[i]->ocupado) {
-            return verctor_de_cpus[i]->id;
+int obtener_id_cpu_libre(void) {
+    int tam = list_size(lista_cpus);
+    for (int i = 0; i < tam; i++) {
+        cpu_t* cpu = (cpu_t*) list_get(lista_cpus, i);
+        if (!cpu->ocupado) {
+            return cpu->id;
         }
     }
     return -1; // No hay CPU libre

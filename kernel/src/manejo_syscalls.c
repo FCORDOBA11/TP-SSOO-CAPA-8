@@ -3,8 +3,6 @@
 #include <utils/protocolo.h>
 #include <kernel.h>
 #include "../../utils/src/utils/manejo_pcb.c"
-extern sem_t proceso_creado;
-extern pthread_mutex_t mutex_creacion_de_p;
 extern pthread_mutex_t mutex_cola_bloqueados;
 
 void* atender_syscall(t_syscall* syscall) {
@@ -74,6 +72,7 @@ t_syscall* recibir_syscall(int socket_cpu) {
     // Recibir PID (siempre está primero)
     memcpy(&syscall->pid, paquete->buffer->stream + offset, sizeof(int));
     offset += sizeof(int);
+
 
     switch (syscall->tipo) {
         case INIT_PROC_SYS: {

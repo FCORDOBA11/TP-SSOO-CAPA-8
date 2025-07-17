@@ -82,10 +82,10 @@ void* conectar_kernel_dispatch(void* args) {
 
       // conexion con memoria abierta
       int socket_memoria = conexion_con_memoria(data);
-      /* if (socket_memoria == -1) {
-        destruir_pcb(pc_pid_proceso); // <---- REVISAR FUNCION, SE CAMBIARON ARGUMENTOS
+      if (socket_memoria == -1) {
+        log_info(data->logger,"problemon ccon lo de el socket");
         continue;
-      } */
+      } 
 
       char* instruccion_recibida = recibir_instruccion_de_memoria(socket_memoria, pc_pid_proceso->pc,pc_pid_proceso->pid);
       // a modo debug
@@ -94,12 +94,12 @@ void* conectar_kernel_dispatch(void* args) {
       // FASE DECODE
       instruccion_t* instruccion_decodificada = decodificar_instruccion(instruccion_recibida);
       free(instruccion_recibida);
-      // checkeo de error
+      
       if (!instruccion_decodificada) {
         log_error(data->logger, "Error al decodificar instrucción.");
         close(socket_memoria);
         free(instruccion_decodificada);
-        //destruir_pcb(pc_pid_proceso); // <---- REVISAR FUNCION, SE CAMBIARON ARGUMENTOS
+
         continue;
       }
 
@@ -121,9 +121,14 @@ void* conectar_kernel_dispatch(void* args) {
       
 
       // actualizar pc para mandarlo
+      printf("DEBUG VALOR MODIFICAR PC: %d\n", modificar_pc);
+      printf("DEBUG VALOR PC: %d\n", pc_pid_proceso->pc);
+      printf("DEBUG VALOR PID: %d\n", pc_pid_proceso->pid);
       if (modificar_pc) {
         pc_pid_proceso->pc++;
       }
+
+      printf("DEBUG NUEVO VALOR PC: %d\n", pc_pid_proceso->pc);
 
       if (interrumpir) {
         limpiar_cache(pc_pid_proceso->pid, CACHE, data->config->entradas_cache, socket_memoria, data);
@@ -187,7 +192,7 @@ void* conectar_kernel_interrupt(void* args) {
 }
 
 bool ejecutar_instruccion(instruccion_t* inst_dec, int socket_memoria, int socket_dispatch, pc_pid_proceso_t* pc_pid_proceso, argumentos_conexion_cpu* data) {
-
+  socket_memoria = conexion_con_memoria(data);
   char* argumentos_str = formatear_argumentos(inst_dec);
   log_info(data->logger, "PID: %d - Ejecutando: %s - %s", pc_pid_proceso->pid, instruccion_a_string(inst_dec->tipo_instruccion), argumentos_str);
   free(argumentos_str);
@@ -195,7 +200,7 @@ bool ejecutar_instruccion(instruccion_t* inst_dec, int socket_memoria, int socke
   bool modificar_pc = true;
   op_code codigo_operacion;
   t_paquete* paquete = NULL;
-  t_syscall inst_kernel;
+  //t_syscall inst_kernel; ESTO NO SE USA MAS
 
   switch (inst_dec->tipo_instruccion) {
     // --------- INSTRUCCIONES NORMALES ---------- // 
@@ -226,12 +231,12 @@ bool ejecutar_instruccion(instruccion_t* inst_dec, int socket_memoria, int socke
       // pid
       agregar_a_paquete(paquete, &(pc_pid_proceso->pid), sizeof(int));
       // largo char
-      int largo = strlen(inst_dec->argumentos[0])+1;
+      int largo = strlen(inst_dec->argumentos[1])+1;
       agregar_a_paquete(paquete, &largo, sizeof(int));
       // dispositivo
-      agregar_a_paquete(paquete, inst_dec->argumentos[0], largo);
+      agregar_a_paquete(paquete, inst_dec->argumentos[1], largo);
       // duracion
-      agregar_a_paquete(paquete, inst_dec->argumentos[1], sizeof(int));
+      agregar_a_paquete(paquete, inst_dec->argumentos[2], sizeof(int));
       enviar_paquete(paquete, socket_dispatch);
 
       eliminar_paquete(paquete);
@@ -243,12 +248,12 @@ bool ejecutar_instruccion(instruccion_t* inst_dec, int socket_memoria, int socke
       paquete = crear_paquete(codigo_operacion);
       agregar_a_paquete(paquete, &(pc_pid_proceso->pid), sizeof(int));
       // largo nombre
-      int largo_proc = strlen(inst_dec->argumentos[0]) + 1;
+      int largo_proc = strlen(inst_dec->argumentos[1]) + 1;
       agregar_a_paquete(paquete, &largo_proc, sizeof(int));
       // nombre proceso
-      agregar_a_paquete(paquete, inst_dec->argumentos[0], largo);
+      agregar_a_paquete(paquete, inst_dec->argumentos[1], largo_proc);
       // tamaño
-      agregar_a_paquete(paquete, inst_dec->argumentos[1], sizeof(int));
+      agregar_a_paquete(paquete, inst_dec->argumentos[2], sizeof(int));
       enviar_paquete(paquete, socket_dispatch);
 
       eliminar_paquete(paquete);
@@ -283,15 +288,19 @@ bool ejecutar_instruccion(instruccion_t* inst_dec, int socket_memoria, int socke
 }
 
 void ejecutar_write(instruccion_t* inst_dec, int socket_memoria, pc_pid_proceso_t* pc_pid_proceso, argumentos_conexion_cpu* data) {
+  socket_memoria = conexion_con_memoria(data);
   int dir_logica = atoi(inst_dec->argumentos[0]);
   char* valor_a_escribir = inst_dec->argumentos[1];
-  int dir_fisica = traducir_direccion_logica(dir_logica, pc_pid_proceso->pid, data, socket_memoria);
+  int tamanioValor = strlen(inst_dec->argumentos[1]) + 1;
+  uint32_t dir_fisica = traducir_direccion_logica(dir_logica, pc_pid_proceso->pid, data, socket_memoria);
 
   // enviar solicitud de escritura
   t_paquete* paquete = crear_paquete(WRITE);
   agregar_a_paquete(paquete, &(pc_pid_proceso->pid), sizeof(int));
-  agregar_a_paquete(paquete, &dir_fisica, sizeof(int));
-  agregar_a_paquete(paquete, valor_a_escribir, strlen(valor_a_escribir) + 1); // +1 para incluir el '\0'
+  agregar_a_paquete(paquete, &dir_fisica, sizeof(uint32_t));
+  agregar_a_paquete(paquete, &tamanioValor, sizeof(int)); // +1 para incluir el '\0'
+  agregar_a_paquete(paquete, valor_a_escribir, tamanioValor); // valor a escribir 
+
   enviar_paquete(paquete, socket_memoria);
 
   // recibir respuesta de memoria
@@ -306,17 +315,19 @@ void ejecutar_write(instruccion_t* inst_dec, int socket_memoria, pc_pid_proceso_
 
   log_info(data->logger, "PID: %d - Acción: WRITE - Dirección física: %d - Valor: %s", pc_pid_proceso->pid, dir_fisica, valor_a_escribir);
   eliminar_paquete(paquete);
+  close(socket_memoria);
 }
 
-void ejecutar_read(instruccion_t* inst_dec, int socket_memoria, pc_pid_proceso_t* pc_pid_proceso, argumentos_conexion_cpu* data) {  
+void ejecutar_read(instruccion_t* inst_dec, int socket_memoria, pc_pid_proceso_t* pc_pid_proceso, argumentos_conexion_cpu* data) {
+  socket_memoria = conexion_con_memoria(data);
   int dir_logica = atoi(inst_dec->argumentos[0]);
   int tamanio = atoi(inst_dec->argumentos[1]);
-  int dir_fisica = traducir_direccion_logica(dir_logica, pc_pid_proceso->pid, data, socket_memoria);
+  uint32_t dir_fisica = traducir_direccion_logica(dir_logica, pc_pid_proceso->pid, data, socket_memoria);
 
   // enviar solicitud de lectura
   t_paquete* paquete = crear_paquete(READ);
   agregar_a_paquete(paquete, &(pc_pid_proceso->pid), sizeof(int));
-  agregar_a_paquete(paquete, &dir_fisica, sizeof(int));
+  agregar_a_paquete(paquete, &dir_fisica, sizeof(uint32_t));
   agregar_a_paquete(paquete, &tamanio, sizeof(int));
   enviar_paquete(paquete, socket_memoria);
 
@@ -339,6 +350,7 @@ void ejecutar_read(instruccion_t* inst_dec, int socket_memoria, pc_pid_proceso_t
   valor_leido[bytes_recibidos] = '\0';
   log_info(data->logger, "PID: %d - Acción: READ - Dirección física: %d - Valor: %s", pc_pid_proceso->pid, dir_fisica, valor_leido);
   eliminar_paquete(paquete);
+  close(socket_memoria);
 }
 
 // FUNCION DECODE
@@ -353,6 +365,11 @@ instruccion_t* decodificar_instruccion(char* instruccion_recibida) {
   int cantArgs = 0;
   char* argumento = strtok(instruccion_a_decodificar, " ");
   while (argumento && (cantArgs < MAX_ARGS + 1)) { // mientras haya argumentos y espacio
+    if(strcmp(argumento, "NOOP") == 0  || strcmp(argumento, "DUMP_MEMORY") == 0 || strcmp(argumento, "EXIT") == 0) {
+      strcpy(vector_instruccion_argumentos[cantArgs], argumento);
+      cantArgs ++;
+      break; 
+    }
     vector_instruccion_argumentos[cantArgs++] = argumento;
     argumento = strtok(NULL, " ");
   }
@@ -373,14 +390,15 @@ instruccion_t* decodificar_instruccion(char* instruccion_recibida) {
 }
 
 op_code instruccion_string_a_enum(char* instruccion_string) {
+  printf("ACA HAY ERROR - OPCODE: %s\n", instruccion_string);
   if (strcmp(instruccion_string, "NOOP") == 0) return NOOP;
   if (strcmp(instruccion_string, "WRITE") == 0) return WRITE;
   if (strcmp(instruccion_string, "READ") == 0) return READ;
   if (strcmp(instruccion_string, "GOTO") == 0) return GOTO;
-  if (strcmp(instruccion_string, "IO_SYS") == 0) return IO_SYS;
-  if (strcmp(instruccion_string, "INIT_PROC_SYS") == 0) return INIT_PROC_SYS;
-  if (strcmp(instruccion_string, "DUMP_MEMORY_SYS") == 0) return DUMP_MEMORY_SYS;
-  if (strcmp(instruccion_string, "EXIT_SYS") == 0) return EXIT_SYS;
+  if (strcmp(instruccion_string, "IO") == 0) return IO_SYS;
+  if (strcmp(instruccion_string, "INIT_PROC") == 0) return INIT_PROC_SYS;
+  if (strcmp(instruccion_string, "DUMP_MEMORY") == 0) return DUMP_MEMORY_SYS;
+  if (strcmp(instruccion_string, "EXIT") == 0) return EXIT_SYS;
   return INVALID_INSTRUCTION;
 }
 
@@ -431,20 +449,20 @@ char* recibir_instruccion_de_memoria(int socket, int pc, int pid) {
   enviar_paquete(paquete_a_enviar, socket);
   eliminar_paquete(paquete_a_enviar);
 
-
-
   t_paquete* paquete_a_recibir = recibir_paquete_generico(socket);
   int tamanioInst;
   int offset = 0;
 
-  memcpy(&tamanioInst, paquete_a_recibir->buffer + offset, sizeof(int));
+  memcpy(&tamanioInst, paquete_a_recibir->buffer->stream + offset, sizeof(int));
   offset += sizeof(int);
-    char* instruccion = malloc(tamanioInst);
+  printf("TAMAÑO RECIBIDO: %d\n", tamanioInst);
+  char* instruccion = malloc(tamanioInst);
   if (!instruccion)
     return NULL;
-  memcpy(instruccion, paquete_a_recibir->buffer + offset, tamanioInst);
+  memcpy(instruccion, paquete_a_recibir->buffer->stream + offset, tamanioInst);
   offset += tamanioInst;
-  
+  printf("la manldita instruccion %s\n", instruccion);
+
   eliminar_paquete(paquete_a_recibir);
 
   return instruccion;
@@ -546,6 +564,7 @@ void inicializar_tlb(int entradas_tlb, char* reemplazo_tlb) {
 }
 
 int traducir_direccion_logica(int direccion_logica, int pid, argumentos_conexion_cpu* data, int socket_memoria){
+  socket_memoria = conexion_con_memoria(data);
   int entradas_tlb = data->config->entradas_tlb;
   int entradas_cache = data->config->entradas_cache;
 
@@ -575,13 +594,15 @@ int traducir_direccion_logica(int direccion_logica, int pid, argumentos_conexion
   }
   
   // Obtener marco desde memoria
-  int marcoMemoria = obtener_marco_de_memoria(nro_pagina, pid, data, socket_memoria);
+  uint32_t marcoMemoria = obtener_marco_de_memoria(nro_pagina, pid, data, socket_memoria);
 
   log_info(data->logger, "PID: %d - OBTENER MARCO - Página: %d - Marco: %d", pid, nro_pagina, marcoMemoria);
   // cargar pagina cache
   cargar_pagina_cache(nro_pagina, data->config->reemplazo_cache, entradas_cache, data, socket_memoria, marcoMemoria, pid);
   // cargar pagina tlb
   cargar_pagina_tlb(nro_pagina, data->config->reemplazo_tlb, entradas_tlb, data, marcoMemoria);
+
+  close(socket_memoria);
 
   return marcoMemoria + desplazamiento; // Retornar dirección física
 }
@@ -658,6 +679,7 @@ int consulta_cache(int nro_pagina, int entradas_cache){
 }
 
 void cargar_pagina_cache(int nro_pagina, char* reemplazo_cache, int entradas_cache, argumentos_conexion_cpu* data, int socket_memoria, int marco_memoria, int pid) {
+  socket_memoria = conexion_con_memoria(data);
   // primero clock
   if (strcmp(reemplazo_cache, "CLOCK") == 0) {
     while (1) {
@@ -683,6 +705,7 @@ void cargar_pagina_cache(int nro_pagina, char* reemplazo_cache, int entradas_cac
       puntero_clock = (puntero_clock + 1) % entradas_cache;
     
     }
+
   } else if(strcmp(reemplazo_cache, "CLOCK-M") == 0) {
     // CLOCK-M: similar a CLOCK pero con manejo de modificaciones
     while (1) {
@@ -710,9 +733,12 @@ void cargar_pagina_cache(int nro_pagina, char* reemplazo_cache, int entradas_cac
   } else {
     log_error(data->logger, "Algoritmo de reemplazo de cache no soportado: %s", reemplazo_cache);
   }
+
+  close(socket_memoria);
 }
 
 void limpiar_cache(int pid, entrada_cache_t* cache, int entradas_cache, int socket_memoria, argumentos_conexion_cpu* data) {
+  socket_memoria = conexion_con_memoria(data);
   for (int i = 0; i < entradas_cache; i++) {
     entrada_cache_t* entrada = &CACHE[i];
     if (entrada->modificado) {
@@ -736,7 +762,8 @@ void enviar_pagina_a_memoria(int pagina, int marco, int socket_memoria){
 }
 
 
-int obtener_marco_de_memoria(int nro_pagina, int pid, argumentos_conexion_cpu* data, int socket_memoria){
+uint32_t obtener_marco_de_memoria(int nro_pagina, int pid, argumentos_conexion_cpu* data, int socket_memoria){
+  socket_memoria = conexion_con_memoria(data);
   int pagina_nivel_1 = ((int)(nro_pagina / pow(entradas_tabla, niveles - 1))) % entradas_tabla;
   int pagina_nivel_2 = ((int)(nro_pagina / pow(entradas_tabla, niveles - 2))) % entradas_tabla;
   int pagina_nivel_3 = ((int)(nro_pagina / pow(entradas_tabla, niveles - 3))) % entradas_tabla;
@@ -748,12 +775,12 @@ int obtener_marco_de_memoria(int nro_pagina, int pid, argumentos_conexion_cpu* d
   solicitud.pagina_nivel_2 = pagina_nivel_2;
   solicitud.pagina_nivel_3 = pagina_nivel_3;
 
-  t_paquete* paquete = crear_paquete(SOLICITUD_MARCO_MEMORIA);
+  t_paquete* paquete = crear_paquete(WRITE);
   agregar_a_paquete(paquete, &solicitud, sizeof(solicitud_marco_memoria_t));
   enviar_paquete(paquete, socket_memoria);
 
-  int dir_fisica = 0;
-  if(recv(socket_memoria, &dir_fisica, sizeof(int), MSG_WAITALL) <= 0) {
+  uint32_t dir_fisica = 0;
+  if(recv(socket_memoria, &dir_fisica, sizeof(uint32_t), MSG_WAITALL) <= 0) {
     log_error(data->logger, "Error al recibir marco de memoria");
     return -1; // Error al recibir marco
   }

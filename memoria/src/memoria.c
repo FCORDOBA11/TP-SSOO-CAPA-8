@@ -514,9 +514,10 @@ void manejo_desuspender_proc(int socket_cliente, t_log* logger, t_paquete* paque
 void manejo_pedir_instruccion(int socket_cliente, t_log* logger, t_paquete* paquete){
   int pid, pc;
   int offset = 0;
-  memcpy(&pid, paquete->buffer->stream + offset, sizeof(int));
-  offset += sizeof(int);
+  
   memcpy(&pc, paquete->buffer->stream + offset, sizeof(int));
+  offset += sizeof(int);
+  memcpy(&pid, paquete->buffer->stream + offset, sizeof(int));
   offset += sizeof(int);
 
   proceso_mem* proc = buscar_proceso_por_pid(pid);
@@ -535,11 +536,14 @@ void manejo_pedir_instruccion(int socket_cliente, t_log* logger, t_paquete* paqu
   }
 
   char* instruccion = proc->instrucciones[pc];
+  printf("QUE INSTRUCCION ENVIA: %s", instruccion);
   int tamInstruccion = strlen(instruccion) + 1;
   t_paquete* paqueteEnviado = crear_paquete(OP_PEDIR_INSTRUCCION);
   agregar_a_paquete(paqueteEnviado, &tamInstruccion, sizeof(int));
-  agregar_a_paquete(paqueteEnviado, &instruccion, strlen(instruccion) + 1);
-  
+  log_error(logger,"tamanio %d",tamInstruccion);
+
+  agregar_a_paquete(paqueteEnviado, instruccion, tamInstruccion); // 
+  log_error(logger,"instruccioncita %s", instruccion);
   enviar_paquete(paqueteEnviado, socket_cliente);
   eliminar_paquete(paqueteEnviado);
 

@@ -10,7 +10,7 @@
 
 // CACHE
 typedef struct{
-  int dir_fisica;
+  uint32_t dir_fisica;
   int pid;
   int pagina;
   int marco;
@@ -113,7 +113,7 @@ bool ejecutar_instruccion(instruccion_t* inst_dec, int socket_memoria, int socke
 void ejecutar_write(instruccion_t* inst_dec, int socket_memoria, pc_pid_proceso_t* pc_pid_proceso, argumentos_conexion_cpu* data);
 void ejecutar_read(instruccion_t* inst_dec, int socket_memoria, pc_pid_proceso_t* pc_pid_proceso, argumentos_conexion_cpu* data);
 int traducir_direccion_logica(int direccion_logica, int pid, argumentos_conexion_cpu* data, int socket_memoria);
-int obtener_marco_de_memoria(int nro_pagina, int pid, argumentos_conexion_cpu* data, int socket_memoria);
+uint32_t obtener_marco_de_memoria(int nro_pagina, int pid, argumentos_conexion_cpu* data, int socket_memoria);
 
 // tlb, cache
 void inicializar_tlb(int entradas_tlb, char* reemplazo_tlb);

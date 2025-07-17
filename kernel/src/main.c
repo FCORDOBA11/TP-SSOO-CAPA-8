@@ -12,11 +12,10 @@
 #include <netdb.h>
 extern sem_t sem_largo_plazo;
 extern sem_t sem_corto_plazo;
-extern sem_t proceso_creado;
 extern pthread_mutex_t mutex_exec[5]; 
-cpu_t* verctor_de_cpus[5];
 pthread_t conexions_cpus;
-
+extern t_list* lista_cpus;
+extern pcb_t** procesos_en_ejecucion;
 // int conectar(char* ip, int puerto);
 void* conectarconmemoria(void* args);
 void* crear_hilo_modulo_io(void* arg);
@@ -49,6 +48,7 @@ int main(int argc, char* argv[]) {
     //cola_io = list_create(); 
     cola_susp_ready = list_create();
     dispositivos_io = list_create();
+    lista_cpus = list_create();
 
     
     //inicializar mutex
@@ -64,14 +64,11 @@ int main(int argc, char* argv[]) {
     pthread_mutex_init(&mutex_cola_bloqueados, NULL);
     pthread_mutex_init(&mutex_creacion_de_p, NULL);
 
-    for(int i =0; i< 5; i++){
-        pthread_mutex_init(&mutex_exec[i], NULL);
-    }
+    
 
     //inicializar semaforos
     sem_init(&sem_corto_plazo, 0, 0);
     sem_init(&sem_largo_plazo, 0,1);
-    sem_init(&proceso_creado,0,-1);
 
     //crear hilos de planificacion
     
@@ -114,9 +111,10 @@ int main(int argc, char* argv[]) {
     printf("Hilos de conexión creados y esperando conexiones...\n");
     /* pthread_join(hilo_memoria,NULL); */
     /*pthread_join(hilo_interrupt,NULL);
+    
     pthread_join(hilo_dispatch,NULL);*/
     pthread_join(hilo_IO,NULL);
-
+    free(procesos_en_ejecucion);
     
     config_destroy(kernel_config);
     log_destroy(kernel_log);
@@ -206,9 +204,8 @@ int id=1;
         }
         cpu_a_cargar->id = id;
         cpu_a_cargar->ocupado = false;
-        verctor_de_cpus[id-1]= cpu_a_cargar;
-        id++;
-        
+        list_add(lista_cpus,cpu_a_cargar );
+        id++;        
     }
 }
 

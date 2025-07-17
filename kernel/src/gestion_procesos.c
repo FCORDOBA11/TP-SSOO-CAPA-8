@@ -3,13 +3,13 @@
 #include <stdio.h>
 #include <kernel.h>
 #include "../../utils/src/utils/manejo_pcb.h"
-
+extern t_list* lista_cpus;
 int pid_actual = 0;
 extern char* ALGORITMO_CORTO_PLAZO;
-extern cpu_t* verctor_de_cpus[5];
-pcb_t* procesos_en_ejecucion[5] = {NULL};
-extern int ESTIMACION_INICIAL;
+extern t_list* lista_cpus;
+extern pcb_t** procesos_en_ejecucion;
 
+extern int ESTIMACION_INICIAL;
 
 pcb_t* crear_pcb(int tamanio,char* nombre_archivo) {
     pcb_t* nuevo_proceso = malloc(sizeof(pcb_t));
@@ -96,8 +96,6 @@ void cambiar_estado(pcb_t* pcb, estado_proceso nuevo_estado) {
 
         case EXEC:
             // No se encola en EXEC porque se está ejecutando, se gestiona por CPU
-            procesos_en_ejecucion[3] = pcb;
-            //MIRAR ESTOOOOOOOO
             break;
     }
     
@@ -123,7 +121,21 @@ bool finalizar_proceso(int pid) {
 
     return respuesta == 1;
 }
-void* loguear_metricas_estado(pcb_t*) {
+
+void* loguear_metricas_estado(pcb_t* pcb) {
+    log_info(kernel_log,
+        "## %d - Métricas de estado: NEW (%d) (%ld), READY (%d) (%ld), "
+        "BLOCKED (%d) (%ld), EXEC (%d) (%ld), SUSP_BLOKED (%d) (%ld), "
+        "SUSP_READY (%d) (%ld), EXIT (%d) (%ld)",
+        pcb->pid,
+        pcb->me[0], temporal_gettime(pcb->mt[0]),
+        pcb->me[1], temporal_gettime(pcb->mt[1]),
+        pcb->me[2], temporal_gettime(pcb->mt[2]),
+        pcb->me[3], temporal_gettime(pcb->mt[3]),
+        pcb->me[4], temporal_gettime(pcb->mt[4]),
+        pcb->me[5], temporal_gettime(pcb->mt[5]),
+        pcb->me[6], temporal_gettime(pcb->mt[6])
+    );
     return NULL;
 }
 
@@ -134,8 +146,9 @@ void evaluar_posible_desalojo(pcb_t* nuevo_pcb) {
 
     int cpu_elegida = -1;
     double estimacion_mayor = -1;
-
-    for (int i = 0; i < 5; i++) {
+    int socket_interrupt_cpu;
+    int tam = list_size(lista_cpus);
+    for (int i = 0; i < tam; i++) {
         pthread_mutex_lock(&mutex_exec[i]);
         pcb_t* ejecutando = procesos_en_ejecucion[i];
         ejecutando->estimacion -= temporal_gettime(ejecutando->mt[EXEC]);
@@ -155,7 +168,9 @@ void evaluar_posible_desalojo(pcb_t* nuevo_pcb) {
     if (cpu_elegida != -1 && nuevo_pcb->estimacion < estimacion_mayor) {
         log_info(kernel_log, "** Desalojo inteligente: (%f) < (%f), interrumpiendo CPU %d",
         nuevo_pcb->estimacion, estimacion_mayor, cpu_elegida);
-        enviar_interrupcion_a_cpu(verctor_de_cpus[cpu_elegida]->sock_interr);
+        cpu_t* cpu = list_get(lista_cpus, cpu_elegida);
+        socket_interrupt_cpu = cpu->sock_interr;
+        enviar_interrupcion_a_cpu(socket_interrupt_cpu);
     }
 }
 
@@ -167,12 +182,15 @@ void enviar_interrupcion_a_cpu(int socket_interrupt) {
 
     // Busca el proceso en ejecución en esa CPU
     int pid_a_interrumpir = -1;
-    for (int i = 0; i < 5; i++) {
-        if (verctor_de_cpus[i]->sock_interr == socket_interrupt && procesos_en_ejecucion[i] != NULL) {
+
+    for(int i=0; i < list_size(lista_cpus); i++) {
+        cpu_t* cpu = list_get(lista_cpus, i);
+        if(cpu->sock_interr == socket_interrupt && procesos_en_ejecucion[i] != NULL) {
             pid_a_interrumpir = procesos_en_ejecucion[i]->pid;
             break;
         }
     }
+
     if (pid_a_interrumpir == -1) {
         log_warning(kernel_log, "No se encontró proceso en ejecución para interrumpir en el socket %d", socket_interrupt);
         return;
@@ -192,6 +210,10 @@ void enviar_interrupcion_a_cpu(int socket_interrupt) {
 
 void recibir_interrupcion_y_actualizar_pcb(int socket) {
     t_paquete* paquete = recibir_paquete_generico(socket);
+    if(!(paquete->codigo_operacion == INTERRUPCION)) {
+        
+        return;
+    }
     int offset = 0, pid, pc;
     memcpy(&pid, paquete->buffer->stream + offset, sizeof(int));
     offset += sizeof(int);
@@ -204,4 +226,10 @@ void recibir_interrupcion_y_actualizar_pcb(int socket) {
         cambiar_estado(pcb, READY);
         // Agregar a cola ready, etc
     }
+}
+
+bool cpu_tiene_socket(void* elem) {
+    cpu_t* cpu = (cpu_t*) elem;
+    int socket_buscado;
+    return cpu->sock_interr == socket_buscado;
 }

@@ -28,6 +28,7 @@ t_list* cola_blocked;
 t_list* cola_exit;
 t_list* cola_io;
 t_list* dispositivos_io;
+t_list* lista_cpus;
 
 pthread_mutex_t mutex_cola_new;
 pthread_mutex_t mutex_cola_ready;
@@ -46,7 +47,6 @@ pthread_mutex_t mutex_creacion_de_p;
 
 sem_t sem_largo_plazo;
 sem_t sem_corto_plazo;
-sem_t proceso_creado;
 t_log* kernel_log;
 
 t_log* inicializar_kernel_log(void){

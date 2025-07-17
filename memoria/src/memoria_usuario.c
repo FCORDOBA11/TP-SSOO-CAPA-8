@@ -80,7 +80,7 @@ void manejo_escribir_memoria(int socket_cliente, t_log* logger, t_paquete* paque
     offset += sizeof(uint32_t);
     memcpy(&tamanio, paquete->buffer->stream + offset, sizeof(int));
     offset += sizeof(int);
-
+    
     proceso_mem* proc = buscar_proceso_por_pid(pid);
     if(!proc){
         int fail = -1;
