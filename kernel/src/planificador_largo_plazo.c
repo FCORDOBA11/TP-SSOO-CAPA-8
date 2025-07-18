@@ -47,6 +47,9 @@ void esperar_inicio_planificacion() {
 
 bool solicitar_inicio_proceso_memoria(char * nombre, int pid, int tamanio) {
     int socket_memoria = crear_conexion(kernel_log, IP_MEMORIA, PUERTO_MEMORIA);
+    op_code codigo=KERNEL;
+    send(socket_memoria,&codigo,sizeof(op_code),0);
+
     int tamanio_nombre = strlen(nombre)+1;
     t_paquete* paquete = crear_paquete(INIT_PROC_SYS);
     agregar_a_paquete(paquete, &pid, sizeof(int));
@@ -56,17 +59,19 @@ bool solicitar_inicio_proceso_memoria(char * nombre, int pid, int tamanio) {
     enviar_paquete(paquete,socket_memoria);
     
 
-    int respuesta = 0;
+    int respuesta = 1;
     recv(socket_memoria, &respuesta, sizeof(int), MSG_WAITALL);
     log_info(kernel_log,"pase la respuesta de memoria %d", respuesta);
     eliminar_paquete(paquete);
     close(socket_memoria);
 
-    return respuesta == 1;
+    return respuesta == 0;
 }
 bool solicitar_desuspencion_proceso_memoria( int pid) {
     int socket_memoria = crear_conexion(kernel_log, IP_MEMORIA, PUERTO_MEMORIA);
-  
+    op_code codigo=KERNEL;
+    send(socket_memoria,&codigo,sizeof(op_code),0);
+
     t_paquete* paquete = crear_paquete(DESUSPEND_PROC);
     agregar_a_paquete(paquete, &pid, sizeof(int));
     enviar_paquete(paquete,socket_memoria);
@@ -82,7 +87,8 @@ bool solicitar_desuspencion_proceso_memoria( int pid) {
 }
 bool solicitar_supencion_proceso_memoria(int pid) {
     int socket_memoria = crear_conexion(kernel_log, IP_MEMORIA, PUERTO_MEMORIA);
-
+    op_code codigo=KERNEL;
+    send(socket_memoria,&codigo,sizeof(op_code),0);
     t_paquete* paquete = crear_paquete(SUSPEND_PROC);
     agregar_a_paquete(paquete, &pid, sizeof(int));
     enviar_paquete(paquete, socket_memoria);
@@ -148,7 +154,7 @@ void* planificador_largo_plazo(void* _) {
             int i = 0;
             while (i < list_size(cola_new)) {
                 pcb_t* pcb = list_get(cola_new, i);
-                if (solicitar_inicio_proceso_memoria(pcb->nombre_archivo,pcb->pid, pcb->tamanio)|| true) {
+                if (solicitar_inicio_proceso_memoria(pcb->nombre_archivo,pcb->pid, pcb->tamanio)) {
                     list_remove(cola_new, i);
                     cambiar_estado(pcb, READY);
                     sem_post(&sem_corto_plazo);
@@ -167,12 +173,13 @@ void* planificador_largo_plazo(void* _) {
 }
 
 void* mediano_plazo(pcb_t* pcb){
-    sleep(TIEMPO_SUSPENSION);
-    if(pcb->estado==BLOCKED){
+    usleep(TIEMPO_SUSPENSION*1000);
+    pcb_t* pcb_actualizado=buscar_pcb_por_pid(pcb->pid);
+    if(pcb_actualizado->estado==BLOCKED&&pcb_actualizado->me[EXEC]==pcb->me[EXEC]){
         cambiar_estado(pcb,SUSP_BLOKED);
         solicitar_supencion_proceso_memoria(pcb->pid);
         sem_post(&sem_largo_plazo);
     }
-
+    //recibir_paquete_generico();
     return NULL;
 }

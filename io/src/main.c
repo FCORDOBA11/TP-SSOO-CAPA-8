@@ -56,7 +56,7 @@ int main(int argc, char* argv[]) {
             log_info(io_log, "Recibida petición IO: PID=%d, Duración=%d ms", pid, duracion);
 
             // Simular operación de IO
-            usleep(duracion * 1000); // duracion en milisegundos
+            usleep(duracion*1000); // duracion en milisegundos
 
             // Avisar al Kernel que terminó la IO
             t_paquete* fin_paquete = crear_paquete(FIN_IO);

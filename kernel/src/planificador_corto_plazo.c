@@ -58,7 +58,7 @@ void* planificador_corto_plazo(void* args) {
         
         //Enviar PCB a la CPU 
         cpu_t* cpu =list_get(lista_cpus,cpu_id);
-        enviar_pcb_a_cpu(pcb, cpu->sock_interr); //CAMBIAR A LISTA DE CPUS
+        enviar_pcb_a_cpu(pcb, cpu->sock_disp); //CAMBIAR A LISTA DE CPUS
 
 
         //Esperar respuesta de la CPU (manejo de syscalls en manejo_syscalls.c)
@@ -99,7 +99,7 @@ int obtener_id_cpu_libre(void) {
     for (int i = 0; i < tam; i++) {
         cpu_t* cpu = (cpu_t*) list_get(lista_cpus, i);
         if (!cpu->ocupado) {
-            return cpu->id;
+            return cpu->id-1;
         }
     }
     return -1; // No hay CPU libre

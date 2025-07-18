@@ -86,6 +86,7 @@ int main(int argc, char* argv[]) {
     /* pthread_t hilo_memoria;
     pthread_create(&hilo_memoria,NULL, conectarconmemoria, argumentos_memoria); */
     crear_pcb(tamanio_proceso,nombre_proceso);
+    
     pthread_t hilo_planificador_corto;
     pthread_create(&hilo_planificador_corto, NULL, planificador_corto_plazo, NULL);
     pthread_t hilo_planificador_largo;
@@ -148,14 +149,13 @@ void* crear_hilo_modulo_io(void* arg){
     dispositivo_io->nombre = malloc(size_nombre);
     memcpy(dispositivo_io->nombre, paquete->buffer->stream + offset, size_nombre);
     offset += size_nombre;
-    dispositivo_io->socket_io=cocket_psota;
     dispositivo_io->nombre[size_nombre - 1] = '\0';
 
     log_info(kernel_log,"se cargo %d discpositivo %s y  %d",size_nombre,dispositivo_io->nombre,dispositivo_io->socket_io);
 
     dispositivo_io->cola_bloqueados = list_create();
     dispositivo_io->ocupado = false;
-    dispositivo_io->socket_io = socket_modulo;
+    dispositivo_io->socket_io=cocket_psota;
 
     //zona critica
     pthread_mutex_lock(&mutex_dispositivos_io);

@@ -84,9 +84,16 @@ t_paquete* recibir_paquete_generico(int socket_cliente) {
     op_code codigo_op;
     int size;
 
-    if (recv(socket_cliente, &codigo_op, sizeof(op_code), MSG_WAITALL) <= 0) return NULL;
-    if (recv(socket_cliente, &size, sizeof(int), MSG_WAITALL) <= 0) return NULL;
+    printf("Recibiendo paquete del socket %d...\n", socket_cliente);
 
+    if (recv(socket_cliente, &codigo_op, sizeof(op_code), MSG_WAITALL) <= 0) {
+        printf("Error al recibir codigo de operacion del socket %d\n", socket_cliente);   
+        return NULL;
+    }
+    if (recv(socket_cliente, &size, sizeof(int), MSG_WAITALL) <= 0) {
+        printf("Error al recibir size del socket %d\n", socket_cliente);
+        return NULL;
+    }
     void* buffer = malloc(size);
     if (recv(socket_cliente, buffer, size, MSG_WAITALL) <= 0) {
         free(buffer);

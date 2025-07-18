@@ -7,7 +7,7 @@
       "type": "cppdbg",
       "request": "launch",
       "program": "${workspaceFolder}/bin/${workspaceFolderBasename}",
-      "args": ["MEMORIA_BASE","500"],
+      "args": ["PLANI_CP_FIN_LARGO","256"],
       "stopAtEntry": false,
       "cwd": "${workspaceFolder}",
       "environment": [],

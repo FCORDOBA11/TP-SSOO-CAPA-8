@@ -38,7 +38,9 @@ typedef enum {
     PAGINA_CACHE_ACTUALIZADA,
     SOLICITUD_MARCO_MEMORIA,
     INTERRUPCION,
-    DESUSPEND_PROC
+    DESUSPEND_PROC,
+    CPU,
+    KERNEL
 } op_code;
 typedef struct {
     op_code codigo_operacion;

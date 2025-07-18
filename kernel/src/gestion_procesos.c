@@ -68,13 +68,15 @@ void cambiar_estado(pcb_t* pcb, estado_proceso nuevo_estado) {
             pthread_mutex_unlock(&mutex_cola_ready);
 
             evaluar_posible_desalojo(pcb);
-
+            
             break;
 
         case BLOCKED:
             pthread_mutex_lock(&mutex_cola_blocked);
             list_add(cola_blocked, pcb);
             pthread_mutex_unlock(&mutex_cola_blocked);
+            pthread_t hilo_mediano;
+            pthread_create(&hilo_mediano, NULL, mediano_plazo,&pcb);
             break;
 
         case SUSP_READY:
@@ -92,9 +94,13 @@ void cambiar_estado(pcb_t* pcb, estado_proceso nuevo_estado) {
             pthread_mutex_lock(&mutex_cola_exit);
             list_add(cola_exit, pcb);
             pthread_mutex_unlock(&mutex_cola_exit);
+            loguear_metricas_estado(pcb);
             break;
 
         case EXEC:
+            pthread_mutex_lock(&mutex_cola_exec);
+            list_add(cola_exec, pcb);
+            pthread_mutex_unlock(&mutex_cola_exec);
             // No se encola en EXEC porque se está ejecutando, se gestiona por CPU
             break;
     }

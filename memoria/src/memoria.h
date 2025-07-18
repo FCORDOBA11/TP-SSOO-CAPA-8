@@ -26,6 +26,7 @@
 typedef struct{
   int socket_cliente;
   t_log* logger;
+  op_code codigo_operacion;
 } argumentos_servidor_memoria;
 
 typedef struct{
@@ -65,7 +66,7 @@ void destruir_estructuras(void);
 
 void servidor_multihilo (int puerto, t_log* logger);
 void* hilo_cliente (void* arg);
-void atender_peticion(int socket_cliente, t_log* logger);
+int atender_peticion(int socket_cliente, t_log* logger);
 char** cargar_instrucciones(char* nombreProc, int* cantidad, t_log* logger);
 
 int reservar_marcos_para_proceso(int cantidad_paginas, int* marcos_asignados);

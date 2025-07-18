@@ -56,6 +56,7 @@ typedef struct {
 
 typedef struct {
     int pid;
+    int pc;
     op_code tipo;
 
     // Parámetros opcionales según la syscall
@@ -121,7 +122,7 @@ void io_encolar_proceso(char* nombre, pcb_t* pcb, int duracion);
 pcb_t* buscar_pcb_por_pid(int pid);
 t_syscall* recibir_syscall(int socket_cpu);
 void remover_pcb_de_colas(pcb_t* pcb);
-void manejar_solicitud_io(int pid, char* dispositivo, int duracion, int socket_io);
+void manejar_solicitud_io(int pid,int pc, char* dispositivo, int duracion, int socket_io);
 bool finalizar_proceso(int pid);
 pcb_t* crear_pcb(int tamanio,char* nombre);
 void destruir_syscall(t_syscall* syscall);

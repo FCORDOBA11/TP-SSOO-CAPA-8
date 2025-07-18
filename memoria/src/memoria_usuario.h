@@ -5,9 +5,17 @@
 #include <string.h>
 #include "memoria.h"
 
+typedef struct{
+  int pid;
+  int pagina_nivel_1;
+  int pagina_nivel_2;
+  int pagina_nivel_3;
+} solicitud_marco_memoria_t;
+
 proceso_mem* buscar_proceso_por_pid(int pid);
 void manejo_leer_memoria(int socket_cliente, t_log* logger, t_paquete* paquete);
 void manejo_escribir_memoria(int socket_cliente, t_log* logger, t_paquete* paquete);
 void manejo_memory_dump(int socket_cliente, t_log* logger, t_paquete* paquete);
+void manejo_solicitud_marco(int socket_cliente, t_log* logger, t_paquete* paquete);
 
 #endif

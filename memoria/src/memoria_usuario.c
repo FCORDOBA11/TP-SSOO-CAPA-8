@@ -89,7 +89,7 @@ void manejo_escribir_memoria(int socket_cliente, t_log* logger, t_paquete* paque
         return;
     }
 
-    if(tamanio <= 0){
+    if(tamanio < 0){
         int fail = -2;
         send(socket_cliente, &fail, sizeof(int), 0);
         log_error(logger, "Tamanio de acceso invalido para PID %d: %d", proc->pid, tamanio);
@@ -168,4 +168,94 @@ void manejo_memory_dump(int socket_cliente, t_log* logger, t_paquete* paquete){
     send(socket_cliente, &ok, sizeof(int), 0);
     log_info(logger, "## PID: %d - Memory Dump solicitado", pid);
 
+}
+
+//Atiende una solicitud de marco de memoria desde CPU para traducir direcciones
+void manejo_solicitud_marco(int socket_cliente, t_log* logger, t_paquete* paquete){
+    solicitud_marco_memoria_t solicitud;
+    
+    // Deserializar la solicitud del paquete
+    memcpy(&solicitud, paquete->buffer->stream, sizeof(solicitud_marco_memoria_t));
+    
+    log_info(logger, "## Inicio traducción de dirección - PID: %d - Índices: [%d,%d,%d]", 
+             solicitud.pid, solicitud.pagina_nivel_1, solicitud.pagina_nivel_2, solicitud.pagina_nivel_3);
+    
+    // Buscar el proceso por PID
+    proceso_mem* proc = buscar_proceso_por_pid(solicitud.pid);
+    if(!proc){
+        uint32_t error = 0xFFFFFFFF; // Valor de error
+        send(socket_cliente, &error, sizeof(uint32_t), 0);
+        log_error(logger, "No se encontró el proceso PID %d para solicitud de marco", solicitud.pid);
+        return;
+    }
+    
+    // Navegar directamente por la estructura multinivel usando los índices
+    tabla_paginas* tabla_actual = proc->tabla_principal;
+    if (!tabla_actual) {
+        uint32_t error = 0xFFFFFFFF;
+        send(socket_cliente, &error, sizeof(uint32_t), 0);
+        log_error(logger, "Tabla principal es NULL para PID %d", solicitud.pid);
+        return;
+    }
+    
+    // Array con los índices en el orden correcto
+    int indices[3] = {solicitud.pagina_nivel_1, solicitud.pagina_nivel_2, solicitud.pagina_nivel_3};
+    
+    // Navegar por cada nivel
+    for (int nivel = 0; nivel < CANTIDAD_NIVELES; nivel++) {
+        int indice = indices[nivel];
+        
+        // Validación de índice en rango
+        if (indice < 0 || indice >= ENTRADAS_POR_TABLA) {
+            uint32_t error = 0xFFFFFFFF;
+            send(socket_cliente, &error, sizeof(uint32_t), 0);
+            log_error(logger, "Índice fuera de rango en nivel %d: %d para PID %d", nivel, indice, solicitud.pid);
+            return;
+        }
+        
+        // Validación de existencia
+        if (!tabla_actual->entradas[indice]) {
+            uint32_t error = 0xFFFFFFFF;
+            send(socket_cliente, &error, sizeof(uint32_t), 0);
+            log_error(logger, "Entrada NULL en nivel %d, índice %d para PID %d", nivel, indice, solicitud.pid);
+            return;
+        }
+        
+        usleep(RETARDO_MEMORIA * 1000); // Convertir de ms a microsegundos
+        
+        inc_lecturas_memoria(proc->metricas);
+        
+        log_info(logger, "## Acceso Tabla Nivel %d - PID: %d - Índice: %d - Retardo: %dms", 
+                 nivel, solicitud.pid, indice, RETARDO_MEMORIA);
+        
+        // Si es nivel final, la entrada es entrada_tabla_pag*
+        if (nivel == CANTIDAD_NIVELES - 1) {
+            entrada_tabla_pag* entrada = (entrada_tabla_pag*)tabla_actual->entradas[indice];
+            if (!entrada->presente) {
+                uint32_t error = 0xFFFFFFFF;
+                send(socket_cliente, &error, sizeof(uint32_t), 0);
+                log_error(logger, "Página no presente en memoria para PID %d (índices: %d,%d,%d)", 
+                         solicitud.pid, solicitud.pagina_nivel_1, solicitud.pagina_nivel_2, solicitud.pagina_nivel_3);
+                return;
+            }
+            
+            // Calcular la dirección física del marco
+            uint32_t direccion_fisica = entrada->frame * TAM_PAGINA;
+            
+            // Enviar la dirección física del marco a CPU
+            send(socket_cliente, &direccion_fisica, sizeof(uint32_t), 0);
+            
+            log_info(logger, "## Traducción completada - PID: %d - Niveles accedidos: %d - Marco: %d - Dir. Física: %d", 
+                     solicitud.pid, CANTIDAD_NIVELES, entrada->frame, direccion_fisica);
+            return;
+        } else {
+            // No es nivel final, la entrada es tabla_paginas*
+            tabla_actual = (tabla_paginas*)tabla_actual->entradas[indice];
+        }
+    }
+    
+    // Si llegamos aquí, hubo un error
+    uint32_t error = 0xFFFFFFFF;
+    send(socket_cliente, &error, sizeof(uint32_t), 0);
+    log_error(logger, "Error navegando estructura multinivel para PID %d", solicitud.pid);
 }

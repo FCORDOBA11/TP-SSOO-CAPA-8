@@ -109,12 +109,19 @@ void* hilo_cliente(void* arg){
   argumentos_servidor_memoria* datos = (argumentos_servidor_memoria*) arg;
   int socket_cliente = datos->socket_cliente;
   t_log* logger = datos->logger;
+  op_code codigo_operacion = datos->codigo_operacion;
   free(datos);
-  log_info(logger, "se creo el hilo cliente jijijijja");
-  while (1){
+  
+  log_info(logger, "Se creó el hilo cliente para el socket %d", socket_cliente);
+  
+  if(codigo_operacion == KERNEL){
+    // Conexión efímera: una petición por conexión
     atender_peticion(socket_cliente, logger);
-    break;
+  } else if (codigo_operacion == CPU){
+    // Conexión persistente: múltiples peticiones por conexión
+    while(atender_peticion(socket_cliente, logger));
   }
+
   close (socket_cliente);
   return NULL;
 }
@@ -134,15 +141,26 @@ void servidor_multihilo(int puerto, t_log* logger){
 
   while (1){
     int socket_cliente = accept(server_fd, NULL, NULL);
-    if (socket_cliente == -1){
+    if (socket_cliente == -1){ //tear down
       log_error(logger, "Error en accept()");
       continue;
     }
-    log_info(logger, "## Kernel Conectado - FD del socket: %d", socket_cliente);
 
     argumentos_servidor_memoria* datos = malloc(sizeof(argumentos_servidor_memoria));
     datos->socket_cliente = socket_cliente;
     datos->logger = logger;
+    recv(socket_cliente, &datos->codigo_operacion, sizeof(op_code), 0);
+    
+    if(datos->codigo_operacion == KERNEL){
+      log_info(logger, "## Kernel Conectado - FD del socket: %d", socket_cliente);
+    } else if (datos->codigo_operacion == CPU){
+      log_info(logger, "## CPU Conectado - FD del socket: %d", socket_cliente);
+    } else { //tear down
+      log_error(logger, "Operación desconocida: %d", datos->codigo_operacion);
+      free(datos);
+      close(socket_cliente);
+      continue;
+    }
 
     pthread_t hilo;
     pthread_create(&hilo, NULL, hilo_cliente, datos);
@@ -540,10 +558,10 @@ void manejo_pedir_instruccion(int socket_cliente, t_log* logger, t_paquete* paqu
   int tamInstruccion = strlen(instruccion) + 1;
   t_paquete* paqueteEnviado = crear_paquete(OP_PEDIR_INSTRUCCION);
   agregar_a_paquete(paqueteEnviado, &tamInstruccion, sizeof(int));
-  log_error(logger,"tamanio %d",tamInstruccion);
+  log_info(logger,"Tamanio de instruccion: %d",tamInstruccion);
 
   agregar_a_paquete(paqueteEnviado, instruccion, tamInstruccion); // 
-  log_error(logger,"instruccioncita %s", instruccion);
+  log_info(logger,"La instruccion en cuestion es: %s", instruccion);
   enviar_paquete(paqueteEnviado, socket_cliente);
   eliminar_paquete(paqueteEnviado);
 
@@ -607,21 +625,26 @@ void manejo_finalizar_proc (int socket_cliente, t_log* logger, t_paquete* paquet
 }
 
 //Atiende una peticion recibida por el socket con el switch case dependiendo de lo que se pida
-void atender_peticion(int socket_cliente, t_log* logger) {
+int atender_peticion(int socket_cliente, t_log* logger) {
   t_paquete* paqueteRecibido = recibir_paquete_generico(socket_cliente);
 
+  if(!paqueteRecibido) { //tear down
+   log_info(logger, "No se recibieron mas paquetes de %d", socket_cliente);
+   return 0;
+  }
+  log_info(logger,"%d",paqueteRecibido->codigo_operacion);
   switch (paqueteRecibido->codigo_operacion) {
     case INIT_PROC_SYS:
       manejo_init_proc(socket_cliente, logger, paqueteRecibido);
+      break;
+    case OP_PEDIR_INSTRUCCION:
+      manejo_pedir_instruccion(socket_cliente, logger, paqueteRecibido);
       break;
     case SUSPEND_PROC:
       manejo_suspender_proc(socket_cliente, logger, paqueteRecibido);
       break;
     case DESUSPEND_PROC:
       manejo_desuspender_proc(socket_cliente, logger, paqueteRecibido);
-      break;
-    case OP_PEDIR_INSTRUCCION:
-      manejo_pedir_instruccion(socket_cliente, logger, paqueteRecibido);
       break;
     case READ:
       manejo_leer_memoria(socket_cliente, logger, paqueteRecibido);
@@ -635,11 +658,15 @@ void atender_peticion(int socket_cliente, t_log* logger) {
     case FIN_PROC_SYS:
       manejo_finalizar_proc(socket_cliente, logger, paqueteRecibido);
       break;
+    case SOLICITUD_MARCO_MEMORIA:
+      manejo_solicitud_marco(socket_cliente, logger, paqueteRecibido);
+      break;
     default:
       log_error(logger, "Código de operación desconocido: %d", paqueteRecibido->codigo_operacion);
     }
     
     eliminar_paquete(paqueteRecibido);
+    return 1;
 }
 
 /*MODUS OPERANDI
@@ -651,4 +678,13 @@ OP_LEER_MEMORIA 5
 OP_ESCRIBIR_MEMORIA 6
 OP_MEMORY_DUMP 7
 OP_FINALIZAR_PROC 8
+*/
+
+/*
+marginalizar conexiones segun OP_CODE = KERNEL, CPU
+if(KERNEL){
+atender_peticion();
+break;
+} else if (CPU){
+atender_peticion();}
 */

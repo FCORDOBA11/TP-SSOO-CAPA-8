@@ -9,6 +9,7 @@ void* atender_syscall(t_syscall* syscall) {
 
     switch (syscall->tipo) {
         case INIT_PROC_SYS:
+            log_info(kernel_log, "pcb se crea con el nombre %s",syscall->nombre_archivo );
             pcb_t* pcb = crear_pcb( syscall->tamanio,syscall->nombre_archivo);
             cambiar_estado(pcb, NEW);
             sem_post(&sem_largo_plazo);
@@ -29,7 +30,14 @@ void* atender_syscall(t_syscall* syscall) {
         case IO_SYS:
             // Manejar la solicitud de IO
             dispositivo_io_t* dispositivo = buscar_dispositivo_io_por_nombre(dispositivos_io, syscall->dispositivo);
-            manejar_solicitud_io(syscall->pid, syscall->dispositivo, syscall->duracion, dispositivo->socket_io);
+            if(!dispositivo){
+                log_info(kernel_log,"no existe dipositivo io");
+                finalizar_proceso_por_io(syscall->pid);
+                break;
+            }
+            log_info(kernel_log, "mira flaco pid - %d |pc -%d| disp %s - dur %d | %d no joda punieta  \n",  syscall->pid,syscall->pc, syscall->dispositivo, syscall->duracion, dispositivo->socket_io);
+            //buscar_pcb_por_pid(syscall->pid);
+            manejar_solicitud_io(syscall->pid,syscall->pc, syscall->dispositivo, syscall->duracion, dispositivo->socket_io);
             break;
         
         case DUMP_MEMORY_SYS: {
@@ -72,7 +80,11 @@ t_syscall* recibir_syscall(int socket_cpu) {
     // Recibir PID (siempre está primero)
     memcpy(&syscall->pid, paquete->buffer->stream + offset, sizeof(int));
     offset += sizeof(int);
+    
+    memcpy(&syscall->pc, paquete->buffer->stream + offset, sizeof(int));
+    offset += sizeof(int);
 
+     // Actualizar el PC del PCB con el recibido
 
     switch (syscall->tipo) {
         case INIT_PROC_SYS: {
@@ -101,7 +113,7 @@ t_syscall* recibir_syscall(int socket_cpu) {
             offset += len_disp;
 
             // Recibir duración
-            memcpy(&syscall->duracion, paquete->buffer->stream + offset, sizeof(int));
+            memcpy(&(syscall->duracion), paquete->buffer->stream + offset, sizeof(int));
             offset += sizeof(int);
             break;
         }
@@ -173,13 +185,8 @@ void finalizar_proceso_por_io(int pid) {
     // Realizar limpieza de recursos asociados al proceso
     //liberar_recursos_proceso(pcb);
 
-
-
     // Remover el PCB de las colas del sistema
     remover_pcb_de_colas(pcb);
-
-    // Loguear métricas si corresponde
-    loguear_metricas_estado(pcb);  // no hecho todavia
 
     // kernel_logear la finalización
     log_info(kernel_log, "## (%d) Proceso finalizado correctamente.", pid);
@@ -189,37 +196,7 @@ void finalizar_proceso_por_io(int pid) {
 }
 
 
-// Remueve el PCB de todas las colas del sistema
-// void remover_pcb_de_colas(pcb_t* pcb) {
-//     t_list* listas[] = {
-//         cola_new,
-//         cola_ready,
-//         cola_exec,
-//         cola_blocked,
-//         cola_susp_ready,
-//         cola_susp_blocked,
-//         cola_exit
-//     };
-//     int num_listas = sizeof(listas) / sizeof(listas[0]);
 
-//     for (int l = 0; l < num_listas; l++) {
-//         t_list* lista = listas[l];
-//         int index = -1;
-//         for (int i = 0; i < list_size(lista); i++) {
-//             if (list_get(lista, i) == pcb) {
-//                 index = i;
-//                 break;
-//             }
-//         }
-//         if (index != -1) {
-//             pthread_mutex_lock(&lista);
-//             list_remove(lista, index);
-//             pthread_mutex_unlock(&lista);
-//             // No break: si el PCB está en más de una lista, lo elimina de todas
-//         }
-//     }
-// }
-// Remueve el PCB de todas las colas del sistema
 void remover_pcb_de_colas(pcb_t* pcb) {
     t_list* listas[] = {
         cola_new,
@@ -261,20 +238,21 @@ void remover_pcb_de_colas(pcb_t* pcb) {
     }
 }
 
-void manejar_solicitud_io(int pid, char* dispositivo, int duracion, int socket_io) {
+void manejar_solicitud_io(int pid,int pc, char* dispositivo, int duracion, int socket_io) {
     pcb_t* pcb = buscar_pcb_por_pid(pid);
     if (pcb == NULL) {
         log_warning(kernel_log, "No se encontró el proceso con PID %d para IO.", pid);
         return;
     }
-
+    log_info(kernel_log, "el socket io es %d", socket_io);
     // 1. Validar que el dispositivo exista
     if (!io_existe(dispositivo)) {
         log_warning(kernel_log, "Dispositivo IO '%s' no existe. Proceso %d finaliza.", dispositivo, pid);
         finalizar_proceso_por_io(pid);
         return;
     }
-
+    pcb->pc=pc;
+    pcb->tiempo_io= duracion;
     // 2. Cambiar estado y encolar en la cola del dispositivo
     cambiar_estado(pcb, BLOCKED);
 
@@ -284,10 +262,11 @@ void manejar_solicitud_io(int pid, char* dispositivo, int duracion, int socket_i
 
     io_encolar_proceso(dispositivo, pcb, duracion);
 
-    log_info(kernel_log, "## (%d) Proceso bloqueado por IO en %s durante %d ms", pid, dispositivo, duracion);
+    log_info(kernel_log, "## PID - (%d) - Proceso bloqueado por IO en %s durante %d ms", pid, dispositivo, duracion);
 
     // 3. Si el dispositivo está libre, enviar la petición al módulo IO
     if (io_libre(dispositivo)) {
+        log_info(kernel_log, "pase el dispositivo %s", dispositivo);
         io_enviar_peticion(dispositivo); // Implementa esta función para enviar PID y duración al módulo IO
     }
 
@@ -314,7 +293,7 @@ dispositivo_io_t* obtener_dispositivo_io(char* nombre) {
     return NULL;
 }
 
-// Encola el proceso en la cola del dispositivo y guarda la duración (puedes usar una estructura auxiliar si necesitas)
+// Encola el proceso en la cola del dispositivo y guarda la duración
 void io_encolar_proceso(char* nombre, pcb_t* pcb, int duracion) {
     dispositivo_io_t* disp = obtener_dispositivo_io(nombre);
     if (!disp) return;
@@ -325,7 +304,7 @@ void io_encolar_proceso(char* nombre, pcb_t* pcb, int duracion) {
     req->dispositivo[sizeof(req->dispositivo) - 1] = '\0';
     req->duracion = duracion;
     pthread_mutex_lock(&mutex_cola_bloqueados);
-    list_add(disp->cola_bloqueados, pcb);
+    list_add(disp->cola_bloqueados, req);
     pthread_mutex_unlock(&mutex_cola_bloqueados);
     return;
 }
@@ -345,13 +324,13 @@ void io_enviar_peticion(char* nombre) {
     if (list_is_empty(disp->cola_bloqueados)) return;
 
     pthread_mutex_lock(&mutex_cola_bloqueados);
-    pcb_t* pcb = list_remove(disp->cola_bloqueados, 0);
+    t_io_request* req = list_remove(disp->cola_bloqueados, 0);
     pthread_mutex_unlock(&mutex_cola_bloqueados);
     disp->ocupado = true;
 
-    int pid = pcb->pid;
-    int duracion = pcb->tiempo_io; // O como lo guardes
-
+    int pid = req->pcb->pid;
+    int duracion = req->duracion; // O como lo guardes
+    log_info(kernel_log,"soket io %d", disp->socket_io);
     // Usar paquete para enviar PID y duración
     t_paquete* paquete = crear_paquete(IO_SYS);
     agregar_a_paquete(paquete, &pid, sizeof(int));
@@ -417,6 +396,7 @@ dispositivo_io_t* buscar_dispositivo_por_socket(int socket_io) {
     for (int i = 0; i < list_size(dispositivos_io); i++) {
         dispositivo_io_t* disp = list_get(dispositivos_io, i);
         if (disp->socket_io == socket_io)
+            pthread_mutex_unlock(&mutex_dispositivos_io);
             return disp;
     }
     pthread_mutex_unlock(&mutex_dispositivos_io);
@@ -472,6 +452,9 @@ void inicializar_dispositivo_io(char* nombre, int socket_io) {
 void syscall_dump_memory(int pid) {
     // Crear conexión efímera a Memoria
     int socket_memoria = crear_conexion(kernel_log, IP_MEMORIA, PUERTO_MEMORIA);
+    op_code codigo=KERNEL;
+    send(socket_memoria,&codigo,sizeof(op_code),0);
+
     if (socket_memoria == -1) {
         log_error(kernel_log, "No se pudo conectar a Memoria para DUMP_MEMORY");
         cambiar_estado(buscar_pcb_por_pid(pid), EXIT);
@@ -521,8 +504,10 @@ dispositivo_io_t* buscar_dispositivo_io_por_nombre(t_list* dispositivos_io, char
     for (int i = 0; i < list_size(dispositivos_io); i++) {
         dispositivo_io_t* dispositivo = list_get(dispositivos_io, i);
         if (strcmp(dispositivo->nombre, nombre_buscado) == 0) {
+            log_info(kernel_log, "soket de miercole %d", dispositivo->socket_io);
             return dispositivo;
         }
     }
+    log_error(kernel_log,"no se encuenta el io");
     return NULL;
 }
