@@ -53,6 +53,7 @@ extern char* PATH_INSTRUCCIONES;
 
 extern t_list* lista_procesos;
 extern t_bitarray* bitmap_marcos;
+extern char* bitmap_bits;
 extern void* espacio_usuario;
 
 t_config* inicializar_config(void);

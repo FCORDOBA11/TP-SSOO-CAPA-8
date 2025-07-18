@@ -95,13 +95,14 @@ bool leer_pagina_de_swap (uint32_t pid, uint32_t pagina, void* buffer, size_t ta
 
 //Elimina las paginas de un proceso en swap
 void eliminar_paginas_de_proceso_en_swap (uint32_t pid){
-    for (int i = 0; i < list_size(tabla_swap); i++) {
+    if(tabla_swap!=NULL){ 
+    for (int i = list_size(tabla_swap); i > 0; i--) {
         entrada_swap_t* entrada = list_get(tabla_swap, i);
         if (entrada->pid == pid) {
             list_remove(tabla_swap, i);
             free (entrada);
-        } else {
-            i++;
         }
+    
+    }
     }
 }

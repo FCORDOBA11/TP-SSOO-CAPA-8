@@ -20,6 +20,7 @@ char* PATH_INSTRUCCIONES;
 
 t_list* lista_procesos;
 t_bitarray* bitmap_marcos;
+char* bitmap_bits;
 void* espacio_usuario;
 pthread_mutex_t acc_lista_proc = PTHREAD_MUTEX_INITIALIZER;
 
@@ -40,7 +41,6 @@ t_config* inicializar_config(void) {
 
   if (memoria_config == NULL) {
     perror("ERROR - NO HAY CONFIG");
-    free(memoria_config);
     exit(EXIT_FAILURE);  // corta el programa
   }
   
@@ -88,21 +88,39 @@ void inicializar_estructuras (t_log* logger){
   
   inicializar_espacio_usuario(logger); // Reserva espacio de usuario
   int cant_marcos = TAM_MEMORIA / TAM_PAGINA;
-  char* bits = calloc(1, cant_marcos / 8 + 1);
-  bitmap_marcos = bitarray_create_with_mode (bits, cant_marcos/8 + 1, LSB_FIRST);
+  bitmap_bits = calloc(1, cant_marcos / 8 + 1);
+  bitmap_marcos = bitarray_create_with_mode (bitmap_bits, cant_marcos/8 + 1, LSB_FIRST);
   log_info(logger, "Bitmap inicializado con %d marcos libres", cant_marcos);
   lista_procesos = list_create();
   inicializar_swap(PATH_SWAPFILE, TAM_MEMORIA);
 
 } 
 
+void destruir_proceso_completo(void* proceso_ptr) {
+    proceso_mem* proc = (proceso_mem*)proceso_ptr;
+    //liberar instrucciones
+    for (int i = 0; i < proc->cantidad_instrucciones; i++) {
+        free(proc->instrucciones[i]);
+    }
+    free(proc->instrucciones);
+    //liberar estructura multinivel
+    destruir_tabla_paginas_recursivo(proc->tabla_principal);
+    //liberar marcos y métricas
+    free(proc->marcos_asignados);
+    destruir_metricas(proc->metricas);
+    //liberar estructura del proceso
+    free(proc);
+}
+
 //Libera todas las estructuras creadas
 void destruir_estructuras (void){
   destruir_espacio_usuario();
   bitarray_destroy(bitmap_marcos);
-  list_destroy_and_destroy_elements(lista_procesos, free);
+  free(bitmap_bits);
+  list_destroy_and_destroy_elements(lista_procesos, destruir_proceso_completo);
   finalizar_swap();
 }
+
 
 //Funcion que ejecuta cada hilo de cliente para atender peticiones
 void* hilo_cliente(void* arg){
@@ -115,10 +133,10 @@ void* hilo_cliente(void* arg){
   log_info(logger, "Se creó el hilo cliente para el socket %d", socket_cliente);
   
   if(codigo_operacion == KERNEL){
-    // Conexión efímera: una petición por conexión
+    //conexión efímera
     atender_peticion(socket_cliente, logger);
   } else if (codigo_operacion == CPU){
-    // Conexión persistente: múltiples peticiones por conexión
+    //conexión persistente
     while(atender_peticion(socket_cliente, logger));
   }
 
@@ -194,13 +212,18 @@ char** cargar_instrucciones(char* nombreProc, int* cantidad, t_log* logger){
       return NULL;
     }
     string_trim_right(&buffer_ptr); 
-    instrucciones = realloc(instrucciones, sizeof(char*) * (cont + 1));
-    if (!instrucciones) {
+    char** auxInstrucciones = realloc(instrucciones, sizeof(char*) * (cont + 1));
+    if (!auxInstrucciones) {
       log_error(logger, "Error al reservar memoria para instrucciones");
       free(buffer_ptr);
+      for(int i = 0; i < cont; i++){
+        free(instrucciones[i]);  // Liberar memoria de instrucciones previas
+      }
+      free(instrucciones);
       fclose(archivo);
       return NULL;
     }
+    instrucciones = auxInstrucciones;
     instrucciones[cont] = buffer_ptr;  // Usar directamente buffer_ptr (ya es dinámico)
     cont++;
   }
@@ -460,6 +483,9 @@ void manejo_desuspender_proc(int socket_cliente, t_log* logger, t_paquete* paque
   }
 
   int cantidad_paginas = proc->cantidad_paginas;
+  if(proc->marcos_asignados){
+    free (proc->marcos_asignados);
+  }
   proc->marcos_asignados = malloc(sizeof(int) * cantidad_paginas);
 
   //Reserva en MP
@@ -604,7 +630,6 @@ void manejo_finalizar_proc (int socket_cliente, t_log* logger, t_paquete* paquet
   // Liberar marcos
   liberar_marcos_de_proceso(proc->marcos_asignados, proc->cantidad_paginas);
   eliminar_paginas_de_proceso_en_swap(pid);
-
   // Liberar instrucciones
   for (int i = 0; i < proc->cantidad_instrucciones; i++)
     free(proc->instrucciones[i]);

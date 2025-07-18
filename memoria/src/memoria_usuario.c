@@ -35,7 +35,7 @@ void manejo_leer_memoria(int socket_cliente, t_log* logger, t_paquete* paquete){
         log_error(logger, "No se encontro el proceso PID %d para leer memoria", pid);
         return;
     }
-    if(tamanio <= 0){
+    if(tamanio < 0){
         int fail = -2;
         send(socket_cliente, &fail, sizeof(int), 0);
         log_error(logger, "Tamanio de acceso invalido para PID %d: %d", proc->pid, tamanio);
@@ -47,20 +47,18 @@ void manejo_leer_memoria(int socket_cliente, t_log* logger, t_paquete* paquete){
         log_error(logger, "Lectura fuera de los limites de la memoria para PID %d", proc->pid);
         return; 
     }
-
-    char buffer[tamanio];
+    char* buffer = malloc(tamanio);
+    //char buffer[tamanio];
     void* origen = espacio_usuario + direccion_fisica;
     memcpy(buffer, origen, tamanio);
     t_paquete* paqueteEnviado = crear_paquete(READ);
 
     agregar_a_paquete(paqueteEnviado, &tamanio, sizeof(int));
-    agregar_a_paquete(paqueteEnviado, &buffer, tamanio);
-    
+    agregar_a_paquete(paqueteEnviado, buffer, tamanio);
     enviar_paquete(paqueteEnviado, socket_cliente);
     eliminar_paquete(paqueteEnviado);
 
-    int ok = 0;
-    send(socket_cliente, &ok, sizeof(int), 0);
+    free(buffer);
 
     inc_lecturas_memoria(proc->metricas);
     log_info(logger, "## PID: %d - Lectura - Dir. Física: %d - Tamaño: %d", pid, direccion_fisica, tamanio);
@@ -102,7 +100,7 @@ void manejo_escribir_memoria(int socket_cliente, t_log* logger, t_paquete* paque
         return; 
     }
 
-    char buffer[tamanio];
+    char* buffer=malloc(tamanio);
     memcpy(buffer, paquete->buffer->stream + offset, tamanio);
 
     void* destino = espacio_usuario + direccion_fisica;
@@ -118,7 +116,6 @@ void manejo_escribir_memoria(int socket_cliente, t_log* logger, t_paquete* paque
 //Atiende un pedido de memory dump para un proceso
 void manejo_memory_dump(int socket_cliente, t_log* logger, t_paquete* paquete){
     int pid;
-    
     int offset = 0;
     memcpy(&pid, paquete->buffer->stream + offset, sizeof(int));
     offset += sizeof(int);
@@ -151,7 +148,7 @@ void manejo_memory_dump(int socket_cliente, t_log* logger, t_paquete* paquete){
         return;
     }
 
-    for (int i = 0; i < cantidad_paginas; i++){
+    for (int i = 0; i < cantidad_paginas && i < proc->cantidad_paginas; i++){
         int marco = proc->marcos_asignados[i];
         if(marco >=0){
             void* origen = espacio_usuario + (marco * TAM_PAGINA);
@@ -170,92 +167,103 @@ void manejo_memory_dump(int socket_cliente, t_log* logger, t_paquete* paquete){
 
 }
 
-//Atiende una solicitud de marco de memoria desde CPU para traducir direcciones
+//le pasa a cpu el marco que precisa
 void manejo_solicitud_marco(int socket_cliente, t_log* logger, t_paquete* paquete){
-    solicitud_marco_memoria_t solicitud;
-    
-    // Deserializar la solicitud del paquete
-    memcpy(&solicitud, paquete->buffer->stream, sizeof(solicitud_marco_memoria_t));
-    
+    solicitud_marco_memoria_t solicitud; //tiene el pid del proceso y donde se encuentra el indice de cada pagina
+    int offset=0;
+    memcpy(&solicitud.pid, paquete->buffer->stream+offset, sizeof(int));
+    offset +=sizeof(int);
+    memcpy(&solicitud.pagina_nivel_1, paquete->buffer->stream+offset, sizeof(int));
+    offset +=sizeof(int);
+    memcpy(&solicitud.pagina_nivel_2, paquete->buffer->stream+offset, sizeof(int));
+    offset +=sizeof(int);
+    memcpy(&solicitud.pagina_nivel_3, paquete->buffer->stream+offset, sizeof(int));
+    offset +=sizeof(int);
+
     log_info(logger, "## Inicio traducción de dirección - PID: %d - Índices: [%d,%d,%d]", 
              solicitud.pid, solicitud.pagina_nivel_1, solicitud.pagina_nivel_2, solicitud.pagina_nivel_3);
     
-    // Buscar el proceso por PID
+    //busca el proceso que se pide (por pid)
     proceso_mem* proc = buscar_proceso_por_pid(solicitud.pid);
-    if(!proc){
-        uint32_t error = 0xFFFFFFFF; // Valor de error
-        send(socket_cliente, &error, sizeof(uint32_t), 0);
+    if(!proc){ //tear down
+        int fail = -1;
+        send(socket_cliente, &fail, sizeof(int), 0);
         log_error(logger, "No se encontró el proceso PID %d para solicitud de marco", solicitud.pid);
         return;
     }
     
-    // Navegar directamente por la estructura multinivel usando los índices
+    //agarra la tabla raiz del proceso
     tabla_paginas* tabla_actual = proc->tabla_principal;
-    if (!tabla_actual) {
-        uint32_t error = 0xFFFFFFFF;
-        send(socket_cliente, &error, sizeof(uint32_t), 0);
+    if (!tabla_actual) { //tear down
+        int fail = -2;
+        send(socket_cliente, &fail, sizeof(int), 0);
         log_error(logger, "Tabla principal es NULL para PID %d", solicitud.pid);
         return;
     }
     
-    // Array con los índices en el orden correcto
-    int indices[3] = {solicitud.pagina_nivel_1, solicitud.pagina_nivel_2, solicitud.pagina_nivel_3};
+    //vector de indices ordenado
+    int indices[CANTIDAD_NIVELES];
+    indices[0] = solicitud.pagina_nivel_1;
+    indices[1] = solicitud.pagina_nivel_2;
+    indices[2] = solicitud.pagina_nivel_3;
     
-    // Navegar por cada nivel
+    //por cada nivel de la estructura...
     for (int nivel = 0; nivel < CANTIDAD_NIVELES; nivel++) {
         int indice = indices[nivel];
         
-        // Validación de índice en rango
-        if (indice < 0 || indice >= ENTRADAS_POR_TABLA) {
-            uint32_t error = 0xFFFFFFFF;
-            send(socket_cliente, &error, sizeof(uint32_t), 0);
+        //que no se pase del indice
+        if (indice < 0 || indice >= ENTRADAS_POR_TABLA) { //tear down
+            int fail = -3;
+            send(socket_cliente, &fail, sizeof(int), 0);
             log_error(logger, "Índice fuera de rango en nivel %d: %d para PID %d", nivel, indice, solicitud.pid);
             return;
         }
         
-        // Validación de existencia
-        if (!tabla_actual->entradas[indice]) {
-            uint32_t error = 0xFFFFFFFF;
-            send(socket_cliente, &error, sizeof(uint32_t), 0);
+        //que la entrada no sea null
+        if (!tabla_actual->entradas[indice]) { //tear down
+            int fail = -4;
+            send(socket_cliente, &fail, sizeof(int), 0);
             log_error(logger, "Entrada NULL en nivel %d, índice %d para PID %d", nivel, indice, solicitud.pid);
             return;
         }
         
-        usleep(RETARDO_MEMORIA * 1000); // Convertir de ms a microsegundos
+        usleep(RETARDO_MEMORIA * 1000);
         
         inc_lecturas_memoria(proc->metricas);
         
         log_info(logger, "## Acceso Tabla Nivel %d - PID: %d - Índice: %d - Retardo: %dms", 
                  nivel, solicitud.pid, indice, RETARDO_MEMORIA);
         
-        // Si es nivel final, la entrada es entrada_tabla_pag*
+        //si es nivel final, la entrada es entrada_tabla_pag* y tenemos la entrada con la data (nivel 2)
         if (nivel == CANTIDAD_NIVELES - 1) {
             entrada_tabla_pag* entrada = (entrada_tabla_pag*)tabla_actual->entradas[indice];
-            if (!entrada->presente) {
-                uint32_t error = 0xFFFFFFFF;
-                send(socket_cliente, &error, sizeof(uint32_t), 0);
+            if (!entrada->presente) { //tera down
+                int fail = -5;
+                send(socket_cliente, &fail, sizeof(int), 0);
                 log_error(logger, "Página no presente en memoria para PID %d (índices: %d,%d,%d)", 
                          solicitud.pid, solicitud.pagina_nivel_1, solicitud.pagina_nivel_2, solicitud.pagina_nivel_3);
                 return;
             }
             
-            // Calcular la dirección física del marco
+            //calcula la DF con los datos hallados
             uint32_t direccion_fisica = entrada->frame * TAM_PAGINA;
             
-            // Enviar la dirección física del marco a CPU
-            send(socket_cliente, &direccion_fisica, sizeof(uint32_t), 0);
+            t_paquete* paqueteEnviado = crear_paquete(SOLICITUD_MARCO_MEMORIA);
+            agregar_a_paquete(paqueteEnviado, &direccion_fisica, sizeof(uint32_t));
+            enviar_paquete(paqueteEnviado, socket_cliente);
+            eliminar_paquete(paqueteEnviado);
             
             log_info(logger, "## Traducción completada - PID: %d - Niveles accedidos: %d - Marco: %d - Dir. Física: %d", 
                      solicitud.pid, CANTIDAD_NIVELES, entrada->frame, direccion_fisica);
             return;
         } else {
-            // No es nivel final, la entrada es tabla_paginas*
+            //no es nivel final, la entrada es tabla_paginas* (hay que avanzar un nivel)
             tabla_actual = (tabla_paginas*)tabla_actual->entradas[indice];
         }
     }
     
-    // Si llegamos aquí, hubo un error
-    uint32_t error = 0xFFFFFFFF;
-    send(socket_cliente, &error, sizeof(uint32_t), 0);
+    //si no se llego a nada, hay error
+    int fail = -6;
+    send(socket_cliente, &fail, sizeof(int), 0);
     log_error(logger, "Error navegando estructura multinivel para PID %d", solicitud.pid);
 }

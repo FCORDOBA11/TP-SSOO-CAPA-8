@@ -6,25 +6,32 @@
 extern pthread_mutex_t mutex_cola_bloqueados;
 
 void* atender_syscall(t_syscall* syscall) {
-
+    pcb_t* pcb=malloc(sizeof(pcb_t));
     switch (syscall->tipo) {
         case INIT_PROC_SYS:
             log_info(kernel_log, "pcb se crea con el nombre %s",syscall->nombre_archivo );
-            pcb_t* pcb = crear_pcb( syscall->tamanio,syscall->nombre_archivo);
-            cambiar_estado(pcb, NEW);
-            sem_post(&sem_largo_plazo);
+            pcb = crear_pcb( syscall->tamanio,syscall->nombre_archivo);
+            //cambiar_estado(pcb, NEW);
+            pcb = buscar_pcb_por_pid(syscall->pid);
+            pcb->pc = syscall->pc;
+            cambiar_estado(pcb, READY);
             log_info(kernel_log, "## (%d) Se crea el proceso - Estado: NEW", pcb->pid);
+            sem_post(&sem_largo_plazo);
+            
             break;
 
         case EXIT_SYS:
-            pthread_mutex_lock(&mutex_cola_exit);
-            cambiar_estado(buscar_pcb_por_pid(syscall->pid), EXIT);
-            pthread_mutex_unlock(&mutex_cola_exit);
+            //pthread_mutex_lock(&mutex_cola_exit);
+            pcb =buscar_pcb_por_pid(syscall->pid);
+            pcb->pc = syscall->pc;
+            cambiar_estado(pcb, EXIT);
+            //pthread_mutex_unlock(&mutex_cola_exit);
+            sem_post(&sem_corto_plazo);
             sem_post(&sem_largo_plazo); // Despertar al planificador de largo plazo
 
             log_info(kernel_log, "Proceso %d finalizado por syscall EXIT", syscall->pid);
             finalizar_proceso(syscall->pid);
-            loguear_metricas_estado(buscar_pcb_por_pid(syscall->pid));
+            //loguear_metricas_estado(buscar_pcb_por_pid(syscall->pid));
             break;
 
         case IO_SYS:
@@ -41,7 +48,7 @@ void* atender_syscall(t_syscall* syscall) {
             break;
         
         case DUMP_MEMORY_SYS: {
-            syscall_dump_memory(syscall->pid);
+            syscall_dump_memory(syscall->pid, syscall->pc);
             break;
         }
 
@@ -449,7 +456,7 @@ void inicializar_dispositivo_io(char* nombre, int socket_io) {
 // }
 
 
-void syscall_dump_memory(int pid) {
+void syscall_dump_memory(int pid,int pc) {
     // Crear conexión efímera a Memoria
     int socket_memoria = crear_conexion(kernel_log, IP_MEMORIA, PUERTO_MEMORIA);
     op_code codigo=KERNEL;
@@ -470,6 +477,7 @@ void syscall_dump_memory(int pid) {
 
     // Bloquear el proceso mientras espera la respuesta
     pcb_t* pcb = buscar_pcb_por_pid(pid);
+    pcb->pc=pc;
     cambiar_estado(pcb, BLOCKED);
 
     // Esperar respuesta de Memoria
@@ -479,7 +487,7 @@ void syscall_dump_memory(int pid) {
     eliminar_paquete(paquete);
     close(socket_memoria);
 
-    if (bytes_recibidos <= 0) {
+    if (bytes_recibidos < 0) {
     log_error(kernel_log, "Error al recibir respuesta de Memoria para DUMP_MEMORY (PID=%d)", pid);
     cambiar_estado(pcb, EXIT);
     sem_post(&sem_largo_plazo); // Despertar al planificador de largo plazo
@@ -488,7 +496,7 @@ void syscall_dump_memory(int pid) {
     return;
 }
 
-    if (respuesta == 1) {
+    if (respuesta == 0) {
         cambiar_estado(pcb, READY);
         sem_post(&sem_corto_plazo); // Despertar al planificador de corto plazo
         log_info(kernel_log, "Dump de memoria exitoso para PID=%d", pid);

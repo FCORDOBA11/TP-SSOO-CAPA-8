@@ -145,7 +145,12 @@ void* planificador_largo_plazo(void* _) {
                     sem_post(&sem_corto_plazo);
                     log_info(kernel_log, "Proceso %d pasó de NEW a READY", pcb->pid);
                 } else {
-                    break;
+                    // Si la memoria rechaza el proceso, avanza al siguiente
+                    // Puedes agregar un log para debug
+                    log_info(kernel_log, "Memoria rechazó el proceso %d, se intenta con el siguiente", pcb->pid);
+                    // Avanza al siguiente proceso (si hay)
+                    // Si quieres reintentar el mismo proceso en el futuro, no lo remuevas de la lista
+                    // Si quieres descartarlo, puedes removerlo aquí
                 }
             }
         } else if (strcmp(ALGORITMO_INGRESO_A_READY,"PMCP")==0) {
@@ -162,6 +167,7 @@ void* planificador_largo_plazo(void* _) {
                     // No incrementes i porque la lista se achicó
                 } else {
                     log_info(kernel_log,"itero %d",i);
+                    // Si la memoria rechaza el proceso, avanza al siguiente
                     i++;
                 }
             }
@@ -173,12 +179,14 @@ void* planificador_largo_plazo(void* _) {
 }
 
 void* mediano_plazo(pcb_t* pcb){
-    usleep(TIEMPO_SUSPENSION*1000);
+    usleep(TIEMPO_SUSPENSION*10000);
     pcb_t* pcb_actualizado=buscar_pcb_por_pid(pcb->pid);
-    if(pcb_actualizado->estado==BLOCKED&&pcb_actualizado->me[EXEC]==pcb->me[EXEC]){
-        cambiar_estado(pcb,SUSP_BLOKED);
-        solicitar_supencion_proceso_memoria(pcb->pid);
-        sem_post(&sem_largo_plazo);
+    if(pcb_actualizado!=NULL){ 
+        if(pcb_actualizado->estado==BLOCKED&&pcb_actualizado->me[EXEC]==pcb->me[EXEC]){
+            cambiar_estado(pcb,SUSP_BLOKED);
+            solicitar_supencion_proceso_memoria(pcb->pid);
+            sem_post(&sem_largo_plazo);
+    }
     }
     //recibir_paquete_generico();
     return NULL;

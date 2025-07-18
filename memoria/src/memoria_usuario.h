@@ -7,9 +7,9 @@
 
 typedef struct{
   int pid;
-  int pagina_nivel_1;
-  int pagina_nivel_2;
-  int pagina_nivel_3;
+  int pagina_nivel_1; //raiz
+  int pagina_nivel_2; //pagina
+  int pagina_nivel_3; //data
 } solicitud_marco_memoria_t;
 
 proceso_mem* buscar_proceso_por_pid(int pid);

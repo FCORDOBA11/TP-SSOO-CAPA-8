@@ -112,7 +112,8 @@ bool finalizar_proceso(int pid) {
     // Crear conexión efímera a Memoria
     int socket_memoria = crear_conexion(kernel_log ,IP_MEMORIA, PUERTO_MEMORIA);
     if (socket_memoria == -1) return false;
-
+    op_code codigo=KERNEL;
+    send(socket_memoria,&codigo,sizeof(op_code),0);
     // Armar y enviar el paquete de finalización
     t_paquete* paquete = crear_paquete(FIN_PROC_SYS);
     agregar_a_paquete(paquete, &pid, sizeof(int));
