@@ -58,6 +58,15 @@ void* atender_syscall(t_syscall* syscall) {
             syscall_dump_memory(syscall->pid, syscall->pc);
             break;
         }
+        case INTERRUPCION:{
+            pcb_t* pcb = buscar_pcb_por_pid(syscall->pid);
+            if (pcb != NULL) {
+            pcb->pc = syscall->pc;
+            cambiar_estado(pcb, READY);
+            // Agregar a cola ready, etc
+            }
+            break;
+        }
 
         default:
             log_warning(kernel_log, "Syscall desconocida recibida");
