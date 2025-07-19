@@ -6,10 +6,16 @@ extern t_list* lista_cpus;
 extern pcb_t** procesos_en_ejecucion;
 
 
+
+
 void* planificador_corto_plazo(void* args) {
+    
+    id_y_socket* cpu_ident = (id_y_socket*)args;
+    
+    
     while (1) {
         sem_wait(&sem_corto_plazo);
-        log_info(kernel_log, "pase corto");
+        //log_info(kernel_log, "pase corto");
         pthread_mutex_lock(&mutex_cola_ready);
         pcb_t* pcb = NULL;
 
@@ -35,46 +41,44 @@ void* planificador_corto_plazo(void* args) {
 
         pthread_mutex_unlock(&mutex_cola_ready); 
 
-
-
         if (!pcb) continue;
         
-        
-
-        
-        
-        int cpu_id = obtener_id_cpu_libre();  //HACER
-        pthread_mutex_lock(&mutex_exec[cpu_id]);
-        procesos_en_ejecucion[cpu_id] = pcb;
-        pthread_mutex_unlock(&mutex_exec[cpu_id]);
+        //int cpu_id = obtener_id_cpu_libre(); 
+        //log_info(kernel_log,"soy el planificar odr %d a cpu %d",a, cpu_id);
+        pthread_mutex_lock(&mutex_exec[cpu_ident->id_cpu-1]);
+        procesos_en_ejecucion[cpu_ident->id_cpu] = pcb;
+        pthread_mutex_unlock(&mutex_exec[cpu_ident->id_cpu-1]);
 
 
         cambiar_estado(pcb, EXEC);
 
         t_temporal* tiempoEnExecute = temporal_create();
-       
+
         //esta de mas
         //log_info(kernel_log, "## (%d) Pasa del estado READY al estado EXEC", pcb->pid);
         
         //Enviar PCB a la CPU 
-        cpu_t* cpu =list_get(lista_cpus,cpu_id);
-        enviar_pcb_a_cpu(pcb, cpu->sock_disp); //CAMBIAR A LISTA DE CPUS
+        pthread_mutex_lock(&mutex_lista_cpus);
+        cpu_t* cpu =list_get(lista_cpus,cpu_ident->id_cpu-1);
+        pthread_mutex_unlock(&mutex_lista_cpus);
 
-
-        //Esperar respuesta de la CPU (manejo de syscalls en manejo_syscalls.c)
-        t_syscall* respuesta = recibir_syscall(cpu->sock_disp);
+        enviar_pcb_a_cpu(pcb, cpu_ident->soket_dispch); //CAMBIAR A LISTA DE CPUS
         
+        t_syscall* respuesta = recibir_syscall(cpu_ident->soket_dispch);
         int rafaga_real = temporal_gettime(tiempoEnExecute);
         
-
+        
+        
+        
         temporal_destroy(tiempoEnExecute);
-
+        
+        atender_syscall(respuesta);
         //Actualizar estimacion
         double estimacion_anterior = pcb->estimacion;
         pcb->estimacion = ALFA * rafaga_real + (1 - ALFA) * estimacion_anterior;
 
         //Delegar manejo de syscalls a manejo_syscalls.c
-        atender_syscall(respuesta);
+        cpu->ocupado = false;
 
 
 
@@ -95,13 +99,22 @@ void enviar_pcb_a_cpu(pcb_t* pcb, int socket) {
 
 
 int obtener_id_cpu_libre(void) {
+    pthread_mutex_lock(&mutex_lista_cpus);
     int tam = list_size(lista_cpus);
     for (int i = 0; i < tam; i++) {
         cpu_t* cpu = (cpu_t*) list_get(lista_cpus, i);
         if (!cpu->ocupado) {
+            cpu->ocupado = true;
+            pthread_mutex_unlock(&mutex_lista_cpus);
             return cpu->id-1;
         }
+        list_add_in_index(lista_cpus,i,cpu);
     }
+    pthread_mutex_unlock(&mutex_lista_cpus);
     return -1; // No hay CPU libre
 }
 
+/////////////////////////////////////////////////
+/////////////////////////////////////////////////
+
+/**/

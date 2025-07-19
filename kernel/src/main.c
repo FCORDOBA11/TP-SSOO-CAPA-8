@@ -12,6 +12,8 @@
 #include <netdb.h>
 extern sem_t sem_largo_plazo;
 extern sem_t sem_corto_plazo;
+extern sem_t nuevo_io;
+extern int cant_io;
 extern pthread_mutex_t mutex_exec[5]; 
 pthread_t conexions_cpus;
 extern t_list* lista_cpus;
@@ -49,6 +51,8 @@ int main(int argc, char* argv[]) {
     cola_susp_ready = list_create();
     dispositivos_io = list_create();
     lista_cpus = list_create();
+    lista_io_en_espera =list_create();
+
 
     
     //inicializar mutex
@@ -59,16 +63,20 @@ int main(int argc, char* argv[]) {
     pthread_mutex_init(&mutex_cola_blocked, NULL);
     pthread_mutex_init(&mutex_cola_exit, NULL);
     pthread_mutex_init(&mutex_dispositivos_io, NULL);
+    //pthread_mutex_init(&mutex_tipos_io, NULL);
     pthread_mutex_init(&mutex_cola_susp_blocked, NULL);
     pthread_mutex_init(&mutex_cola_susp_ready, NULL);
     pthread_mutex_init(&mutex_cola_bloqueados, NULL);
-    pthread_mutex_init(&mutex_creacion_de_p, NULL);
-
+    pthread_mutex_init(&mutex_lista_cpus, NULL);
+    
+    // Inicializar sistema IO V2
+    //inicializar_io_v2();
     
 
     //inicializar semaforos
     sem_init(&sem_corto_plazo, 0, 0);
     sem_init(&sem_largo_plazo, 0,1);
+    sem_init(&nuevo_io,0,0);
 
     //crear hilos de planificacion
     
@@ -87,8 +95,8 @@ int main(int argc, char* argv[]) {
     pthread_create(&hilo_memoria,NULL, conectarconmemoria, argumentos_memoria); */
     crear_pcb(tamanio_proceso,nombre_proceso);
     
-    pthread_t hilo_planificador_corto;
-    pthread_create(&hilo_planificador_corto, NULL, planificador_corto_plazo, NULL);
+    /*pthread_t hilo_planificador_corto;
+    pthread_create(&hilo_planificador_corto, NULL, planificador_corto_plazo, NULL);*/
     pthread_t hilo_planificador_largo;
     pthread_create(&hilo_planificador_largo, NULL, planificador_largo_plazo, NULL);
 
@@ -139,29 +147,36 @@ void* crear_hilo_modulo_io(void* arg){
         /*int socket_dispatch_server = iniciar_servidor(args->logger, args->puerto);
         int socket_dispatch_cliente = esperar_cliente(args->logger, socket_dispatch_server);*/
     t_paquete* paquete = recibir_paquete(cocket_psota);
-    dispositivo_io_t* dispositivo_io = malloc(sizeof(dispositivo_io_t));
+    
+    // === NUEVA LÓGICA IO V2 ===
     int offset = 0;
     uint32_t size_nombre=0;
     //error aca
-        
+    
     memcpy(&size_nombre, paquete->buffer->stream + offset, sizeof(uint32_t));
     offset += sizeof(uint32_t);
+    dispositivo_io_t* dispositivo_io = malloc(sizeof(dispositivo_io_t));
     dispositivo_io->nombre = malloc(size_nombre);
     memcpy(dispositivo_io->nombre, paquete->buffer->stream + offset, size_nombre);
     offset += size_nombre;
     dispositivo_io->nombre[size_nombre - 1] = '\0';
-
+        
     log_info(kernel_log,"se cargo %d discpositivo %s y  %d",size_nombre,dispositivo_io->nombre,dispositivo_io->socket_io);
-
-    dispositivo_io->cola_bloqueados = list_create();
-    dispositivo_io->ocupado = false;
-    dispositivo_io->socket_io=cocket_psota;
-
+        
+        dispositivo_io->cola_bloqueados = list_create();
+        dispositivo_io->ocupado = false;
+        dispositivo_io->socket_io=cocket_psota;
+        
     //zona critica
-    pthread_mutex_lock(&mutex_dispositivos_io);
-    list_add(dispositivos_io , dispositivo_io);
-    pthread_mutex_unlock(&mutex_dispositivos_io);
+        pthread_mutex_lock(&mutex_dispositivos_io);
+        list_add(dispositivos_io , dispositivo_io);
+        cant_io++;
+        pthread_mutex_unlock(&mutex_dispositivos_io);
     //
+    pthread_t hilo_io;
+    pthread_create(&hilo_io, NULL, manejo_io,dispositivo_io->socket_io);
+    pthread_detach(&hilo_io);
+    
     }
     //poner swich
 }

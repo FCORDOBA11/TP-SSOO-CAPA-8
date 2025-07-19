@@ -14,15 +14,6 @@
 #include "swap.h"
 #include "../src/utils/protocolo.h"
 
-//#define OP_INIT_PROC 1
-//#define OP_SUSPENDER_PROC 2
-//#define OP_DESUSPENDER_PROC 3
-//#define OP_PEDIR_INSTRUCCION 4
-//#define OP_LEER_MEMORIA 5
-//#define OP_ESCRIBIR_MEMORIA 6
-//#define OP_MEMORY_DUMP 7
-//#define OP_FINALIZAR_PROC 8
-
 typedef struct{
   int socket_cliente;
   t_log* logger;

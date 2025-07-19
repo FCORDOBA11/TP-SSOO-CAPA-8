@@ -67,12 +67,23 @@ typedef struct {
     int duracion;             // IO
 } t_syscall; 
 
+typedef struct 
+{
+    int id_cpu;
+    int soket_dispch;
+}id_y_socket;
+
 typedef struct{
     int id;
     int sock_interr;
     int sock_disp;
     bool ocupado;
 }cpu_t;
+
+typedef struct{
+    int socket_dispatch;
+    int socket_interrupt;
+} sockets_tno ;
 
 extern t_list* cola_new;
 extern t_list* cola_ready;
@@ -84,6 +95,8 @@ extern t_list* cola_exit;
 extern t_list* dispositivos_io;
 extern t_list* cola_bloquedos;
 extern t_list* lista_cpus;
+extern t_list* lista_io_en_espera;
+
 
 //-----------------------------------------------------------------
 
@@ -99,7 +112,7 @@ extern pthread_mutex_t mutex_cola_exit;
 extern pthread_mutex_t mutex_dispositivos_io;
 extern pthread_mutex_t mutex_cola_bloqueados;
 extern pthread_mutex_t mutex_exec[5];
-extern pthread_mutex_t mutex_creacion_de_p;
+extern pthread_mutex_t mutex_lista_cpus;
 
 extern sem_t sem_largo_plazo;
 extern sem_t sem_corto_plazo;
@@ -108,13 +121,13 @@ extern t_log* kernel_log;
 
 
 //
-void* planificador_corto_plazo(void* _);
+void* planificador_corto_plazo(void* args);
 void* planificador_largo_plazo(void* _);
 void* mediano_plazo(pcb_t* pcb);
 void inicializar_dispositivo_io(char* nombre, int socket_io);
 void syscall_dump_memory(int pid,int pc);
 dispositivo_io_t* buscar_dispositivo_por_socket(int socket_io);
-void recibir_fin_io(int socket_io);
+void* recibir_fin_io(int socket_io);
 bool io_libre(char* dispositivo);
 bool io_existe(char* dispositivo);
 void io_enviar_peticion(char* nombre);
@@ -143,6 +156,7 @@ int obtener_id_cpu_libre(void);
 void* atender_syscall(t_syscall* syscall);
 void* loguear_metricas_estado(pcb_t*);
 bool cpu_tiene_socket(void* );
+void* manejo_io(int socket_io);
 //----------------------------------------------------------------------------
 
 #endif

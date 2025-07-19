@@ -11,7 +11,7 @@ static size_t swap_size = 0;
 //Inicializa el archivo de swap y la tabla de swap
 bool inicializar_swap (const char* path, int tamanio){
     FILE* swapfile = fopen(path, "wb+");
-    if (!swapfile) return false;
+    if (!swapfile) return false;     //tear down
     ftruncate(fileno(swapfile), tamanio); // Ajusta el tamaño del archivo
     fclose(swapfile);
     swap_path = strdup(path);
@@ -61,7 +61,7 @@ uint32_t buscar_offset_de_pagina(uint32_t pid, uint32_t pagina){
 //Escribe una pagina en el archivo swap y actualiza la tabla de swap
 bool escribir_pagina_en_swap (uint32_t pid, uint32_t pagina, void* buffer, size_t tamanio_pagina) {
     uint32_t offset = buscar_offset_libre(tamanio_pagina);
-    if (offset == (uint32_t)-1) return false;
+    if (offset == (uint32_t)-1) return false;     //tear down
 
     FILE* swapfile = fopen(swap_path, "r+b"); 
     if (!swapfile) return false;
@@ -82,10 +82,10 @@ bool escribir_pagina_en_swap (uint32_t pid, uint32_t pagina, void* buffer, size_
 //Lee una pagina del archivo swap al buffer
 bool leer_pagina_de_swap (uint32_t pid, uint32_t pagina, void* buffer, size_t tamanio_pagina) {
     uint32_t offset = buscar_offset_de_pagina(pid, pagina);
-    if (offset == (uint32_t)-1) return false;
+    if (offset == (uint32_t)-1) return false;     //tear down
 
     FILE* swapfile = fopen(swap_path, "rb");
-    if (!swapfile) return false;
+    if (!swapfile) return false;     //tear down
     fseek(swapfile, offset, SEEK_SET);
     fread(buffer, tamanio_pagina, 1, swapfile);
     fclose(swapfile);
@@ -96,13 +96,14 @@ bool leer_pagina_de_swap (uint32_t pid, uint32_t pagina, void* buffer, size_t ta
 //Elimina las paginas de un proceso en swap
 void eliminar_paginas_de_proceso_en_swap (uint32_t pid){
     if(tabla_swap!=NULL){ 
-    for (int i = list_size(tabla_swap); i > 0; i--) {
-        entrada_swap_t* entrada = list_get(tabla_swap, i);
-        if (entrada->pid == pid) {
-            list_remove(tabla_swap, i);
-            free (entrada);
+        for (int i = list_size(tabla_swap) - 1;  0 <= i ; i--) {
+            entrada_swap_t* entrada = list_get(tabla_swap, i);
+            if (entrada->pid == pid) {
+                list_remove(tabla_swap, i);
+                free (entrada);
+            }
+
         }
-    
-    }
+
     }
 }

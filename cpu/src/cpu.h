@@ -44,8 +44,6 @@ typedef struct {
   char* valor_respuesta; 
 } respuesta_memoria_t;
 
-
-
 // estructura para interrupcion
 typedef struct {
   int pid;
@@ -66,7 +64,12 @@ typedef struct {
   char* reemplazo_cache;
   int retardo_cache;
   char* log_level;
+  // DATOS DE MEMORIA
+  int tam_pagina; // bytes
+  int entradas_tabla;
+  int niveles;
   t_config* configuracion;
+  t_config* config_mem; // Configuración de memoria
 } cpu_config_t;
 
 typedef struct {
@@ -96,7 +99,6 @@ void* conectar_kernel_dispatch(void* args);
 void* conectar_kernel_interrupt(void* args);
 
 // Funciones para instrucciones
-//pcb_t* recibir_pcb(int socket_dispatch, argumentos_conexion* data);
 char* recibir_instruccion_de_memoria(int socket, int pc,int pid);
 instruccion_t* decodificar_instruccion(char* linea_original);
 op_code instruccion_string_a_enum(char* instruccion_string);
@@ -109,7 +111,7 @@ char* formatear_argumentos(instruccion_t* instruccion);
 pc_pid_proceso_t* recibir_pc_pid(int socket, argumentos_conexion_cpu* data);
 
 //ejecución de instrucciones
-bool ejecutar_instruccion(instruccion_t* inst_dec, int socket_memoria, int socket_dispatch, pc_pid_proceso_t* pc_pid_proceso, argumentos_conexion_cpu* data);
+void ejecutar_instruccion(instruccion_t* inst_dec, int socket_memoria, int socket_dispatch, pc_pid_proceso_t* pc_pid_proceso, argumentos_conexion_cpu* data);
 void ejecutar_write(instruccion_t* inst_dec, int socket_memoria, pc_pid_proceso_t* pc_pid_proceso, argumentos_conexion_cpu* data);
 void ejecutar_read(instruccion_t* inst_dec, int socket_memoria, pc_pid_proceso_t* pc_pid_proceso, argumentos_conexion_cpu* data);
 uint32_t traducir_direccion_logica(int direccion_logica, int pid, argumentos_conexion_cpu* data, int socket_memoria);
@@ -119,11 +121,12 @@ uint32_t obtener_marco_de_memoria(int nro_pagina, int pid, argumentos_conexion_c
 void inicializar_tlb(int entradas_tlb, char* reemplazo_tlb);
 void inicializar_cache(int entradas, char* algoritmo);
 int consulta_tlb(int nro_pagina, int entradas_tlb);
-int consulta_cache(int nro_pagina, int entradas_cache);
+int consulta_cache(int nro_pagina, int entradas_cache, int retardo_cache);
 void cargar_pagina_tlb(int nro_pagina, char* reemplazo_tlb, int entradas_tlb, argumentos_conexion_cpu* data, int marco_memoria);
 void cargar_pagina_cache(int nro_pagina, char* reemplazo_cache, int entradas_cache, argumentos_conexion_cpu* data, int socket_memoria, int marco_memoria, int pid);
 void limpiar_cache(int pid, entrada_cache_t* cache, int entradas_cache, int socket_memoria, argumentos_conexion_cpu* data);
 void enviar_pagina_a_memoria(int pagina, int marco, int socket_memoria);
+void liberar_recursos_cpu(void);
 
 // MANEJO DE PAQUETES
 void empaquetar_instruccion(t_paquete* paquete, instruccion_t* instruccion);

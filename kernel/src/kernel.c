@@ -18,7 +18,7 @@ int ESTIMACION_INICIAL;
 int TIEMPO_SUSPENSION;
 char* LOG_LEVEL;
 int TIEMPO_SUSPENSION;
-
+int cant_io;
 t_list* cola_new;
 t_list* cola_ready;
 t_list* cola_exec;
@@ -27,8 +27,10 @@ t_list* cola_susp_blocked;
 t_list* cola_blocked;
 t_list* cola_exit;
 t_list* cola_io;
+t_list* tipos_io;
 t_list* dispositivos_io;
 t_list* lista_cpus;
+t_list* lista_io_en_espera;
 
 pthread_mutex_t mutex_cola_new;
 pthread_mutex_t mutex_cola_ready;
@@ -37,16 +39,18 @@ pthread_mutex_t mutex_cola_blocked;
 pthread_mutex_t mutex_cola_susp_blocked;
 pthread_mutex_t mutex_cola_susp_ready;
 pthread_mutex_t mutex_cola_exit;
+pthread_mutex_t mutex_tipos_io;
 pthread_mutex_t mutex_cola_io;
 pthread_mutex_t mutex_dispositivos_io;
 pthread_mutex_t mutex_exec[5];
 pthread_mutex_t mutex_cola_bloqueados;
 pthread_mutex_t mutex_creacion_de_p;
-
+pthread_mutex_t mutex_lista_cpus;
 
 
 sem_t sem_largo_plazo;
 sem_t sem_corto_plazo;
+sem_t nuevo_io;
 t_log* kernel_log;
 
 t_log* inicializar_kernel_log(void){

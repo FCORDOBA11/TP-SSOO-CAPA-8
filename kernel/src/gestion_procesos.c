@@ -76,7 +76,7 @@ void cambiar_estado(pcb_t* pcb, estado_proceso nuevo_estado) {
             list_add(cola_blocked, pcb);
             pthread_mutex_unlock(&mutex_cola_blocked);
             pthread_t hilo_mediano;
-            pthread_create(&hilo_mediano, NULL, mediano_plazo,&pcb);
+            pthread_create(&hilo_mediano, NULL, mediano_plazo, pcb);
             break;
 
         case SUSP_READY:
@@ -104,7 +104,7 @@ void cambiar_estado(pcb_t* pcb, estado_proceso nuevo_estado) {
             // No se encola en EXEC porque se está ejecutando, se gestiona por CPU
             break;
     }
-    
+
 
 }
 
@@ -155,9 +155,10 @@ void evaluar_posible_desalojo(pcb_t* nuevo_pcb) {
     double estimacion_mayor = -1;
     int socket_interrupt_cpu;
     int tam = list_size(lista_cpus);
+    pcb_t* ejecutando;
     for (int i = 0; i < tam; i++) {
         pthread_mutex_lock(&mutex_exec[i]);
-        pcb_t* ejecutando = procesos_en_ejecucion[i];
+        ejecutando= procesos_en_ejecucion[i];
         ejecutando->estimacion -= temporal_gettime(ejecutando->mt[EXEC]);
 
         if(ejecutando->estimacion < 0) {
@@ -173,8 +174,7 @@ void evaluar_posible_desalojo(pcb_t* nuevo_pcb) {
     }
 
     if (cpu_elegida != -1 && nuevo_pcb->estimacion < estimacion_mayor) {
-        log_info(kernel_log, "** Desalojo inteligente: (%f) < (%f), interrumpiendo CPU %d",
-        nuevo_pcb->estimacion, estimacion_mayor, cpu_elegida);
+        log_info(kernel_log, "## %d - Desalojado por algoritmo SJF/SRT", ejecutando->pid);
         cpu_t* cpu = list_get(lista_cpus, cpu_elegida);
         socket_interrupt_cpu = cpu->sock_interr;
         enviar_interrupcion_a_cpu(socket_interrupt_cpu);
@@ -210,7 +210,7 @@ void enviar_interrupcion_a_cpu(int socket_interrupt) {
         log_info(kernel_log, "Interrupción enviada a CPU (socket %d) para PID %d", socket_interrupt, pid_a_interrumpir);
     }
 
-    recibir_interrupcion_y_actualizar_pcb(socket_interrupt);
+    //recibir_interrupcion_y_actualizar_pcb(socket_interrupt);
 }
 //
 

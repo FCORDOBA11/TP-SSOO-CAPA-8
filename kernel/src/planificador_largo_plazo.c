@@ -35,11 +35,15 @@ void esperar_inicio_planificacion() {
 
     for(int i =0; i < cantidad_cpus; i++){
         pthread_mutex_init(&mutex_exec[i], NULL);
+        pthread_t hilo_planificador_corto;
+        id_y_socket* cpu_data=malloc(sizeof(id_y_socket));
+        cpu_t* cpu= list_get(lista_cpus,i);
+        cpu_data->soket_dispch = cpu->sock_disp;
+        cpu_data->id_cpu = cpu->id;
+        pthread_create(&hilo_planificador_corto, NULL, planificador_corto_plazo,cpu_data);
     }
 
     procesos_en_ejecucion = malloc(sizeof(pcb_t*) * cantidad_cpus);
-
-
 
     printf("Planificador de Largo Plazo iniciado.\n");
 
@@ -83,9 +87,9 @@ bool solicitar_desuspencion_proceso_memoria( int pid) {
     eliminar_paquete(paquete);
     close(socket_memoria);
 
-    return respuesta == 1; 
+    return respuesta == 0; 
 }
-bool solicitar_supencion_proceso_memoria(int pid) {
+bool solicitar_suspencion_proceso_memoria(int pid) {
     int socket_memoria = crear_conexion(kernel_log, IP_MEMORIA, PUERTO_MEMORIA);
     op_code codigo=KERNEL;
     send(socket_memoria,&codigo,sizeof(op_code),0);
@@ -99,7 +103,7 @@ bool solicitar_supencion_proceso_memoria(int pid) {
     eliminar_paquete(paquete);
     close(socket_memoria);
 
-    return respuesta == 1;
+    return respuesta == 0;
 }
 
 bool menor_tamanio(void* a, void* b) {
@@ -135,7 +139,7 @@ void* planificador_largo_plazo(void* _) {
 
         // NEW
         pthread_mutex_lock(&mutex_cola_new);
-        log_info(kernel_log, "antes de algoritmo a FIFO");
+        //log_info(kernel_log, "antes de algoritmo a FIFO");
         if (strcmp(ALGORITMO_INGRESO_A_READY,"FIFO")==0) {
             while (!list_is_empty(cola_new)) {
                 pcb_t* pcb = list_get(cola_new, 0);
@@ -166,7 +170,7 @@ void* planificador_largo_plazo(void* _) {
                     //log_info(kernel_log, "Proceso %d pasó de NEW a READY", pcb->pid);
                     // No incrementes i porque la lista se achicó
                 } else {
-                    log_info(kernel_log,"itero %d",i);
+                    //log_info(kernel_log,"itero %d",i);
                     // Si la memoria rechaza el proceso, avanza al siguiente
                     i++;
                 }
@@ -179,13 +183,19 @@ void* planificador_largo_plazo(void* _) {
 }
 
 void* mediano_plazo(pcb_t* pcb){
-    usleep(TIEMPO_SUSPENSION*10000);
+    usleep(TIEMPO_SUSPENSION*1000);
+    if(!pcb){
+    log_info(kernel_log,"pid es %d del que se va a bloquear",pcb->pid);
     pcb_t* pcb_actualizado=buscar_pcb_por_pid(pcb->pid);
+
     if(pcb_actualizado!=NULL){ 
         if(pcb_actualizado->estado==BLOCKED&&pcb_actualizado->me[EXEC]==pcb->me[EXEC]){
-            cambiar_estado(pcb,SUSP_BLOKED);
-            solicitar_supencion_proceso_memoria(pcb->pid);
+            cambiar_estado(pcb_actualizado,SUSP_BLOKED);
+            if(solicitar_suspencion_proceso_memoria(pcb->pid))
             sem_post(&sem_largo_plazo);
+        } else {
+            log_error(kernel_log, "efectivamente es null");
+        }
     }
     }
     //recibir_paquete_generico();
