@@ -33,7 +33,7 @@ argumentos_conexion* cargar_argumentos(char* ip, t_log* logger, int  puerto, cha
 
 int iniciar_servidor(t_log* logger, int puerto);
 int crear_conexion(t_log* logger, char* ip, int puerto);
-void liberar_conexion(int* socket_cliente);
+void liberar_conexion(int socket_cliente);
 int esperar_cliente(t_log* logger, int socket_servidor);
 void enviar_handshake(t_log* logger, int socket_cliente, const char* identificador);
 

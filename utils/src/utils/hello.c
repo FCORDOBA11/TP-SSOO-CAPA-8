@@ -114,9 +114,9 @@ int crear_conexion(t_log* logger, char* ip, int puerto) {
 }
 
 // CERRAR CONEXION
-void liberar_conexion(int* socket_cliente) {
-    close(*socket_cliente);
-    *socket_cliente = -1;
+void liberar_conexion(int socket_cliente) {
+    close(socket_cliente);
+    socket_cliente = -1;
 }
 
 // HANDSHAKE
