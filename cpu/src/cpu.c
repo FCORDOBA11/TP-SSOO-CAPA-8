@@ -126,12 +126,12 @@ void* conectar_kernel_dispatch(void* args) {
       // a modo debug
       log_info(data->logger, "Instrucción decodificada: %s", instruccion_a_string(instruccion_decodificada->tipo_instruccion));
 
-      printf("SE ESTA EJECUTANDO PC %d \n", pc_pid_proceso->pc);
-      printf("SE ESTA EJECUTANDO PID %d \n", pc_pid_proceso->pid);
+     // printf("SE ESTA EJECUTANDO PC %d \n", pc_pid_proceso->pc);
+     //printf("SE ESTA EJECUTANDO PID %d \n", pc_pid_proceso->pid);
 
       // FASE EXECUTE
       //socket_memoria = conexion_con_memoria(data);
-      printf("SOCKET MEMORIA PARA EXECUTE: %d \n", socket_memoria);
+      //printf("SOCKET MEMORIA PARA EXECUTE: %d \n", socket_memoria);
       ejecutar_instruccion(instruccion_decodificada, socket_memoria, socket_dispatch, pc_pid_proceso, data);
       // CHEQUEAR INTERRUPCIONES
       pthread_mutex_lock(&mutex_interrupcion);
@@ -251,7 +251,7 @@ void ejecutar_instruccion(instruccion_t* inst_dec, int socket_memoria, int socke
       // dispositivo
       agregar_a_paquete(paquete, inst_dec->argumentos[0], largo);
       // duracion
-      log_info(data->logger,"sali en la tele %s", inst_dec->argumentos[1]);
+      //log_info(data->logger,"sali en la tele %s", inst_dec->argumentos[1]);
       int duracion= atoi(inst_dec->argumentos[1]);
       agregar_a_paquete(paquete, &duracion, sizeof(int));
       enviar_paquete(paquete, socket_dispatch);
@@ -271,7 +271,7 @@ void ejecutar_instruccion(instruccion_t* inst_dec, int socket_memoria, int socke
       int largo_proc = strlen(inst_dec->argumentos[0]) + 1;
       agregar_a_paquete(paquete, &largo_proc, sizeof(int));
       // nombre proceso
-      log_info(data->logger, " maldito archivo %s",inst_dec->argumentos[0]);
+      //log_info(data->logger, " maldito archivo %s",inst_dec->argumentos[0]);
       agregar_a_paquete(paquete, inst_dec->argumentos[0], largo_proc);
       // tamaño
       int peso=atoi(inst_dec->argumentos[1]);
@@ -368,8 +368,8 @@ void ejecutar_read(instruccion_t* inst_dec, int socket_memoria, pc_pid_proceso_t
   memcpy(&tamanio_recibido,paquete_recibido->buffer->stream+offset, sizeof(int));
   offset += sizeof(int);
   memcpy(valor_leido,paquete_recibido->buffer->stream+offset, tamanio);
-  log_error(data->logger, "%d", tamanio_recibido);
-  log_error(data->logger, "PID: %d - Acción: READ - Dirección física: %d - Valor: %s", pc_pid_proceso->pid, dir_fisica, valor_leido);
+  //log_error(data->logger, "%d", tamanio_recibido);
+  //log_error(data->logger, "PID: %d - Acción: READ - Dirección física: %d - Valor: %s", pc_pid_proceso->pid, dir_fisica, valor_leido);
   valor_leido[tamanio] = '\0'; 
   offset += tamanio;
 
@@ -418,7 +418,7 @@ instruccion_t* decodificar_instruccion(char* instruccion_recibida) {
 }
 
 op_code instruccion_string_a_enum(char* instruccion_string) {
-  printf("ACA HAY ERROR - OPCODE: %s\n", instruccion_string);
+  //printf("ACA HAY ERROR - OPCODE: %s\n", instruccion_string);
   if (strcmp(instruccion_string, "NOOP") == 0) return NOOP;
   if (strcmp(instruccion_string, "WRITE") == 0) return WRITE;
   if (strcmp(instruccion_string, "READ") == 0) return READ;
@@ -456,8 +456,8 @@ char* recibir_instruccion_de_memoria(int socket, int pc, int pid) {
   t_paquete* paquete_a_enviar = crear_paquete(OP_PEDIR_INSTRUCCION);
   agregar_a_paquete(paquete_a_enviar, &pc, sizeof(int));
   agregar_a_paquete(paquete_a_enviar, &pid, sizeof(int)); // Identificar el proceso
-  printf("SE COMUNICA CON SOCKET: %d\n", socket);
-  printf("pc: %d y pid: %d\n", pc, pid);
+ // printf("SE COMUNICA CON SOCKET: %d\n", socket);
+  //printf("pc: %d y pid: %d\n", pc, pid);
   enviar_paquete(paquete_a_enviar, socket);
   eliminar_paquete(paquete_a_enviar);
   
@@ -467,13 +467,13 @@ char* recibir_instruccion_de_memoria(int socket, int pc, int pid) {
 
   memcpy(&tamanioInst, paquete_a_recibir->buffer->stream + offset, sizeof(int));
   offset += sizeof(int);
-  printf("TAMAÑO RECIBIDO: %d\n", tamanioInst);
+  //printf("TAMAÑO RECIBIDO: %d\n", tamanioInst);
   char* instruccion = malloc(tamanioInst);
   if (!instruccion)
     return NULL;
   memcpy(instruccion, paquete_a_recibir->buffer->stream + offset, tamanioInst);
   offset += tamanioInst;
-  printf("la maldita instruccion %s\n", instruccion);
+  //printf("la maldita instruccion %s\n", instruccion);
 
   eliminar_paquete(paquete_a_recibir);
 
