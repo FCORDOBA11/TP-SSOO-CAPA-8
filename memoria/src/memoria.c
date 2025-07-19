@@ -592,14 +592,10 @@ void manejo_pedir_instruccion(int socket_cliente, t_log* logger, t_paquete* paqu
   }
 
   char* instruccion = proc->instrucciones[pc];
-  printf("QUE INSTRUCCION ENVIA: %s", instruccion);
   int tamInstruccion = strlen(instruccion) + 1;
   t_paquete* paqueteEnviado = crear_paquete(OP_PEDIR_INSTRUCCION);
   agregar_a_paquete(paqueteEnviado, &tamInstruccion, sizeof(int));
-  log_info(logger,"Tamanio de instruccion: %d",tamInstruccion);
-
   agregar_a_paquete(paqueteEnviado, instruccion, tamInstruccion); // 
-  log_info(logger,"La instruccion en cuestion es: %s", instruccion);
   enviar_paquete(paqueteEnviado, socket_cliente);
   eliminar_paquete(paqueteEnviado);
 
@@ -669,7 +665,6 @@ int atender_peticion(int socket_cliente, t_log* logger) {
    log_info(logger, "No se recibieron mas paquetes de %d", socket_cliente);
    return 0;
   }
-  log_info(logger,"%d",paqueteRecibido->codigo_operacion);
   switch (paqueteRecibido->codigo_operacion) {
     case INIT_PROC_SYS:
       manejo_init_proc(socket_cliente, logger, paqueteRecibido);
