@@ -28,7 +28,7 @@ void* planificador_corto_plazo(void* args) {
             int min_idx = -1;
             double min_estim = 1e9;
             for (int i = 0; i < list_size(cola_ready); i++) {
-                log_info(kernel_log,"ejecute jas %d",i)
+                log_info(kernel_log,"ejecute jas %d",i);
                 pcb_t* candidato = list_get(cola_ready, i);
                 if (candidato->estimacion < min_estim) {
                     min_estim = candidato->estimacion;
@@ -39,9 +39,9 @@ void* planificador_corto_plazo(void* args) {
                 pcb = list_remove(cola_ready, min_idx);
             }
         }
-
+        
         pthread_mutex_unlock(&mutex_cola_ready); 
-
+        log_info(kernel_log,"pase mutex");
         if (!pcb) continue;
         
         //int cpu_id = obtener_id_cpu_libre(); 
