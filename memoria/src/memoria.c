@@ -36,7 +36,7 @@ t_log* inicializar_log(void) {
 }
 
 //Inicializa la config de memoria
-t_config* inicializar_config(void) {
+t_config* cdinicializar_config(void) {
   t_config* memoria_config = config_create("memoria.config");
 
   if (memoria_config == NULL) {     //tear down
