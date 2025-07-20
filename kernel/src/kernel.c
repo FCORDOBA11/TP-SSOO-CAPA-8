@@ -78,6 +78,7 @@ t_config* inicializar_kernel_config(void) {
   PUERTO_ESCUCHA_INTERRUPT = config_get_int_value(kernel_config, "PUERTO_ESCUCHA_INTERRUPT");
   PUERTO_ESCUCHA_DISPATCH = config_get_int_value(kernel_config, "PUERTO_ESCUCHA_DISPATCH");
   ALGORITMO_CORTO_PLAZO= config_get_string_value(kernel_config,"ALGORITMO_CORTO_PLAZO");
+  ESTIMACION_INICIAL = config_get_int_value(kernel_config, "ESTIMACION_INICIAL");
   ALGORITMO_INGRESO_A_READY = config_get_string_value(kernel_config,"ALGORITMO_INGRESO_A_READY");
   TIEMPO_SUSPENSION=config_get_int_value(kernel_config,"TIEMPO_SUSPENSION");
   //ip_CPU = config_get_string_value(config, "IP_CPU"); // Recibe IO
