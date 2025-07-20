@@ -185,7 +185,7 @@ void* planificador_largo_plazo(void* _) {
 void* mediano_plazo(pcb_t* pcb){
     usleep(TIEMPO_SUSPENSION*1000);
     if(!pcb){
-    log_info(kernel_log,"pid es %d del que se va a bloquear",pcb->pid);
+    log_info(kernel_log, "pid es %d del que se va a bloquear", pcb->pid);
     pcb_t* pcb_actualizado=buscar_pcb_por_pid(pcb->pid);
 
     if(pcb_actualizado!=NULL){ 

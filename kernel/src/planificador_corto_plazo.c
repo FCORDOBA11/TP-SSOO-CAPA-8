@@ -41,7 +41,6 @@ void* planificador_corto_plazo(void* args) {
         }
         
         pthread_mutex_unlock(&mutex_cola_ready); 
-        log_info(kernel_log,"pase mutex");
         if (!pcb) continue;
         
         //int cpu_id = obtener_id_cpu_libre(); 

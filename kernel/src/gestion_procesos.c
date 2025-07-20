@@ -148,33 +148,45 @@ void* loguear_metricas_estado(pcb_t* pcb) {
 
 
 void evaluar_posible_desalojo(pcb_t* nuevo_pcb) {
-    if (strcmp(ALGORITMO_CORTO_PLAZO, "SRT") != 0)
-        return;
-
+    if (strcmp(ALGORITMO_CORTO_PLAZO, "SRT") != 0) return;
+    log_info(kernel_log, "evaluando posible desalojo");
     int cpu_elegida = -1;
     double estimacion_mayor = -1;
     int socket_interrupt_cpu;
     int tam = list_size(lista_cpus);
     pcb_t* ejecutando;
+    // 1 - chequear si una cpu esta libre
     for (int i = 0; i < tam; i++) {
         pthread_mutex_lock(&mutex_exec[i]);
-        ejecutando= procesos_en_ejecucion[i];
+        ejecutando = procesos_en_ejecucion[i];
+        if (!ejecutando){ 
+        pthread_mutex_unlock(&mutex_exec[i]);
+        return;
+        }
+    }
+    log_info(kernel_log, "hay una libre");
+    for (int i = 0; i < tam; i++) {
+        log_info(kernel_log, "viendo cual esta a remplazar");
+        pthread_mutex_lock(&mutex_exec[i]);
+        ejecutando = procesos_en_ejecucion[i];
+        
         ejecutando->estimacion -= temporal_gettime(ejecutando->mt[EXEC]);
-
         if(ejecutando->estimacion < 0) {
             ejecutando->estimacion = 0;
         }
-        if (ejecutando != NULL) {
+        //if (ejecutando != NULL) {
             if (ejecutando->estimacion > estimacion_mayor) {
                 estimacion_mayor = ejecutando->estimacion;
                 cpu_elegida = i;
+
             }
-        }
+        //}
         pthread_mutex_unlock(&mutex_exec[i]);
     }
+    
 
     if (cpu_elegida != -1 && nuevo_pcb->estimacion < estimacion_mayor) {
-        log_info(kernel_log, "## %d - Desalojado por algoritmo SJF/SRT", ejecutando->pid);
+        log_info(kernel_log, "## %d - Desalojado por algoritmo SRT", ejecutando->pid);
         cpu_t* cpu = list_get(lista_cpus, cpu_elegida);
         socket_interrupt_cpu = cpu->sock_interr;
         enviar_interrupcion_a_cpu(socket_interrupt_cpu);
