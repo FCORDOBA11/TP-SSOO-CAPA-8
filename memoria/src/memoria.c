@@ -661,6 +661,8 @@ void manejo_finalizar_proc (int socket_cliente, t_log* logger, t_paquete* paquet
 int atender_peticion(int socket_cliente, t_log* logger) {
   t_paquete* paqueteRecibido = recibir_paquete_generico(socket_cliente);
 
+  printf("Se recibio peticion");
+
   if(!paqueteRecibido) { //tear down
    log_info(logger, "No se recibieron mas paquetes de %d", socket_cliente);
    return 0;
