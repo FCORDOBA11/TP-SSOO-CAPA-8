@@ -67,7 +67,18 @@ void cambiar_estado(pcb_t* pcb, estado_proceso nuevo_estado) {
             list_add(cola_ready, pcb);
             pthread_mutex_unlock(&mutex_cola_ready);
 
-            evaluar_posible_desalojo(pcb);
+            int cant_procesos_en_ejecucion = 0;
+            log_info(kernel_log, "## (%d) - Cantidad de procesos en ejecución: %d", pcb->pid, cant_procesos_en_ejecucion);
+            for(int i=0;i < list_size(lista_cpus);i++){
+                if(procesos_en_ejecucion[i] != NULL) cant_procesos_en_ejecucion++;
+            }
+             log_info(kernel_log, "----------cantidad procesos ----------------------%d", cant_procesos_en_ejecucion);
+
+            
+
+            if(cant_procesos_en_ejecucion != 0) {
+                evaluar_posible_desalojo(pcb);
+            } 
             
             break;
 
@@ -159,16 +170,18 @@ void evaluar_posible_desalojo(pcb_t* nuevo_pcb) {
     for (int i = 0; i < tam; i++) {
         pthread_mutex_lock(&mutex_exec[i]);
         ejecutando = procesos_en_ejecucion[i];
-        if (!ejecutando){ 
+        if (!ejecutando->pid){ 
         pthread_mutex_unlock(&mutex_exec[i]);
         return;
         }
+        pthread_mutex_unlock(&mutex_exec[i]);
     }
     log_info(kernel_log, "hay una libre");
     for (int i = 0; i < tam; i++) {
         log_info(kernel_log, "viendo cual esta a remplazar");
         pthread_mutex_lock(&mutex_exec[i]);
         ejecutando = procesos_en_ejecucion[i];
+        log_info(kernel_log, "--------------------------------%d", ejecutando->pid);
         
         ejecutando->estimacion -= temporal_gettime(ejecutando->mt[EXEC]);
         if(ejecutando->estimacion < 0) {

@@ -32,6 +32,10 @@ void esperar_inicio_planificacion() {
     pthread_join(conexions_cpus, NULL);
 
     int cantidad_cpus = list_size(lista_cpus);
+    procesos_en_ejecucion = malloc(sizeof(pcb_t*) * cantidad_cpus);
+    for(int i = 0; i < cantidad_cpus; i++) {
+    procesos_en_ejecucion[i] = NULL;
+}
 
     for(int i =0; i < cantidad_cpus; i++){
         pthread_mutex_init(&mutex_exec[i], NULL);
@@ -41,9 +45,9 @@ void esperar_inicio_planificacion() {
         cpu_data->soket_dispch = cpu->sock_disp;
         cpu_data->id_cpu = cpu->id;
         pthread_create(&hilo_planificador_corto, NULL, planificador_corto_plazo,cpu_data);
-    }
+        procesos_en_ejecucion[i] = NULL;
 
-    procesos_en_ejecucion = malloc(sizeof(pcb_t*) * cantidad_cpus);
+    }
 
     printf("Planificador de Largo Plazo iniciado.\n");
 
