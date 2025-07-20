@@ -160,43 +160,46 @@ void* loguear_metricas_estado(pcb_t* pcb) {
 
 void evaluar_posible_desalojo(pcb_t* nuevo_pcb) {
     if (strcmp(ALGORITMO_CORTO_PLAZO, "SRT") != 0) return;
-    log_info(kernel_log, "evaluando posible desalojo");
+    log_info(kernel_log, "Evaluando posible desalojo...");
     int cpu_elegida = -1;
     double estimacion_mayor = -1;
     int socket_interrupt_cpu;
     int tam = list_size(lista_cpus);
     pcb_t* ejecutando;
     // 1 - chequear si una cpu esta libre
-    for (int i = 0; i < tam; i++) {
-        pthread_mutex_lock(&mutex_exec[i]);
-        ejecutando = procesos_en_ejecucion[i];
-        if (!ejecutando->pid){ 
-        pthread_mutex_unlock(&mutex_exec[i]);
-        return;
-        }
-        pthread_mutex_unlock(&mutex_exec[i]);
-    }
+    // for (int i = 0; i < tam; i++) {
+    //     pthread_mutex_lock(&mutex_exec[i]);
+    //     ejecutando = procesos_en_ejecucion[i];
+    //     if (!ejecutando->pid){ 
+    //     pthread_mutex_unlock(&mutex_exec[i]);
+    //     return;
+    //     }
+    //     pthread_mutex_unlock(&mutex_exec[i]);
+    // }
     log_info(kernel_log, "hay una libre");
     for (int i = 0; i < tam; i++) {
         log_info(kernel_log, "viendo cual esta a remplazar");
-        pthread_mutex_lock(&mutex_exec[i]);
+        //pthread_mutex_lock(&mutex_exec[i]);
         ejecutando = procesos_en_ejecucion[i];
         log_info(kernel_log, "--------------------------------%d", ejecutando->pid);
         
         ejecutando->estimacion -= temporal_gettime(ejecutando->mt[EXEC]);
+        log_info(kernel_log, "estimacion post resta temporal gettime -------- %d", ejecutando->estimacion);
         if(ejecutando->estimacion < 0) {
             ejecutando->estimacion = 0;
         }
         //if (ejecutando != NULL) {
-            if (ejecutando->estimacion > estimacion_mayor) {
-                estimacion_mayor = ejecutando->estimacion;
-                cpu_elegida = i;
-
-            }
+            log_info(kernel_log, "EJECUTANDO ESTIMACION %d ESTIMACION MAYOR %d", ejecutando->estimacion, estimacion_mayor);
+        if (ejecutando->estimacion > estimacion_mayor) {
+            log_info(kernel_log, "----------_ENTREEE ACTUALIZAR ESTIMACION MAYOR");
+            estimacion_mayor = ejecutando->estimacion;
+            log_info(kernel_log,"------------------ ESTIMACION MAYOR ACTUALIZADA %d", ejecutando->estimacion); 
+            cpu_elegida = i;
+       }
         //}
-        pthread_mutex_unlock(&mutex_exec[i]);
+        //pthread_mutex_unlock(&mutex_exec[i]);
     }
-    
+    log_info(kernel_log, "CPU ELEGIDA %d, ESTIMACION ACTUAL %d, ESTUIMACION MAYOR %d", cpu_elegida, nuevo_pcb->estimacion, estimacion_mayor);
 
     if (cpu_elegida != -1 && nuevo_pcb->estimacion < estimacion_mayor) {
         log_info(kernel_log, "## %d - Desalojado por algoritmo SRT", ejecutando->pid);

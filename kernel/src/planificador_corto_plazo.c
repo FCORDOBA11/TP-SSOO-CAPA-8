@@ -45,7 +45,8 @@ void* planificador_corto_plazo(void* args) {
         //int cpu_id = obtener_id_cpu_libre(); 
         //log_info(kernel_log,"soy el planificar odr %d a cpu %d",a, cpu_id);
         pthread_mutex_lock(&mutex_exec[cpu_ident->id_cpu-1]);
-        procesos_en_ejecucion[cpu_ident->id_cpu] = pcb;
+        procesos_en_ejecucion[cpu_ident->id_cpu-1] = pcb;
+        log_info(kernel_log, "--------------------------%d",cpu_ident->id_cpu-1);
         pthread_mutex_unlock(&mutex_exec[cpu_ident->id_cpu-1]);
 
 
