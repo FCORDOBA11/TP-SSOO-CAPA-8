@@ -163,6 +163,7 @@ void evaluar_posible_desalojo(pcb_t* nuevo_pcb) {
     log_info(kernel_log, "Evaluando posible desalojo...");
     int cpu_elegida = -1;
     double estimacion_mayor = -1;
+    log_info(kernel_log, "ESTIMACION MAYOR INICIAL %f",estimacion_mayor);
     int socket_interrupt_cpu;
     int tam = list_size(lista_cpus);
     pcb_t* ejecutando;
@@ -183,23 +184,25 @@ void evaluar_posible_desalojo(pcb_t* nuevo_pcb) {
         ejecutando = procesos_en_ejecucion[i];
         log_info(kernel_log, "--------------------------------%d", ejecutando->pid);
         
-        ejecutando->estimacion -= temporal_gettime(ejecutando->mt[EXEC]);
-        log_info(kernel_log, "estimacion post resta temporal gettime -------- %d", ejecutando->estimacion);
-        if(ejecutando->estimacion < 0) {
-            ejecutando->estimacion = 0;
+        //ejecutando->estimacion -= temporal_gettime(ejecutando->mt[EXEC]);
+        double estimacion_restante = ejecutando->estimacion - temporal_gettime(ejecutando->mt[EXEC]);  
+        log_info(kernel_log, "estimacion post resta temporal gettime -------- %f", estimacion_restante);
+        if(estimacion_restante < 0) {
+            estimacion_restante = 0;
         }
         //if (ejecutando != NULL) {
-            log_info(kernel_log, "EJECUTANDO ESTIMACION %d ESTIMACION MAYOR %d", ejecutando->estimacion, estimacion_mayor);
-        if (ejecutando->estimacion > estimacion_mayor) {
+            log_info(kernel_log, "EJECUTANDO ESTIMACION %f ESTIMACION MAYOR %f", estimacion_restante, estimacion_mayor);
+        if (estimacion_restante > estimacion_mayor) {
             log_info(kernel_log, "----------_ENTREEE ACTUALIZAR ESTIMACION MAYOR");
-            estimacion_mayor = ejecutando->estimacion;
-            log_info(kernel_log,"------------------ ESTIMACION MAYOR ACTUALIZADA %d", ejecutando->estimacion); 
+            estimacion_mayor = estimacion_restante;
             cpu_elegida = i;
-       }
+        }
+            log_info(kernel_log,"------------------ ESTIMACION MAYOR ACTUALIZADA %f", estimacion_mayor); 
         //}
         //pthread_mutex_unlock(&mutex_exec[i]);
     }
-    log_info(kernel_log, "CPU ELEGIDA %d, ESTIMACION ACTUAL %d, ESTUIMACION MAYOR %d", cpu_elegida, nuevo_pcb->estimacion, estimacion_mayor);
+    
+    log_info(kernel_log, "CPU ELEGIDA %d, ESTIMACION ACTUAL %f, ESTUIMACION MAYOR %f", cpu_elegida, nuevo_pcb->estimacion, estimacion_mayor);
 
     if (cpu_elegida != -1 && nuevo_pcb->estimacion < estimacion_mayor) {
         log_info(kernel_log, "## %d - Desalojado por algoritmo SRT", ejecutando->pid);
@@ -208,6 +211,7 @@ void evaluar_posible_desalojo(pcb_t* nuevo_pcb) {
         enviar_interrupcion_a_cpu(socket_interrupt_cpu);
     }
 }
+
 
 
 void enviar_interrupcion_a_cpu(int socket_interrupt) {
