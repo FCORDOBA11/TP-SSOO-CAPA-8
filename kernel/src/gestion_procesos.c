@@ -11,6 +11,7 @@ extern pcb_t** procesos_en_ejecucion;
 extern double rafaga_real;
 
 
+
 extern int ESTIMACION_INICIAL;
 
 
@@ -32,6 +33,9 @@ pcb_t* crear_pcb(int tamanio,char* nombre_archivo) {
     nuevo_proceso->estimacion = ESTIMACION_INICIAL;
     cambiar_estado(nuevo_proceso,NEW);
     nuevo_proceso->estimacion_anterior = 0;
+    nuevo_proceso->temporizador_rafaga_actual = temporal_create();
+    temporal_stop(nuevo_proceso->temporizador_rafaga_actual);
+
     return nuevo_proceso;
 }
 
@@ -113,7 +117,13 @@ void cambiar_estado(pcb_t* pcb, estado_proceso nuevo_estado) {
             break;
 
         case EXEC:
-            pcb->tiempo_parcial_execute = temporal_gettime(pcb->mt[EXEC]);           
+            pcb->tiempo_parcial_execute = temporal_gettime(pcb->mt[EXEC]);       
+
+            temporal_stop(pcb->temporizador_rafaga_actual);
+            temporal_destroy(pcb->temporizador_rafaga_actual);
+            pcb->temporizador_rafaga_actual = temporal_create();
+
+
             pthread_mutex_lock(&mutex_cola_exec);
             list_add(cola_exec, pcb);
             pthread_mutex_unlock(&mutex_cola_exec);
@@ -178,14 +188,22 @@ void evaluar_posible_desalojo(pcb_t* nuevo_pcb) {
         pthread_mutex_lock(&mutex_exec[i]);
         ejecutando = procesos_en_ejecucion[i];
         log_info(kernel_log, "PID DE PROCESO EJECUTANDO  %d", ejecutando->pid);
+
+
+    int tiempo_rafaga_actual = temporal_gettime(ejecutando->temporizador_rafaga_actual);
+    int estimacion_restante = ejecutando->estimacion - tiempo_rafaga_actual;
+
+
+
         
-        int tiempo_en_execute = temporal_gettime(ejecutando->mt[EXEC]) - ejecutando->tiempo_parcial_execute;
-        int estimacion_restante = ejecutando->estimacion - tiempo_en_execute;
+        // int tiempo_en_execute = temporal_gettime(ejecutando->mt[EXEC]) - ejecutando->tiempo_parcial_execute;
+        // int estimacion_restante = ejecutando->estimacion - tiempo_en_execute;
         log_info(kernel_log, "TIEMPO TOTAL DE TODO EXECUTE %d", temporal_gettime(ejecutando->mt[EXEC]));
 
-        log_info(kernel_log, "TIEMPO PARCIAL DE EXECUTE %d", ejecutando->tiempo_parcial_execute);
+        //log_info(kernel_log, "TIEMPO PARCIAL DE EXECUTE %d", ejecutando->tiempo_parcial_execute);
 
-        log_info(kernel_log, "TIEMPO PASADO DE TIMESTAP %d", tiempo_en_execute);
+
+        log_info(kernel_log, "TIEMPO PASADO DE TIMESTAP %d", tiempo_rafaga_actual);
         log_info(kernel_log, "estimacion post resta temporal gettime -------- %d", estimacion_restante);
         if(estimacion_restante < 0) {
             log_info(kernel_log, "ESTIMACION RESTANTE MENOR A 0");
@@ -274,3 +292,4 @@ bool cpu_tiene_socket(void* elem) {
     int socket_buscado;
     return cpu->sock_interr == socket_buscado;
 }
+
