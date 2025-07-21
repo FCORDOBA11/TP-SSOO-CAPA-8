@@ -171,10 +171,10 @@ void evaluar_posible_desalojo(pcb_t* nuevo_pcb) {
     int cpu_elegida = -1;
     log_info(kernel_log, "ESTIMACION MAYOR INICIAL %d",estimacion_mayor);
     int socket_interrupt_cpu;
-    int tam = list_size(lista_cpus);
     pcb_t* ejecutando;
 
-    for (int i = 0; i < tam; i++) {
+//1) oara cada CPU, calcula el tiempo restante
+    for (int i = 0; i < list_size(lista_cpus); i++) {
         pthread_mutex_lock(&mutex_exec[i]);
         ejecutando = procesos_en_ejecucion[i];
         log_info(kernel_log, "PID DE PROCESO EJECUTANDO  %d", ejecutando->pid);
@@ -205,7 +205,7 @@ void evaluar_posible_desalojo(pcb_t* nuevo_pcb) {
     }
     
     log_info(kernel_log, "CPU ELEGIDA %d, ESTIMACION ACTUAL %d, ESTUIMACION MAYOR %d", cpu_elegida, nuevo_pcb->estimacion, estimacion_mayor);
-
+//2) su el nuevo tieen menor estimacion que el mayor, interrumpe
     if (cpu_elegida != -1 && nuevo_pcb->estimacion < estimacion_mayor) {
         log_info(kernel_log, "## %d - Desalojado por algoritmo SRT", ejecutando->pid);
         cpu_t* cpu = list_get(lista_cpus, cpu_elegida);

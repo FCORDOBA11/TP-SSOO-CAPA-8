@@ -79,9 +79,7 @@ void* planificador_corto_plazo(void* args) {
         rafaga_real = temporal_gettime(tiempoEnExecute);
         log_info(kernel_log, "TIEMPO ENXECUTEEEEE %d", rafaga_real);
         temporal_destroy(tiempoEnExecute);
-        
-        
-        
+    
         //Actualizar estimacion
         pcb->estimacion_anterior = pcb->estimacion;
         log_info(kernel_log, "ESTIMACION ANTES DE SER ACTUALIZADAAAAA ---------------%d", pcb->estimacion);
@@ -92,6 +90,9 @@ void* planificador_corto_plazo(void* args) {
         pcb->estimacion = ALFA * rafaga_real + (1 - ALFA) * pcb->estimacion_anterior;
         log_info(kernel_log, "ESTIMACION ACTUALIZADAAAAA ---------------%d", pcb->estimacion);
         
+        pthread_mutex_lock(&mutex_exec[cpu_ident->id_cpu-1]);
+        procesos_en_ejecucion[cpu_ident->id_cpu-1] = NULL;
+        pthread_mutex_unlock(&mutex_exec[cpu_ident->id_cpu-1]);
         
         atender_syscall(respuesta);
 
@@ -99,7 +100,7 @@ void* planificador_corto_plazo(void* args) {
 
         cpu->ocupado = false;
 
-
+    sem_post(&sem_corto_plazo);
         //free(respuesta);
     }
     return NULL;
