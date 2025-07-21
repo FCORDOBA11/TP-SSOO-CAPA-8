@@ -1,10 +1,10 @@
 #include "./include/estructuras.h"
 #include <unistd.h>
 extern char* ALGORITMO_CORTO_PLAZO;
-extern int ALFA;
+extern double ALFA;
 extern t_list* lista_cpus;
 extern pcb_t** procesos_en_ejecucion;
-
+int rafaga_real;
 
 
 
@@ -34,28 +34,27 @@ void* planificador_corto_plazo(void* args) {
                     min_idx = i;
                 }
             }
+            log_info(kernel_log, "MIN INDEX %d",min_idx);
             if (min_idx != -1){
                 pcb = list_remove(cola_ready, min_idx);
             }
         }
         
-        pthread_mutex_unlock(&mutex_cola_ready); 
+         pthread_mutex_unlock(&mutex_cola_ready); 
         if (!pcb) continue;
+
         
         //int cpu_id = obtener_id_cpu_libre(); 
         //log_info(kernel_log,"soy el planificar odr %d a cpu %d",a, cpu_id);
         pthread_mutex_lock(&mutex_exec[cpu_ident->id_cpu-1]);
         procesos_en_ejecucion[cpu_ident->id_cpu-1] = pcb;
-        log_info(kernel_log, "--------------------------%d",cpu_ident->id_cpu-1);
+        log_info(kernel_log, "---------------ENTRO A EJECUCION-----------%d",cpu_ident->id_cpu-1);
         pthread_mutex_unlock(&mutex_exec[cpu_ident->id_cpu-1]);
 
 
         cambiar_estado(pcb, EXEC);
 
         t_temporal* tiempoEnExecute = temporal_create();
-
-        //esta de mas
-        //log_info(kernel_log, "## (%d) Pasa del estado READY al estado EXEC", pcb->pid);
         
         //Enviar PCB a la CPU 
         pthread_mutex_lock(&mutex_lista_cpus);
@@ -63,23 +62,42 @@ void* planificador_corto_plazo(void* args) {
         pthread_mutex_unlock(&mutex_lista_cpus);
 
         enviar_pcb_a_cpu(pcb, cpu_ident->soket_dispch); //CAMBIAR A LISTA DE CPUS
+        log_info(kernel_log, "SE ENVIO PCB A CPU");
         
         t_syscall* respuesta = recibir_syscall(cpu_ident->soket_dispch);
-        int rafaga_real = temporal_gettime(tiempoEnExecute);
-        
-        
-        
-        
+        log_info(kernel_log, "RECIBI RESPUESTA DE CPU");
+        log_info(kernel_log, "ESTIMACION DE PCB DESDE CORTO PLAZO %f", pcb->estimacion);
+        if(pcb->estimacion <= 0) {
+            //cambiar_estado(pcb, EXIT);
+            //procesos_en_ejecucion[cpu_ident->id_cpu-1] = NULL;
+            sem_post(&sem_largo_plazo);
+            continue;
+        }
+
+
+
+        rafaga_real = temporal_gettime(tiempoEnExecute);
+        log_info(kernel_log, "TIEMPO ENXECUTEEEEE %d", rafaga_real);
         temporal_destroy(tiempoEnExecute);
         
-        atender_syscall(respuesta);
+        
+        
         //Actualizar estimacion
-        double estimacion_anterior = pcb->estimacion;
-        pcb->estimacion = ALFA * rafaga_real + (1 - ALFA) * estimacion_anterior;
+        pcb->estimacion_anterior = pcb->estimacion;
+        log_info(kernel_log, "ESTIMACION ANTES DE SER ACTUALIZADAAAAA ---------------%d", pcb->estimacion);
+
+        
+        log_info(kernel_log, "ALFAAAAA---------------%f", ALFA);
+
+        pcb->estimacion = ALFA * rafaga_real + (1 - ALFA) * pcb->estimacion_anterior;
+        log_info(kernel_log, "ESTIMACION ACTUALIZADAAAAA ---------------%d", pcb->estimacion);
+        
+        
+        atender_syscall(respuesta);
 
         //Delegar manejo de syscalls a manejo_syscalls.c
-        cpu->ocupado = false;
 
+        cpu->ocupado = false;
 
 
         //free(respuesta);

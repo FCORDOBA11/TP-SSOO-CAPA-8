@@ -23,8 +23,10 @@ typedef struct{
 	estado_proceso estado;
 	int tamanio;
 	int tiempo_io;
-	double estimacion;
+	int estimacion;
 	char* nombre_archivo;
+	int estimacion_anterior;
+	int tiempo_parcial_execute;
 } pcb_t;
 
 

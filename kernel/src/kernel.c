@@ -13,7 +13,7 @@ int PUERTO_ESCUCHA_INTERRUPT;
 int PUERTO_ESCUCHA_IO;
 char* ALGORITMO_CORTO_PLAZO;
 char* ALGORITMO_INGRESO_A_READY;
-int ALFA;
+double ALFA;
 int ESTIMACION_INICIAL;
 int TIEMPO_SUSPENSION;
 char* LOG_LEVEL;
@@ -81,6 +81,7 @@ t_config* inicializar_kernel_config(void) {
   ESTIMACION_INICIAL = config_get_int_value(kernel_config, "ESTIMACION_INICIAL");
   ALGORITMO_INGRESO_A_READY = config_get_string_value(kernel_config,"ALGORITMO_INGRESO_A_READY");
   TIEMPO_SUSPENSION=config_get_int_value(kernel_config,"TIEMPO_SUSPENSION");
+  ALFA=config_get_double_value(kernel_config, "ALFA");
   //ip_CPU = config_get_string_value(config, "IP_CPU"); // Recibe IO
 
   return kernel_config;
