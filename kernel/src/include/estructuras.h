@@ -116,6 +116,8 @@ extern pthread_mutex_t mutex_lista_cpus;
 
 extern sem_t sem_largo_plazo;
 extern sem_t sem_corto_plazo;
+extern sem_t sacar_execute;
+
 
 extern t_log* kernel_log;
 

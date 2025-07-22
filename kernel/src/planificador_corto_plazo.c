@@ -5,7 +5,7 @@ extern double ALFA;
 extern t_list* lista_cpus;
 extern pcb_t** procesos_en_ejecucion;
 int64_t rafaga_real;
-
+extern  sem_t sacar_execute;
 
 
 void* planificador_corto_plazo(void* args) {
@@ -87,8 +87,16 @@ void* planificador_corto_plazo(void* args) {
         
         log_info(kernel_log, "ALFAAAAA---------------%f", ALFA);
 
+        pthread_t hilo_syscall;
+        pthread_create(&hilo_syscall,NULL,atender_syscall, respuesta);
+        pthread_detach(hilo_syscall);
+
         pcb->estimacion = ALFA * rafaga_real + (1 - ALFA) * pcb->estimacion_anterior;
         log_info(kernel_log, "ESTIMACION ACTUALIZADAAAAA ---------------%d", pcb->estimacion);
+        if(!respuesta->tipo != INTERRUPCION) {
+        signal(&sacar_execute);
+        }
+        wait(&sacar_execute);
         pthread_mutex_lock(&mutex_lista_cpus);
         pthread_mutex_lock(&mutex_exec[cpu_ident->id_cpu-1]);
         cpu->ocupado = false;
@@ -96,9 +104,6 @@ void* planificador_corto_plazo(void* args) {
         pthread_mutex_unlock(&mutex_exec[cpu_ident->id_cpu-1]);
         pthread_mutex_unlock(&mutex_lista_cpus);
         
-        pthread_t hilo_syscall;
-        pthread_create(&hilo_syscall,NULL,atender_syscall, respuesta);
-        pthread_detach(hilo_syscall);
 
         //Delegar manejo de syscalls a manejo_syscalls.c
         

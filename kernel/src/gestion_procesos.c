@@ -74,7 +74,6 @@ void cambiar_estado(pcb_t* pcb, estado_proceso nuevo_estado) {
             pthread_mutex_lock(&mutex_cola_ready);
             list_add(cola_ready, pcb);
             pthread_mutex_unlock(&mutex_cola_ready);
-            sem_post(&sem_corto_plazo);
             int cant_procesos_en_ejecucion = 0;
             log_info(kernel_log, "## (%d) - Cantidad de procesos en ejecución: %d", pcb->pid, cant_procesos_en_ejecucion);
             for(int i=0;i < list_size(lista_cpus);i++){
@@ -87,7 +86,8 @@ void cambiar_estado(pcb_t* pcb, estado_proceso nuevo_estado) {
             if(cant_procesos_en_ejecucion != 0) {
                 evaluar_posible_desalojo(pcb);
             } 
-            
+            sem_post(&sem_corto_plazo);
+
             break;
 
         case BLOCKED:
@@ -231,6 +231,7 @@ void evaluar_posible_desalojo(pcb_t* nuevo_pcb) {
 //2) su el nuevo tieen menor estimacion que el mayor, interrumpe
     if (cpu_elegida != -1 && nuevo_pcb->estimacion < estimacion_mayor) {
         log_info(kernel_log, "## %d - Desalojado por algoritmo SRT", ejecutando->pid);
+        log_info(kernel_log, "ENTRA PROCESOS QUE DESALOJA %d", nuevo_pcb->pid);
         cpu_t* cpu = list_get(lista_cpus, cpu_elegida);
         socket_interrupt_cpu = cpu->sock_interr;
         enviar_interrupcion_a_cpu(socket_interrupt_cpu);
@@ -254,6 +255,8 @@ void enviar_interrupcion_a_cpu(int socket_interrupt) {
             break;
         }
     }
+
+    signal(&sacar_execute);
 
     if (pid_a_interrumpir == -1) {
         log_warning(kernel_log, "No se encontró proceso en ejecución para interrumpir en el socket %d", socket_interrupt);

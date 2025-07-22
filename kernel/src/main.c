@@ -77,6 +77,8 @@ int main(int argc, char* argv[]) {
     sem_init(&sem_corto_plazo, 0, 0);
     sem_init(&sem_largo_plazo, 0,1);
     sem_init(&nuevo_io,0,0);
+    sem_init(&sacar_execute,0,0);
+
 
     //crear hilos de planificacion
     

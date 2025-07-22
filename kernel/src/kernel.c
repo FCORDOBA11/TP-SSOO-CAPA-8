@@ -50,7 +50,9 @@ pthread_mutex_t mutex_lista_cpus;
 
 sem_t sem_largo_plazo;
 sem_t sem_corto_plazo;
+sem_t sacar_execute;
 sem_t nuevo_io;
+
 t_log* kernel_log;
 
 t_log* inicializar_kernel_log(void){
