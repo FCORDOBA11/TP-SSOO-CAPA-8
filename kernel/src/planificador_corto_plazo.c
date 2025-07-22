@@ -4,7 +4,7 @@ extern char* ALGORITMO_CORTO_PLAZO;
 extern double ALFA;
 extern t_list* lista_cpus;
 extern pcb_t** procesos_en_ejecucion;
-int rafaga_real;
+int64_t rafaga_real;
 
 
 
@@ -62,17 +62,17 @@ void* planificador_corto_plazo(void* args) {
         pthread_mutex_unlock(&mutex_lista_cpus);
 
         enviar_pcb_a_cpu(pcb, cpu_ident->soket_dispch); //CAMBIAR A LISTA DE CPUS
-        log_info(kernel_log, "SE ENVIO PCB A CPU");
+        log_info(kernel_log, "SE ENVIO PCB A CPU con esta estimacion %d",pcb->estimacion);
         
         t_syscall* respuesta = recibir_syscall(cpu_ident->soket_dispch);
         log_info(kernel_log, "RECIBI RESPUESTA DE CPU");
-        log_info(kernel_log, "ESTIMACION DE PCB DESDE CORTO PLAZO %f", pcb->estimacion);
-        if(pcb->estimacion <= 0) {
+        log_info(kernel_log, "ESTIMACION DE PCB DESDE CORTO PLAZO %d", pcb->estimacion);
+        /*if(pcb->estimacion <= 0) {
             //cambiar_estado(pcb, EXIT);
             //procesos_en_ejecucion[cpu_ident->id_cpu-1] = NULL;
             sem_post(&sem_largo_plazo);
             continue;
-        }
+        }*/
 
 
 
@@ -89,18 +89,20 @@ void* planificador_corto_plazo(void* args) {
 
         pcb->estimacion = ALFA * rafaga_real + (1 - ALFA) * pcb->estimacion_anterior;
         log_info(kernel_log, "ESTIMACION ACTUALIZADAAAAA ---------------%d", pcb->estimacion);
-        
+        pthread_mutex_lock(&mutex_lista_cpus);
         pthread_mutex_lock(&mutex_exec[cpu_ident->id_cpu-1]);
+        cpu->ocupado = false;
         procesos_en_ejecucion[cpu_ident->id_cpu-1] = NULL;
         pthread_mutex_unlock(&mutex_exec[cpu_ident->id_cpu-1]);
+        pthread_mutex_unlock(&mutex_lista_cpus);
         
-        atender_syscall(respuesta);
+        pthread_t hilo_syscall;
+        pthread_create(&hilo_syscall,NULL,atender_syscall, respuesta);
+        pthread_detach(hilo_syscall);
 
         //Delegar manejo de syscalls a manejo_syscalls.c
-
-        cpu->ocupado = false;
-
-    sem_post(&sem_corto_plazo);
+        
+    //sem_post(&sem_corto_plazo);
         //free(respuesta);
     }
     return NULL;

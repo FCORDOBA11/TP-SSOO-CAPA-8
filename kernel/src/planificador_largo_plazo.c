@@ -132,7 +132,7 @@ void* planificador_largo_plazo(void* _) {
             if (solicitar_desuspencion_proceso_memoria(pcb->pid)) {
                 list_remove(cola_susp_ready, 0);
                 cambiar_estado(pcb, READY);
-                sem_post(&sem_corto_plazo);
+                //sem_post(&sem_corto_plazo);
                 log_info(kernel_log, "Proceso %d pasó de SUSP READY a READY", pcb->pid);
             } else {
                 break;
@@ -150,7 +150,7 @@ void* planificador_largo_plazo(void* _) {
                 if (solicitar_inicio_proceso_memoria(pcb->nombre_archivo,pcb->pid, pcb->tamanio)) {
                     list_remove(cola_new, 0);
                     cambiar_estado(pcb, READY);
-                    sem_post(&sem_corto_plazo);
+                    //sem_post(&sem_corto_plazo);
                     log_info(kernel_log, "Proceso %d pasó de NEW a READY", pcb->pid);
                 } else {
                     // Si la memoria rechaza el proceso, avanza al siguiente
@@ -170,7 +170,7 @@ void* planificador_largo_plazo(void* _) {
                 if (solicitar_inicio_proceso_memoria(pcb->nombre_archivo,pcb->pid, pcb->tamanio)) {
                     list_remove(cola_new, i);
                     cambiar_estado(pcb, READY);
-                    sem_post(&sem_corto_plazo);
+                    //sem_post(&sem_corto_plazo);
                     //log_info(kernel_log, "Proceso %d pasó de NEW a READY", pcb->pid);
                     // No incrementes i porque la lista se achicó
                 } else {

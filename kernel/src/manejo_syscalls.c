@@ -17,6 +17,7 @@ void* atender_syscall(t_syscall* syscall) {
             pcb->pc = syscall->pc;
             cambiar_estado(pcb, READY);
             log_info(kernel_log, "## (%d) Se crea el proceso - Estado: NEW", pcb->pid);
+            //sem_post(&sem_corto_plazo);
             sem_post(&sem_largo_plazo);
             
             break;
@@ -65,7 +66,7 @@ void* atender_syscall(t_syscall* syscall) {
             log_info(kernel_log, "Interrupcion!!!!", syscall->pid);
 
             cambiar_estado(pcb, READY);
-            sem_post(&sem_corto_plazo);
+            //sem_post(&sem_corto_plazo);
 
             // Agregar a cola ready, etc
             }
@@ -151,6 +152,9 @@ t_syscall* recibir_syscall(int socket_cpu) {
         case DUMP_MEMORY_SYS: {
             // Recibir PID ya se recibio
             
+            break;
+        }
+        case INTERRUPCION:{
             break;
         }
         default:
@@ -492,6 +496,7 @@ void syscall_dump_memory(int pid,int pc) {
     if (socket_memoria == -1) {
         log_error(kernel_log, "No se pudo conectar a Memoria para DUMP_MEMORY");
         cambiar_estado(buscar_pcb_por_pid(pid), EXIT);
+        
         sem_post(&sem_largo_plazo); // Despertar al planificador de largo plazo
         finalizar_proceso(pid);
         return;
@@ -521,11 +526,11 @@ void syscall_dump_memory(int pid,int pc) {
     finalizar_proceso(pid);
     log_info(kernel_log, "Dump de memoria fallido para PID=%d. Proceso finalizado.", pid);
     return;
-}
+    }
 
     if (respuesta == 0) {
         cambiar_estado(pcb, READY);
-        sem_post(&sem_corto_plazo); // Despertar al planificador de corto plazo
+        //sem_post(&sem_corto_plazo); // Despertar al planificador de corto plazo
         log_info(kernel_log, "Dump de memoria exitoso para PID=%d", pid);
     } else {
         cambiar_estado(pcb, EXIT);
@@ -600,7 +605,7 @@ void* manejo_io(int socket_io){
         if (pcb) {
             if(pcb->estado==BLOCKED){ 
             cambiar_estado(pcb, READY);
-            sem_post(&sem_corto_plazo); // Despertar al planificador de corto plazo
+            //sem_post(&sem_corto_plazo); // Despertar al planificador de corto plazo
             log_info(kernel_log, "## (%d) Proceso desbloqueado por IO en %s", pid, req->dispositivo);
             }else if (pcb->estado==SUSP_BLOKED){
                 cambiar_estado(pcb, SUSP_READY);

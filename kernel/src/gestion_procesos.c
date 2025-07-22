@@ -62,7 +62,7 @@ void cambiar_estado(pcb_t* pcb, estado_proceso nuevo_estado) {
     pcb->me[nuevo_estado]++;
     temporal_stop(pcb->mt[pcb->estado]);
     temporal_resume(pcb->mt[nuevo_estado]);
-      // Encolar en la nueva cola
+    // Encolar en la nueva cola
     switch (nuevo_estado) {
         case NEW:
             pthread_mutex_lock(&mutex_cola_new);
@@ -74,7 +74,7 @@ void cambiar_estado(pcb_t* pcb, estado_proceso nuevo_estado) {
             pthread_mutex_lock(&mutex_cola_ready);
             list_add(cola_ready, pcb);
             pthread_mutex_unlock(&mutex_cola_ready);
-
+            sem_post(&sem_corto_plazo);
             int cant_procesos_en_ejecucion = 0;
             log_info(kernel_log, "## (%d) - Cantidad de procesos en ejecución: %d", pcb->pid, cant_procesos_en_ejecucion);
             for(int i=0;i < list_size(lista_cpus);i++){
@@ -96,6 +96,7 @@ void cambiar_estado(pcb_t* pcb, estado_proceso nuevo_estado) {
             pthread_mutex_unlock(&mutex_cola_blocked);
             pthread_t hilo_mediano;
             pthread_create(&hilo_mediano, NULL, mediano_plazo, pcb);
+            pthread_detach(&hilo_mediano);
             break;
 
         case SUSP_READY:
@@ -187,11 +188,15 @@ void evaluar_posible_desalojo(pcb_t* nuevo_pcb) {
     for (int i = 0; i < list_size(lista_cpus); i++) {
         pthread_mutex_lock(&mutex_exec[i]);
         ejecutando = procesos_en_ejecucion[i];
+        if(!ejecutando){
+            pthread_mutex_unlock(&mutex_exec[i]);
+            return;
+        }
         log_info(kernel_log, "PID DE PROCESO EJECUTANDO  %d", ejecutando->pid);
 
 
     int tiempo_rafaga_actual = temporal_gettime(ejecutando->temporizador_rafaga_actual);
-    int estimacion_restante = ejecutando->estimacion - tiempo_rafaga_actual;
+    int  estimacion_restante = ejecutando->estimacion - tiempo_rafaga_actual;
 
 
 
