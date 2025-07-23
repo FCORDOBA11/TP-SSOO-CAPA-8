@@ -611,10 +611,15 @@ uint32_t traducir_direccion_logica(int direccion_logica, int pid, argumentos_con
   uint32_t marcoMemoria = obtener_marco_de_memoria(nro_pagina, pid, data, socket_memoria);
 
   log_info(data->logger, "PID: %d - OBTENER MARCO - Página: %d - Marco: %d", pid, nro_pagina, marcoMemoria);
+
   // cargar pagina cache
-  cargar_pagina_cache(nro_pagina, data->config->reemplazo_cache, entradas_cache, data, socket_memoria, marcoMemoria, pid);
+  if(entradas_cache > 0){
+    cargar_pagina_cache(nro_pagina, data->config->reemplazo_cache, entradas_cache, data, socket_memoria, marcoMemoria, pid);
+  }
   // cargar pagina tlb
-  cargar_pagina_tlb(nro_pagina, data->config->reemplazo_tlb, entradas_tlb, data, marcoMemoria);
+  if(entradas_tlb > 0){
+    cargar_pagina_tlb(nro_pagina, data->config->reemplazo_tlb, entradas_tlb, data, marcoMemoria);
+  }
 
   return marcoMemoria + desplazamiento; // Retornar dirección física
 }
