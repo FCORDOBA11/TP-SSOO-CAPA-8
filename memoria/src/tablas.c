@@ -28,7 +28,7 @@ tabla_paginas* crear_tabla_paginas(int nivel, int entradas_por_tabla) {
 
 //destruye toda la estructura (es recursivo, por lo que se llama hasta tener la tabla final destruida)
 void destruir_tabla_paginas_recursivo(tabla_paginas* tabla) {
-    if (!tabla) return;        //tear down
+    if (tabla == NULL) return;        //tear down
     for (int i = 0; i < ENTRADAS_POR_TABLA; i++) {
         if (tabla->entradas[i] != NULL) {
             if (tabla->es_nivel_final) { //si es ultima...

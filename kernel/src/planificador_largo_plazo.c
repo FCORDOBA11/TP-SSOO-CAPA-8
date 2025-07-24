@@ -152,6 +152,7 @@ void* planificador_largo_plazo(void* _) {
                     cambiar_estado(pcb, READY);
                     //sem_post(&sem_corto_plazo);
                     log_info(kernel_log, "Proceso %d pasó de NEW a READY", pcb->pid);
+                    //i++;
                 } else {
                     // Si la memoria rechaza el proceso, avanza al siguiente
                     // Puedes agregar un log para debug
@@ -159,16 +160,25 @@ void* planificador_largo_plazo(void* _) {
                     // Avanza al siguiente proceso (si hay)
                     // Si quieres reintentar el mismo proceso en el futuro, no lo remuevas de la lista
                     // Si quieres descartarlo, puedes removerlo aquí
+                    //i++;
+                    break;
                 }
             }
         } else if (strcmp(ALGORITMO_INGRESO_A_READY,"PMCP")==0) {
             list_sort(cola_new, menor_tamanio);
+            int tam = list_size(cola_new);
+            if(tam == 0){
+                break;
+            }
+            pcb_t* godines = list_get(cola_new, tam-1);
+            log_warning(kernel_log, " ultimo luga e %d", godines->pid);
+            
             log_info(kernel_log, "pase el list sort");
-            int i = 0;
-            while (i < list_size(cola_new)) {
-                pcb_t* pcb = list_get(cola_new, i);
+            //int i = 0;
+            while (!list_is_empty(cola_new)) {
+                pcb_t* pcb = list_get(cola_new,0);
                 if (solicitar_inicio_proceso_memoria(pcb->nombre_archivo,pcb->pid, pcb->tamanio)) {
-                    list_remove(cola_new, i);
+                    list_remove(cola_new, 0);
                     cambiar_estado(pcb, READY);
                     //sem_post(&sem_corto_plazo);
                     //log_info(kernel_log, "Proceso %d pasó de NEW a READY", pcb->pid);
@@ -176,11 +186,12 @@ void* planificador_largo_plazo(void* _) {
                 } else {
                     //log_info(kernel_log,"itero %d",i);
                     // Si la memoria rechaza el proceso, avanza al siguiente
-                    i++;
+                    break;
+                    //i++;
                 }
             }
         }
-            pthread_mutex_unlock(&mutex_cola_new);
+        pthread_mutex_unlock(&mutex_cola_new);
 
     }
     return NULL;
@@ -188,17 +199,20 @@ void* planificador_largo_plazo(void* _) {
 
 void* mediano_plazo(pcb_t* pcb){
     usleep(TIEMPO_SUSPENSION*1000);
-    if(!pcb){
+    if(pcb!=NULL){
     log_info(kernel_log, "pid es %d del que se va a bloquear", pcb->pid);
     pcb_t* pcb_actualizado=buscar_pcb_por_pid(pcb->pid);
 
     if(pcb_actualizado!=NULL){ 
-        if(pcb_actualizado->estado==BLOCKED&&pcb_actualizado->me[EXEC]==pcb->me[EXEC]){
+        if(pcb_actualizado->estado==BLOCKED&&pcb_actualizado->me[EXEC]==pcb->me[EXEC]&&pcb_actualizado->me[BLOCKED]==pcb->me[BLOCKED]){
+            if(solicitar_suspencion_proceso_memoria(pcb->pid)){ 
             cambiar_estado(pcb_actualizado,SUSP_BLOKED);
-            if(solicitar_suspencion_proceso_memoria(pcb->pid))
             sem_post(&sem_largo_plazo);
+            }else{
+                log_info(kernel_log,"no se pudo suspender el proceso");
+            }
         } else {
-            log_error(kernel_log, "efectivamente es null");
+            log_error(kernel_log, "No se bloquea");
         }
     }
     }

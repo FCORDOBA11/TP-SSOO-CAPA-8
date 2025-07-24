@@ -63,7 +63,7 @@ bool escribir_pagina_en_swap (uint32_t pid, uint32_t pagina, void* buffer, size_
     uint32_t offset = buscar_offset_libre(tamanio_pagina);
     if (offset == (uint32_t)-1) return false;     //tear down
 
-    FILE* swapfile = fopen(swap_path, "r+b"); 
+    FILE* swapfile = fopen(swap_path, "rb+"); 
     if (!swapfile) return false;
     fseek(swapfile, offset, SEEK_SET);
     fwrite(buffer, tamanio_pagina, 1, swapfile);
@@ -83,8 +83,7 @@ bool escribir_pagina_en_swap (uint32_t pid, uint32_t pagina, void* buffer, size_
 bool leer_pagina_de_swap (uint32_t pid, uint32_t pagina, void* buffer, size_t tamanio_pagina) {
     uint32_t offset = buscar_offset_de_pagina(pid, pagina);
     if (offset == (uint32_t)-1) return false;     //tear down
-
-    FILE* swapfile = fopen(swap_path, "rb");
+    FILE* swapfile = fopen(swap_path, "rb+");
     if (!swapfile) return false;     //tear down
     fseek(swapfile, offset, SEEK_SET);
     fread(buffer, tamanio_pagina, 1, swapfile);

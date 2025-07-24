@@ -65,7 +65,7 @@ void manejo_leer_memoria(int socket_cliente, t_log* logger, t_paquete* paquete){
 
 }
 
-//Atiende un pedido de escritura de memoria de usuario, devuelve un 
+//Atiende un pedido de escritura de memoria de usuario, devuelve un ok
 void manejo_escribir_memoria(int socket_cliente, t_log* logger, t_paquete* paquete){
     int pid;
     uint32_t direccion_fisica;
@@ -100,7 +100,7 @@ void manejo_escribir_memoria(int socket_cliente, t_log* logger, t_paquete* paque
         return; 
     }
 
-    char* buffer=malloc(tamanio);
+    char* buffer = malloc(tamanio);
     memcpy(buffer, paquete->buffer->stream + offset, tamanio);
 
     void* destino = espacio_usuario + direccion_fisica;
@@ -179,23 +179,29 @@ void manejo_memory_dump(int socket_cliente, t_log* logger, t_paquete* paquete){
 //le pasa a cpu el marco que precisa
 void manejo_solicitud_marco(int socket_cliente, t_log* logger, t_paquete* paquete){
     solicitud_marco_memoria_t solicitud; //tiene el pid del proceso y donde se encuentra el indice de cada pagina
-    int offset=0;
+    int offset = 0;
     memcpy(&solicitud.pid, paquete->buffer->stream+offset, sizeof(int));
-    offset +=sizeof(int);
-    memcpy(&solicitud.pagina_nivel_1, paquete->buffer->stream+offset, sizeof(int));
-    offset +=sizeof(int);
-    memcpy(&solicitud.pagina_nivel_2, paquete->buffer->stream+offset, sizeof(int));
-    offset +=sizeof(int);
-    memcpy(&solicitud.pagina_nivel_3, paquete->buffer->stream+offset, sizeof(int));
     offset +=sizeof(int);
 
     if(CANTIDAD_NIVELES == 1){
+        memcpy(&solicitud.pagina_nivel_1, paquete->buffer->stream+offset, sizeof(int));
+        offset +=sizeof(int);
         log_info(logger, "## Inicio traducción de dirección - PID: %d - Índices: [%d]", 
              solicitud.pid, solicitud.pagina_nivel_1);
     } else if (CANTIDAD_NIVELES == 2){
+        memcpy(&solicitud.pagina_nivel_1, paquete->buffer->stream+offset, sizeof(int));
+        offset +=sizeof(int);
+        memcpy(&solicitud.pagina_nivel_2, paquete->buffer->stream+offset, sizeof(int));
+        offset +=sizeof(int);        
         log_info(logger, "## Inicio traducción de dirección - PID: %d - Índices: [%d,%d]", 
              solicitud.pid, solicitud.pagina_nivel_1, solicitud.pagina_nivel_2);
     } else if (CANTIDAD_NIVELES == 3){
+        memcpy(&solicitud.pagina_nivel_1, paquete->buffer->stream+offset, sizeof(int));
+        offset +=sizeof(int);
+        memcpy(&solicitud.pagina_nivel_2, paquete->buffer->stream+offset, sizeof(int));
+        offset +=sizeof(int);
+        memcpy(&solicitud.pagina_nivel_3, paquete->buffer->stream+offset, sizeof(int));
+        offset +=sizeof(int);        
         log_info(logger, "## Inicio traducción de dirección - PID: %d - Índices: [%d,%d,%d]", 
              solicitud.pid, solicitud.pagina_nivel_1, solicitud.pagina_nivel_2, solicitud.pagina_nivel_3);
     }
@@ -260,8 +266,8 @@ void manejo_solicitud_marco(int socket_cliente, t_log* logger, t_paquete* paquet
                 if(CANTIDAD_NIVELES == 1){
                     log_error(logger, "Pagina no presente en memoria para PID %d (indice: %d)", solicitud.pid, solicitud.pagina_nivel_1);
                 } else if (CANTIDAD_NIVELES == 2){
-                    log_error(logger, "Pagina no presente en memoria para PID %d (indices: %d,%d)", solicitud.pid, solicitud.pagina_nivel_1
-                        , solicitud.pagina_nivel_2);
+                    log_error(logger, "Pagina no presente en memoria para PID %d (indices: %d,%d)", solicitud.pid, solicitud.pagina_nivel_1, 
+                        solicitud.pagina_nivel_2);
                 } else if (CANTIDAD_NIVELES == 3){
                     log_error(logger, "Pagina no presente en memoria para PID %d (indices: %d,%d,%d)", 
                              solicitud.pid, solicitud.pagina_nivel_1, solicitud.pagina_nivel_2, solicitud.pagina_nivel_3);
@@ -293,3 +299,51 @@ void manejo_solicitud_marco(int socket_cliente, t_log* logger, t_paquete* paquet
     send(socket_cliente, &fail, sizeof(int), 0);
     log_error(logger, "Error navegando estructura multinivel para PID %d", solicitud.pid);
 }
+
+/* void manejo_pagina_cache_actualizada(int socket_cliente, t_log* logger, t_paquete* paquete){
+    int pid, pagina, marco;
+    int offset = 0;
+    memcpy(&pid, paquete->buffer->stream + offset, sizeof(int));
+    offset += sizeof(int);
+    memcpy(&pagina, paquete->buffer->stream + offset, sizeof(int));
+    offset += sizeof(int);
+    memcpy(&marco, paquete->buffer->stream + offset, sizeof(int));
+    offset += sizeof(int);
+
+
+    proceso_mem* proc = buscar_proceso_por_pid(pid);
+    if (!proc) { //tear down
+        int fail = -1;
+        send(socket_cliente, &fail, sizeof(int), 0);
+        log_error(logger, "No se encontro el proceso PID %d para actualizacion de pagina en cache", pid);
+        return;
+    }
+
+    if(pagina < 0 || pagina >= proc->cantidad_paginas) { //tera down
+        int fail = -2;
+        send(socket_cliente, &fail, sizeof(int), 0);
+        log_error(logger, "Pagina %d fuera de rango para PID %d", pagina, pid);
+        return;
+    }
+
+    int total_marcos = TAM_MEMORIA / TAM_PAGINA;
+    if(marco < 0 || marco >= total_marcos){
+        int fail = -3;
+        send(socket_cliente, &fail, sizeof(int), 0);
+        log_error(logger, "Marco %d fuera de rango para PID %d", marco, pid);
+        return;
+    }
+
+    //actualizar cache
+    char* datos_pagina = malloc(TAM_PAGINA);
+    memcpy(datos_pagina, espacio_usuario + (marco * TAM_PAGINA), TAM_PAGINA);
+    void* destino = espacio_usuario + (pagina * TAM_PAGINA);
+    memcpy(destino, datos_pagina, TAM_PAGINA);
+    proc->marcos_asignados[pagina] = marco;
+    free(datos_pagina);
+    inc_escrituras_memoria(proc->metricas); //metricas
+
+    int ok = 0;
+    send(socket_cliente, &ok, sizeof(int), 0);
+    log_info(logger, "## PID: %d - Cache actualizada - Pagina: %d - Marco: %d", pid, pagina, marco);
+} */
