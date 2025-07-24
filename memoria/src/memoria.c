@@ -461,6 +461,7 @@ void manejo_suspender_proc (int socket_cliente, t_log* logger, t_paquete* paquet
   }
   
   liberar_marcos_de_proceso(proc->marcos_asignados, cantidad_paginas);
+  usleep(RETARDO_SWAP * 1000);
   int ok = 0;
   send(socket_cliente, &ok, sizeof(int), 0);
 
@@ -560,6 +561,7 @@ void manejo_desuspender_proc(int socket_cliente, t_log* logger, t_paquete* paque
 
   //Libera paginas en swap
   eliminar_paginas_de_proceso_en_swap(pid);
+  usleep(RETARDO_SWAP * 1000);
 
   int ok = 0;
   send(socket_cliente, &ok, sizeof(int), 0);
@@ -593,9 +595,11 @@ void manejo_pedir_instruccion(int socket_cliente, t_log* logger, t_paquete* paqu
 
   char* instruccion = proc->instrucciones[pc];
   int tamInstruccion = strlen(instruccion) + 1;
+  usleep(RETARDO_MEMORIA * 1000);
+
   t_paquete* paqueteEnviado = crear_paquete(OP_PEDIR_INSTRUCCION);
   agregar_a_paquete(paqueteEnviado, &tamInstruccion, sizeof(int));
-  agregar_a_paquete(paqueteEnviado, instruccion, tamInstruccion); // 
+  agregar_a_paquete(paqueteEnviado, instruccion, tamInstruccion); 
   enviar_paquete(paqueteEnviado, socket_cliente);
   eliminar_paquete(paqueteEnviado);
 
@@ -643,7 +647,7 @@ void manejo_finalizar_proc (int socket_cliente, t_log* logger, t_paquete* paquet
     free(proc->instrucciones[i]);
   free(proc->instrucciones);
 
-  // Liberar métricas y tabla
+  // Liberar metricas y tabla
   mostrar_metricas_log(proc->metricas, logger);
   destruir_metricas(proc->metricas);
   destruir_tabla_paginas_recursivo(proc->tabla_principal);
@@ -701,22 +705,12 @@ int atender_peticion(int socket_cliente, t_log* logger) {
     return 1;
 }
 
-/*MODUS OPERANDI
-OP_INIT_PROC 1
-OP_SUSPENDER_PROC 2
-OP_DESUSPENDER_PROC 3
-OP_PEDIR_INSTRUCCION 4
-OP_LEER_MEMORIA 5
-OP_ESCRIBIR_MEMORIA 6
-OP_MEMORY_DUMP 7
-OP_FINALIZAR_PROC 8
-*/
-
 /*
 marginalizar conexiones segun OP_CODE = KERNEL, CPU
 if(KERNEL){
 atender_peticion();
 break;
 } else if (CPU){
-atender_peticion();}
+atender_peticion();
+}
 */

@@ -51,8 +51,9 @@ void manejo_leer_memoria(int socket_cliente, t_log* logger, t_paquete* paquete){
     //char buffer[tamanio];
     void* origen = espacio_usuario + direccion_fisica;
     memcpy(buffer, origen, tamanio);
-    t_paquete* paqueteEnviado = crear_paquete(READ);
+    usleep(RETARDO_MEMORIA * 1000);
 
+    t_paquete* paqueteEnviado = crear_paquete(READ);
     agregar_a_paquete(paqueteEnviado, &tamanio, sizeof(int));
     agregar_a_paquete(paqueteEnviado, buffer, tamanio);
     enviar_paquete(paqueteEnviado, socket_cliente);
@@ -105,8 +106,12 @@ void manejo_escribir_memoria(int socket_cliente, t_log* logger, t_paquete* paque
 
     void* destino = espacio_usuario + direccion_fisica;
     memcpy(destino, buffer, tamanio);
+    usleep(RETARDO_MEMORIA * 1000);
+
     int ok = 0;
     send(socket_cliente, &ok, sizeof(int), 0);
+    
+
     free(buffer);
     inc_escrituras_memoria(proc->metricas);
     log_info(logger, "## PID: %d - Escritura - Dir. Física: %d - Tamaño: %d", 
@@ -281,7 +286,7 @@ void manejo_solicitud_marco(int socket_cliente, t_log* logger, t_paquete* paquet
             uint32_t direccion_fisica = entrada->frame * TAM_PAGINA;
             
             t_paquete* paqueteEnviado = crear_paquete(SOLICITUD_MARCO_MEMORIA);
-            agregar_a_paquete(paqueteEnviado, &direccion_fisica, sizeof(uint32_t));
+            agregar_a_paquete(paqueteEnviado, &entrada->frame, sizeof(uint32_t));
             enviar_paquete(paqueteEnviado, socket_cliente);
             eliminar_paquete(paqueteEnviado);
             

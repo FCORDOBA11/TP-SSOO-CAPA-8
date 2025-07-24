@@ -100,7 +100,7 @@ typedef struct {
 // Funciones de inicialización de configs y conexiones
 t_log* inicializar_cpu_log(char* identificador_cpu);
 cpu_config_t* inicializar_cpu_config(void);
-void inicializar_cache(int entradas, char* algoritmo);
+void inicializar_cache(int entradas, char* algoritmo, int tam_pag);
 argumentos_conexion_cpu* cargar_argumentos_cpu(cpu_config_t* config, t_log* logger, char* identificador, char* nombre_conexion);
 
 int conectar_y_hacer_handshake_con_kernel(argumentos_conexion_cpu* data);
@@ -131,14 +131,13 @@ uint32_t obtener_marco_de_memoria(int nro_pagina, int pid, argumentos_conexion_c
 
 // tlb, cache
 void inicializar_tlb(int entradas_tlb, char* reemplazo_tlb);
-void inicializar_cache(int entradas, char* algoritmo);
 int consulta_tlb(int nro_pagina, int entradas_tlb);
 int consulta_cache(int nro_pagina, int entradas_cache, int retardo_cache);
 void actualizar_tlb(int nro_pagina, argumentos_conexion_cpu* data, int marco_memoria);
 void actualizar_cache(int nro_pagina, argumentos_conexion_cpu* data, char* contenido, int socket_memoria, int pid, uint32_t dir_fisica, int marco_memoria, int tamanioValor);
 void limpiar_cache(int pid, int socket_memoria, argumentos_conexion_cpu* data);
 void limpiar_tlb(int entradas);
-void enviar_pagina_a_memoria(uint32_t dir_fisica, char* contenido, int socket_memoria, int pid, int tamanioValor);
+void enviar_pagina_a_memoria(uint32_t dir_fisica, char* contenido, int socket_memoria, int pid, int tamanioValor, argumentos_conexion_cpu* data);
 void liberar_recursos_cpu(int entradas);
 
 // MANEJO DE PAQUETES
