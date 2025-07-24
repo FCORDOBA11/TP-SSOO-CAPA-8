@@ -44,21 +44,18 @@ void* planificador_corto_plazo(void* args) {
         if (!pcb) continue;
 
         
-        //int cpu_id = obtener_id_cpu_libre(); 
-        //log_info(kernel_log,"soy el planificar odr %d a cpu %d",a, cpu_id);
-        pthread_mutex_lock(&mutex_exec[cpu_ident->id_cpu-1]);
-        procesos_en_ejecucion[cpu_ident->id_cpu-1] = pcb;
-        log_info(kernel_log, "---------------ENTRO A EJECUCION-----------%d",cpu_ident->id_cpu-1);
-        pthread_mutex_unlock(&mutex_exec[cpu_ident->id_cpu-1]);
-
 
         cambiar_estado(pcb, EXEC);
+
+        pthread_mutex_lock(&mutex_exec[cpu_ident->id_cpu-1]);
+        procesos_en_ejecucion[cpu_ident->id_cpu-1] = pcb;
+        pthread_mutex_unlock(&mutex_exec[cpu_ident->id_cpu-1]);
 
         t_temporal* tiempoEnExecute = temporal_create();
         
         //Enviar PCB a la CPU 
         pthread_mutex_lock(&mutex_lista_cpus);
-        cpu_t* cpu =list_get(lista_cpus,cpu_ident->id_cpu-1);
+        cpu_t* cpu = list_get(lista_cpus,cpu_ident->id_cpu-1);
         pthread_mutex_unlock(&mutex_lista_cpus);
 
         enviar_pcb_a_cpu(pcb, cpu_ident->soket_dispch); //CAMBIAR A LISTA DE CPUS
@@ -74,10 +71,20 @@ void* planificador_corto_plazo(void* args) {
             continue;
         }*/
 
+        if(respuesta->tipo == EXIT) {
+            pthread_mutex_lock(&mutex_lista_cpus);
+            pthread_mutex_lock(&mutex_exec[cpu_ident->id_cpu-1]);
+            cpu->ocupado = false;
+            procesos_en_ejecucion[cpu_ident->id_cpu-1] = NULL;
+            pthread_mutex_unlock(&mutex_exec[cpu_ident->id_cpu-1]);
+            pthread_mutex_unlock(&mutex_lista_cpus);
+            
+        }
+
 
 
         rafaga_real = temporal_gettime(tiempoEnExecute);
-        log_info(kernel_log, "TIEMPO ENXECUTEEEEE %d", rafaga_real);
+        log_info(kernel_log, "TIEMPO EN EXECUTEEEEE %d", rafaga_real);
         temporal_destroy(tiempoEnExecute);
     
         //Actualizar estimacion
@@ -85,29 +92,19 @@ void* planificador_corto_plazo(void* args) {
         log_info(kernel_log, "ESTIMACION ANTES DE SER ACTUALIZADAAAAA ---------------%d", pcb->estimacion);
 
         
-        log_info(kernel_log, "ALFAAAAA---------------%f", ALFA);
+         pthread_t hilo_syscall;
+         pthread_create(&hilo_syscall,NULL,atender_syscall, respuesta);
+         pthread_detach(hilo_syscall);
 
-        pthread_t hilo_syscall;
-        pthread_create(&hilo_syscall,NULL,atender_syscall, respuesta);
-        pthread_detach(hilo_syscall);
+        //atender_syscall(respuesta);
 
         pcb->estimacion = ALFA * rafaga_real + (1 - ALFA) * pcb->estimacion_anterior;
         log_info(kernel_log, "ESTIMACION ACTUALIZADAAAAA ---------------%d", pcb->estimacion);
-        if(!respuesta->tipo != INTERRUPCION) {
-        signal(&sacar_execute);
-        }
-        wait(&sacar_execute);
-        pthread_mutex_lock(&mutex_lista_cpus);
-        pthread_mutex_lock(&mutex_exec[cpu_ident->id_cpu-1]);
-        cpu->ocupado = false;
-        procesos_en_ejecucion[cpu_ident->id_cpu-1] = NULL;
-        pthread_mutex_unlock(&mutex_exec[cpu_ident->id_cpu-1]);
-        pthread_mutex_unlock(&mutex_lista_cpus);
+
         
 
         //Delegar manejo de syscalls a manejo_syscalls.c
         
-    //sem_post(&sem_corto_plazo);
         //free(respuesta);
     }
     return NULL;

@@ -26,7 +26,6 @@ typedef struct{
 	int estimacion;
 	char* nombre_archivo;
 	int estimacion_anterior;
-	int tiempo_parcial_execute;
 	t_temporal* temporizador_rafaga_actual;
 } pcb_t;
 

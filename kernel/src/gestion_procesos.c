@@ -118,8 +118,6 @@ void cambiar_estado(pcb_t* pcb, estado_proceso nuevo_estado) {
             break;
 
         case EXEC:
-            pcb->tiempo_parcial_execute = temporal_gettime(pcb->mt[EXEC]);       
-
             temporal_stop(pcb->temporizador_rafaga_actual);
             temporal_destroy(pcb->temporizador_rafaga_actual);
             pcb->temporizador_rafaga_actual = temporal_create();
@@ -128,7 +126,6 @@ void cambiar_estado(pcb_t* pcb, estado_proceso nuevo_estado) {
             pthread_mutex_lock(&mutex_cola_exec);
             list_add(cola_exec, pcb);
             pthread_mutex_unlock(&mutex_cola_exec);
-            // No se encola en EXEC porque se está ejecutando, se gestiona por CPU
             break;
     }
 
@@ -180,11 +177,10 @@ void evaluar_posible_desalojo(pcb_t* nuevo_pcb) {
     log_info(kernel_log, "Evaluando posible desalojo...");
     int estimacion_mayor = -1;
     int cpu_elegida = -1;
-    log_info(kernel_log, "ESTIMACION MAYOR INICIAL %d",estimacion_mayor);
     int socket_interrupt_cpu;
     pcb_t* ejecutando;
 
-//1) oara cada CPU, calcula el tiempo restante
+//1) para cada CPU, calcula el tiempo restante
     for (int i = 0; i < list_size(lista_cpus); i++) {
         pthread_mutex_lock(&mutex_exec[i]);
         ejecutando = procesos_en_ejecucion[i];
@@ -195,39 +191,31 @@ void evaluar_posible_desalojo(pcb_t* nuevo_pcb) {
         log_info(kernel_log, "PID DE PROCESO EJECUTANDO  %d", ejecutando->pid);
 
 
-    int tiempo_rafaga_actual = temporal_gettime(ejecutando->temporizador_rafaga_actual);
-    int  estimacion_restante = ejecutando->estimacion - tiempo_rafaga_actual;
-
-
-
-        
-        // int tiempo_en_execute = temporal_gettime(ejecutando->mt[EXEC]) - ejecutando->tiempo_parcial_execute;
-        // int estimacion_restante = ejecutando->estimacion - tiempo_en_execute;
-        log_info(kernel_log, "TIEMPO TOTAL DE TODO EXECUTE %d", temporal_gettime(ejecutando->mt[EXEC]));
-
-        //log_info(kernel_log, "TIEMPO PARCIAL DE EXECUTE %d", ejecutando->tiempo_parcial_execute);
-
+        int tiempo_rafaga_actual = temporal_gettime(ejecutando->temporizador_rafaga_actual);
+        int  estimacion_restante = ejecutando->estimacion - tiempo_rafaga_actual;
 
         log_info(kernel_log, "TIEMPO PASADO DE TIMESTAP %d", tiempo_rafaga_actual);
+
         log_info(kernel_log, "estimacion post resta temporal gettime -------- %d", estimacion_restante);
         if(estimacion_restante < 0) {
             log_info(kernel_log, "ESTIMACION RESTANTE MENOR A 0");
             estimacion_restante = 0;
-            ejecutando->estimacion =0;
+            //ejecutando->estimacion =0;
         }
-        //if (ejecutando != NULL) {
+
             log_info(kernel_log, "EJECUTANDO ESTIMACION %d ESTIMACION MAYOR %d", estimacion_restante, estimacion_mayor);
+            
         if (estimacion_restante > estimacion_mayor) {
             estimacion_mayor = estimacion_restante;
             cpu_elegida = i;
             log_info(kernel_log, "----------_ENTREEE ACTUALIZAR ESTIMACION MAYOR. CPU ELETGIDA %d", cpu_elegida);
         }
             log_info(kernel_log,"------------------ ESTIMACION MAYOR ACTUALIZADA %d", estimacion_mayor); 
-        //}
+
         pthread_mutex_unlock(&mutex_exec[i]);
     }
     
-    log_info(kernel_log, "CPU ELEGIDA %d, ESTIMACION ACTUAL %d, ESTUIMACION MAYOR %d", cpu_elegida, nuevo_pcb->estimacion, estimacion_mayor);
+    log_info(kernel_log, "CPU ELEGIDA %d, ESTIMACION ACTUAL PCB NUEVO %d, ESTUIMACION MAYOR %d", cpu_elegida, nuevo_pcb->estimacion, estimacion_mayor);
 //2) su el nuevo tieen menor estimacion que el mayor, interrumpe
     if (cpu_elegida != -1 && nuevo_pcb->estimacion < estimacion_mayor) {
         log_info(kernel_log, "## %d - Desalojado por algoritmo SRT", ejecutando->pid);
@@ -255,8 +243,6 @@ void enviar_interrupcion_a_cpu(int socket_interrupt) {
             break;
         }
     }
-
-    signal(&sacar_execute);
 
     if (pid_a_interrumpir == -1) {
         log_warning(kernel_log, "No se encontró proceso en ejecución para interrumpir en el socket %d", socket_interrupt);

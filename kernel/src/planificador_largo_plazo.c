@@ -212,7 +212,7 @@ void* mediano_plazo(pcb_t* pcb){
                 log_info(kernel_log,"no se pudo suspender el proceso");
             }
         } else {
-            log_error(kernel_log, "No se bloquea");
+            //log_info(kernel_log, "No se bloquea");
         }
     }
     }

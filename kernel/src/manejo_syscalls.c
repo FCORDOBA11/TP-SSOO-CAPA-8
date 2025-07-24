@@ -63,12 +63,10 @@ void* atender_syscall(t_syscall* syscall) {
             pcb_t* pcb = buscar_pcb_por_pid(syscall->pid);
             if (pcb != NULL) {
             pcb->pc = syscall->pc;
-            log_info(kernel_log, "Interrupcion!!!!", syscall->pid);
+            log_info(kernel_log, "Interrupcion!!!!%d", syscall->pid);
 
             cambiar_estado(pcb, READY);
-            //sem_post(&sem_corto_plazo);
 
-            // Agregar a cola ready, etc
             }
             break;
         }
