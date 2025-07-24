@@ -137,7 +137,8 @@ void* conectar_kernel_dispatch(void* args) {
       pthread_mutex_unlock(&mutex_interrupcion);
       
       if (interrumpir) {
-        limpiar_cache(pc_pid_proceso->pid, CACHE, data->config->entradas_cache, socket_memoria, data);
+        limpiar_cache(pc_pid_proceso->pid, socket_memoria, data);
+        limpiar_tlb(data->config->entradas_tlb);
         // enviar PID y PC al kernel para notificar interrupción
 
         t_paquete* paquete = crear_paquete(INTERRUPCION);
@@ -297,7 +298,7 @@ void ejecutar_instruccion(instruccion_t* inst_dec, int socket_memoria, int socke
       agregar_a_paquete(paquete,&(pc_pid_proceso->pc),sizeof(int));
       enviar_paquete(paquete, socket_dispatch);
       eliminar_paquete(paquete);
-      limpiar_cache(pc_pid_proceso->pid, CACHE, data->config->entradas_cache, socket_memoria, data);
+      limpiar_cache(pc_pid_proceso->pid, socket_memoria, data);
 
       break;
 
@@ -308,98 +309,194 @@ void ejecutar_instruccion(instruccion_t* inst_dec, int socket_memoria, int socke
 }
 
 void ejecutar_write(instruccion_t* inst_dec, int socket_memoria, pc_pid_proceso_t* pc_pid_proceso, argumentos_conexion_cpu* data){
+  // DATOS DE INSTRUCCION
   int dir_logica = atoi(inst_dec->argumentos[0]);
   char* valor_a_escribir = inst_dec->argumentos[1];
   int tamanioValor = strlen(inst_dec->argumentos[1]);
+
+  // DATOS DE CONFIG + INSTRUCCION
   int tam_pagina = data->config->tam_pagina;
   int nro_pagina = dir_logica / tam_pagina;
   uint32_t desplazamiento = dir_logica % tam_pagina;
 
-  // 1 - validar existencia CACHE
+  // 1 - CACHE
   if(data->config->entradas_cache > 0){
-    int res = escribir_cache(nro_pagina, data, valor_a_escribir);
-    if(res != 0){
-      // Actualizar
-      actualizar_cache(nro_pagina, data, valor_a_escribir, socket_memoria, pc_pid_proceso->pid, desplazamiento);
-    }
+    int resultado_cache = consulta_cache(nro_pagina, data->config->entradas_cache, data->config->retardo_cache);
+    printf("DEBUG CACHE: %d\n", resultado_cache);
+    if(resultado_cache != -1){
+      log_info(data->logger, "PID: %d - Cache Hit - Página: %d", pc_pid_proceso->pid, nro_pagina);
+      uint32_t dir_fisica = resultado_cache + desplazamiento;
+      // Enviar solicitud de escritura
+      t_paquete* paquete = crear_paquete(WRITE);
+      agregar_a_paquete(paquete, &(pc_pid_proceso->pid), sizeof(int));
+      agregar_a_paquete(paquete, &dir_fisica, sizeof(uint32_t));
+      agregar_a_paquete(paquete, &tamanioValor, sizeof(int));
+      agregar_a_paquete(paquete, valor_a_escribir, tamanioValor);
+      enviar_paquete(paquete, socket_memoria);
 
-    log_info(data->logger, "PID: %d - Acción: WRITE - Dirección física: %d - Valor: %s", pc_pid_proceso->pid, resultado.dir_fisica, valor_a_escribir);
+      // ACTUALIZO VALORES
+      CACHE[resultado_cache].modificado = true;
+      CACHE[resultado_cache].dir_fisica = dir_fisica;
+      CACHE[resultado_cache].pid = pc_pid_proceso->pid;
+      CACHE[resultado_cache].pagina = nro_pagina;
+      CACHE[resultado_cache].marco = dir_fisica - desplazamiento; // Actualizo marco
+      CACHE[resultado_cache].uso = true;
+
+      CACHE[resultado_cache].contenido = realloc(CACHE[resultado_cache].contenido, tamanioValor + 1);
+      if (CACHE[resultado_cache].contenido == NULL) {
+        log_error(data->logger, "Error al reallocar contenido de la cache");
+        eliminar_paquete(paquete);
+        return;
+      }
+      memcpy(CACHE[resultado_cache].contenido, valor_a_escribir, tamanioValor);
+      CACHE[resultado_cache].contenido[tamanioValor] = '\0';
+
+      int respuesta;
+      int bytes_recibidos = recv(socket_memoria, &respuesta, sizeof(int), MSG_WAITALL);
+      if (bytes_recibidos < 0) {
+        log_error(data->logger, "Error al recibir respuesta de memoria");
+      return;
+      }
+
+      log_info(data->logger, "PID: %d - Acción: WRITE - Dirección física: %d - Valor: %s", pc_pid_proceso->pid, dir_fisica, valor_a_escribir);
+    } else {
+      log_info(data->logger, "PID: %d - Cache Miss - Página: %d", pc_pid_proceso->pid, nro_pagina);
+    }
   }
 
-  // 2 - validar existencia TLB
-  // if(data->config->entradas_tlb > 0){
-    
-  // }
+  // 2 - TLB
+  if(data->config->entradas_tlb > 0){
+    int resultado_tlb = consulta_tlb(nro_pagina, data->config->entradas_tlb);
+    if(resultado_tlb != -1){
+      log_info(data->logger, "PID: %d - TLB Hit - Página: %d", pc_pid_proceso->pid, nro_pagina);
+      uint32_t dir_fisica = resultado_tlb + desplazamiento;
+      // Enviar solicitud de escritura
+      t_paquete* paquete = crear_paquete(WRITE);
+      agregar_a_paquete(paquete, &(pc_pid_proceso->pid), sizeof(int));
+      agregar_a_paquete(paquete, &dir_fisica, sizeof(uint32_t));
+      agregar_a_paquete(paquete, &tamanioValor, sizeof(int));
+      agregar_a_paquete(paquete, valor_a_escribir, tamanioValor);
+      enviar_paquete(paquete, socket_memoria);
+      eliminar_paquete(paquete);
 
-  // 1 - escribir en CACHE     |       si la pag esta modidificada escribir en memeoria && meterte la nueva en la cache 
+      int respuesta;
+      int bytes_recibidos = recv(socket_memoria, &respuesta, sizeof(int), MSG_WAITALL);
+      if (bytes_recibidos < 0) {
+        log_error(data->logger, "Error al recibir respuesta de memoria");
+        return;
+      }
 
-  // resultado_traduccion_t resultado = traducir_direccion_logica(dir_logica, pc_pid_proceso->pid, data, socket_memoria, valor_a_escribir);
-  //pid (int)
-  //dir fis (uint_32)
-  //tamBuffer (int)
-  // buffer (char *)
+      log_info(data->logger, "PID: %d - Acción: WRITE - Dirección física: %d - Valor: %s", pc_pid_proceso->pid, dir_fisica, valor_a_escribir);
+      eliminar_paquete(paquete);
+      return;
+    }
+  }
 
-  // enviar solicitud de escritura
-  // t_paquete* paquete = crear_paquete(WRITE);
-  // agregar_a_paquete(paquete, &(pc_pid_proceso->pid), sizeof(int));
+  // 3 - MEMORIA
+  uint32_t marco_memoria = obtener_marco_de_memoria(nro_pagina, pc_pid_proceso->pid, data, socket_memoria);
 
-  // agregar_a_paquete(paquete, &resultado.dir_fisica, sizeof(uint32_t));
-  // agregar_a_paquete(paquete, &tamanioValor, sizeof(int)); // +1 para incluir el '\0'
-  // agregar_a_paquete(paquete, valor_a_escribir, tamanioValor); // valor a escribir 
+  if (marco_memoria == -1) {
+    log_error(data->logger, "Error al obtener marco de memoria para PID: %d, Página: %d", pc_pid_proceso->pid, nro_pagina);
+    return;
+  }
 
-  // enviar_paquete(paquete, socket_memoria);
-  // eliminar_paquete(paquete);
+  uint32_t dir_fisica = marco_memoria + desplazamiento;
+  // Enviar solicitud de escritura
+  t_paquete* paquete = crear_paquete(WRITE);
+  agregar_a_paquete(paquete, &(pc_pid_proceso->pid), sizeof(int));
+  agregar_a_paquete(paquete, &dir_fisica, sizeof(uint32_t));
+  agregar_a_paquete(paquete, &tamanioValor, sizeof(int));
+  agregar_a_paquete(paquete, valor_a_escribir, tamanioValor);
+  enviar_paquete(paquete, socket_memoria);
+  eliminar_paquete(paquete);
 
-  // recibir respuesta de memoria
-  // int respuesta;
-  // int bytes_recibidos = recv(socket_memoria, &respuesta, sizeof(int), MSG_WAITALL);
-  // if (bytes_recibidos < 0) {
-  //   log_error(data->logger, "Error al recibir respuesta de memoria");
-  //   return;
-  // }
-  // si todo salió bien, loguear la acción
+  // ACTUALIZAR CACHE - TLB
+  actualizar_cache(nro_pagina, data, valor_a_escribir, socket_memoria, pc_pid_proceso->pid, dir_fisica, marco_memoria, tamanioValor);
 
-  // log_info(data->logger, "PID: %d - Acción: WRITE - Dirección física: %d - Valor: %s", pc_pid_proceso->pid, resultado.dir_fisica, valor_a_escribir);
 }
+
+  
 
 void ejecutar_read(instruccion_t* inst_dec, int socket_memoria, pc_pid_proceso_t* pc_pid_proceso, argumentos_conexion_cpu* data) {
   int dir_logica = atoi(inst_dec->argumentos[0]);
   int tamanio = atoi(inst_dec->argumentos[1]);
-  resultado_traduccion_t resultado = traducir_direccion_logica(dir_logica, pc_pid_proceso->pid, data, socket_memoria);
 
-  leer_cache(resultado.pagina, data);
-  // enviar solicitud de lectura
-  t_paquete* paquete = crear_paquete(READ);
-  agregar_a_paquete(paquete, &(pc_pid_proceso->pid), sizeof(int));
-  agregar_a_paquete(paquete, &resultado.dir_fisica, sizeof(uint32_t));
-  agregar_a_paquete(paquete, &tamanio, sizeof(int));
-  enviar_paquete(paquete, socket_memoria);
+  int tam_pagina = data->config->tam_pagina;
+  int nro_pagina = dir_logica / tam_pagina;
+  //uint32_t desplazamiento = dir_logica % tam_pagina;
+  //resultado_traduccion_t resultado = traducir_direccion_logica(dir_logica, pc_pid_proceso->pid, data, socket_memoria);
 
-  // recibir valor leído
-  char* valor_leido = malloc(tamanio + 1);
-  memset(valor_leido, 0, tamanio + 1);
-  if (!valor_leido) {
-    log_error(data->logger, "Error eliminar_paquete(paquete); de malloc en ejecutar_read");
-    eliminar_paquete(paquete);
+  // 1 - CACHE
+  if(data->config->entradas_cache > 0){
+    int resultado_cache = consulta_cache(dir_logica / data->config->tam_pagina, data->config->entradas_cache, data->config->retardo_cache);
+    if(resultado_cache != -1){
+      log_info(data->logger, "PID: %d - Cache Hit - Página: %d", pc_pid_proceso->pid, dir_logica / data->config->tam_pagina);
+      // Leer desde la cache
+      char* contenido = CACHE[resultado_cache].contenido;
+      CACHE[resultado_cache].uso = true;
+      uint32_t dir_fisica = CACHE[resultado_cache].dir_fisica;
+
+      log_info(data->logger, "PID: %d - Acción: READ - Dirección física: %d - Valor: %*s", pc_pid_proceso->pid, dir_fisica, tamanio, contenido);
+
+    } else {
+      log_info(data->logger, "PID: %d - Cache Miss - Página: %d", pc_pid_proceso->pid, dir_logica / data->config->tam_pagina);
+    }
+  }
+
+  // 2 - TLB
+  if(data->config->entradas_tlb > 0){
+    int resultado_tlb = consulta_tlb(dir_logica / data->config->tam_pagina, data->config->entradas_tlb);
+    if(resultado_tlb != -1){
+      log_info(data->logger, "PID: %d - TLB Hit - Página: %d", pc_pid_proceso->pid, dir_logica / data->config->tam_pagina);
+      uint32_t dir_fisica = resultado_tlb + (dir_logica % data->config->tam_pagina);
+
+      // Leer desde la memoria
+      t_paquete* paquete = crear_paquete(READ);
+      agregar_a_paquete(paquete, &(pc_pid_proceso->pid), sizeof(int));
+      agregar_a_paquete(paquete, &dir_fisica, sizeof(uint32_t));
+      agregar_a_paquete(paquete, &tamanio, sizeof(int));
+      enviar_paquete(paquete, socket_memoria);
+
+      // recibir valor leído
+      char* valor_leido = malloc(tamanio + 1);
+      memset(valor_leido, 0, tamanio + 1);
+      if (!valor_leido) {
+        log_error(data->logger, "Error eliminar_paquete(paquete); de malloc en ejecutar_read");
+        eliminar_paquete(paquete);
+        return;
+      }
+
+      t_paquete* paquete_recibido = recibir_paquete_generico(socket_memoria);
+      int offset = 0;
+      int tamanio_recibido;
+      memcpy(&tamanio_recibido, paquete_recibido->buffer->stream + offset, sizeof(int));
+      offset += sizeof(int);
+      memcpy(valor_leido, paquete_recibido->buffer->stream + offset, tamanio);
+      valor_leido[tamanio] = '\0';
+      offset += tamanio;
+
+      log_info(data->logger, "PID: %d - Acción: READ - Dirección física: %d - Valor: %s", pc_pid_proceso->pid, dir_fisica, valor_leido);
+      free(valor_leido);
+      eliminar_paquete(paquete_recibido);
+      eliminar_paquete(paquete);
+
+    } else {
+      log_info(data->logger, "PID: %d - TLB Miss - Página: %d", pc_pid_proceso->pid, dir_logica / data->config->tam_pagina);
+    }
+  }
+
+  // 3 - MEMORIA
+  uint32_t marco_memoria = obtener_marco_de_memoria(nro_pagina, pc_pid_proceso->pid, data, socket_memoria);
+
+  if (marco_memoria == -1) {
+    log_error(data->logger, "Error al obtener marco de memoria para PID: %d, Página: %d", pc_pid_proceso->pid, nro_pagina);
     return;
   }
 
-  t_paquete* paquete_recibido = recibir_paquete_generico(socket_memoria);
-  int offset = 0;
-  int tamanio_recibido;
-  memcpy(&tamanio_recibido,paquete_recibido->buffer->stream+offset, sizeof(int));
-  offset += sizeof(int);
-  memcpy(valor_leido,paquete_recibido->buffer->stream+offset, tamanio);
-  //log_error(data->logger, "%d", tamanio_recibido);
-  //log_error(data->logger, "PID: %d - Acción: READ - Dirección física: %d - Valor: %s", pc_pid_proceso->pid, dir_fisica, valor_leido);
-  valor_leido[tamanio] = '\0'; 
-  offset += tamanio;
+  // ACTUALIZAR CACHE - TLB
+  actualizar_tlb(nro_pagina, data, marco_memoria);
 
-
-  log_info(data->logger, "PID: %d - Acción: READ - Dirección física: %d - Valor: %s", pc_pid_proceso->pid, resultado.dir_fisica, valor_leido);
-  free(valor_leido);
-  eliminar_paquete(paquete_recibido);
-  eliminar_paquete(paquete);
+  ////////// ---------------------------------------------- /////////////
 }
 
 // FUNCION DECODE
@@ -586,31 +683,12 @@ void inicializar_cache(int entradas, char* algoritmo) {
     CACHE[i].dir_fisica = -1;
     CACHE[i].modificado = false;
     CACHE[i].uso = false;
-    memset(CACHE[i].contenido, 0, sizeof(CACHE[i].contenido));
-  }
-}
-
-void escribir_cache(int pagina, argumentos_conexion_cpu* data, char* nuevo_contenido){
-  int i;
-  for(i = 0; i < data->config->entradas_cache; i++){
-    if (CACHE[i].pagina == -1) {
-      CACHE[i].modificado = true; // Actualizar estado de modificación
-      CACHE[i].uso = true;
-      CACHE[i].pagina = pagina;
-      strncpy(CACHE[i].contenido, nuevo_contenido, sizeof(CACHE[i].contenido) - 1);
-      CACHE[i].contenido[sizeof(CACHE[i].contenido) - 1] = '\0';
-      return 0;
-    } 
-  }
-}
-
-void leer_cache(int pagina, argumentos_conexion_cpu* data) {
-  // Recorremos la cache buscando la página
-  for (int i = 0; i < data->config->entradas_cache; i++) {
-    if (CACHE[i].pagina == pagina) {
-      CACHE[i].uso = true; // Actualizar uso
-      return; // Página encontrada en cache
+    CACHE[i].contenido = malloc(1); // Para cadena vacía con '\0'
+    if (CACHE[i].contenido == NULL) {
+      printf("Error al inicializar la cache, no se pudo asignar memoria.\n");
+      exit(EXIT_FAILURE);
     }
+    CACHE[i].contenido[0] = '\0'; // Inicializar a cadena vacía
   }
 }
 
@@ -620,62 +698,6 @@ void inicializar_tlb(int entradas_tlb, char* reemplazo_tlb) {
   for (int i = 0; i < entradas_tlb; i++) {
     TLB[i].valido = false;  // Marcás todas como vacías
   }
-}
-
-resultado_traduccion_t traducir_direccion_logica(int direccion_logica, int pid, argumentos_conexion_cpu* data, int socket_memoria){
-  int entradas_tlb = data->config->entradas_tlb;
-  int entradas_cache = data->config->entradas_cache;
-  int tam_pagina = data->config->tam_pagina;
-  int retardo_cache = data->config->retardo_cache;
-  resultado_traduccion_t resultado_traduccion;
-
-  int nro_pagina = direccion_logica / tam_pagina;
-  uint32_t desplazamiento = direccion_logica % tam_pagina;
-  
-  // consultar cache primero
-  if(entradas_cache > 0){
-    uint32_t resultado_cache = consulta_cache(nro_pagina, entradas_cache, retardo_cache);
-    if(resultado_cache != -1){
-      log_info(data->logger, "PID: %d - Cache Hit - Página: %d", pid, nro_pagina);
-      resultado_traduccion.dir_fisica = resultado_cache + desplazamiento;
-      resultado_traduccion.pagina = nro_pagina;
-      return resultado_traduccion; // Retornar dirección física
-    } else {
-      log_info(data->logger, "PID: %d - Cache Miss - Página: %d", pid, nro_pagina);
-    }
-  }
-  
-  // consulta tlb
-  if(entradas_tlb > 0){
-    uint32_t resultado_tlb = consulta_tlb(nro_pagina, entradas_tlb);
-    if(resultado_tlb != -1){
-      log_info(data->logger, "PID: %d - TLB HIT - Página: %d", pid, nro_pagina);
-      resultado_traduccion.dir_fisica = resultado_tlb + desplazamiento;
-      resultado_traduccion.pagina = nro_pagina;
-      return resultado_traduccion; // Retornar dirección física
-    } else {
-      log_info(data->logger, "PID: %d - TLB MISS - Pagina: %d", pid, nro_pagina);
-    }  
-  }
-  
-  // Obtener marco desde memoria
-  uint32_t marcoMemoria = obtener_marco_de_memoria(nro_pagina, pid, data, socket_memoria);
-
-  log_info(data->logger, "PID: %d - OBTENER MARCO - Página: %d - Marco: %d", pid, nro_pagina, marcoMemoria);
-
-  // cargar pagina cache
-  if(entradas_cache > 0){
-    cargar_pagina_cache(nro_pagina, data->config->reemplazo_cache, entradas_cache, data, socket_memoria, marcoMemoria, pid);
-  }
-  // cargar pagina tlb
-  if(entradas_tlb > 0){
-    cargar_pagina_tlb(nro_pagina, data->config->reemplazo_tlb, entradas_tlb, data, marcoMemoria);
-  }
-
-  resultado_traduccion.dir_fisica = marcoMemoria + desplazamiento; // Retornar dirección física
-  resultado_traduccion.pagina = nro_pagina;
-
-  return resultado_traduccion;
 }
 
 int consulta_tlb(int nro_pagina, int entradas_tlb) {
@@ -690,9 +712,9 @@ int consulta_tlb(int nro_pagina, int entradas_tlb) {
   return -1; 
 }
 
-void cargar_pagina_tlb(int nro_pagina, char* reemplazo_tlb, int entradas_tlb, argumentos_conexion_cpu* data, int marco_memoria) {
+void actualizar_tlb(int nro_pagina, argumentos_conexion_cpu* data, int marco_memoria) {
   // Buscar entrada vacía primero
-  for (int i = 0; i < entradas_tlb; i++) {
+  for (int i = 0; i < data->config->entradas_tlb; i++) {
     if (!TLB[i].valido) {
       TLB[i].pagina = nro_pagina;
       TLB[i].marco = marco_memoria; 
@@ -713,7 +735,7 @@ void cargar_pagina_tlb(int nro_pagina, char* reemplazo_tlb, int entradas_tlb, ar
     int lru_index = 0;
     time_t oldest_time = TLB[0].timestamp;
 
-    for (int i = 1; i < entradas_tlb; i++) {
+    for (int i = 1; i < data->config->entradas_tlb; i++) {
       if (TLB[i].timestamp < oldest_time) {
         oldest_time = TLB[i].timestamp;
         lru_index = i;
@@ -749,20 +771,32 @@ int consulta_cache(int nro_pagina, int entradas_cache, int retardo_cache) {
   return -1; // CACHE MISS
 }
 
-void actualizar_cache(int nro_pagina, argumentos_conexion_cpu* data, int socket_memoria, int pid, uint32_t desplazamiento) {
-  // primero clock
+void actualizar_cache(int nro_pagina, argumentos_conexion_cpu* data, char* contenido ,int socket_memoria, int pid, uint32_t dir_fisica, int marco_memoria, int tamanioValor) {
+  // PRIMERO CHEQUEAR SI HAY ENTRADAS LIBRES
+  for (int i = 0; i < data->config->entradas_cache; i++) {
+    if (CACHE[i].pagina == -1) { // Entrada vacía
+      CACHE[i].pagina = nro_pagina;
+      CACHE[i].marco = marco_memoria;
+      CACHE[i].modificado = false;
+      CACHE[i].uso = true;
+      strncpy(CACHE[i].contenido, contenido, sizeof(CACHE[i].contenido) - 1);
+      CACHE[i].contenido[sizeof(CACHE[i].contenido) - 1] = '\0';
+      log_info(data->logger, "PID: %d - Cache Add - Página: %d", pid, nro_pagina);
+      return;
+    }
+  }
+
+  // SI NO HAY ENTRADAS LIBRES, USAR ALGORITMO DE REEMPLAZO
   if (strcmp(data->config->reemplazo_cache, "CLOCK") == 0) {
-    log_info(data->logger,"CARGANDO PAGINA CACHE CON %s \n", reemplazo_cache);
+    log_info(data->logger,"CARGANDO PAGINA CACHE CON %s \n", data->config->reemplazo_cache);
     while (1) {
       entrada_cache_t* entrada = &CACHE[puntero_clock];
       
       if (!entrada->uso) {
         printf("ENTRADA USO: %d\n", entrada->uso);
         if (entrada->modificado) {
-          int marco_memoria = obtener_marco_de_memoria(nro_pagina, pid, data, socket_memoria, desplazamiento);
-          uint32_t dir_fisica = marco_memoria + desplazamiento;
 
-          enviar_pagina_a_memoria(dir_fisica, entrada->contenido, socket_memoria, pid);
+          enviar_pagina_a_memoria(dir_fisica, entrada->contenido, socket_memoria, pid, tamanioValor);
 
           log_info(data->logger, "PID: %d - Memory Update - Página: %d - Frame: %d", pid, entrada->pagina, marco_memoria);
         }
@@ -771,29 +805,30 @@ void actualizar_cache(int nro_pagina, argumentos_conexion_cpu* data, int socket_
         entrada->marco = marco_memoria;
         entrada->modificado = false;
         entrada->uso = true;
+        strncpy(entrada->contenido, contenido, sizeof(entrada->contenido) - 1);
+        entrada->contenido[sizeof(entrada->contenido) - 1] = '\0';
+
 
         log_info(data->logger, "PID: %d - Cache Add - Página: %d", pid, entrada->pagina);
-        puntero_clock = (puntero_clock + 1) % entradas_cache;
+        puntero_clock = (puntero_clock + 1) % data->config->entradas_cache;
         return;
       }
 
       entrada->uso = false;
-      puntero_clock = (puntero_clock + 1) % entradas_cache;
+      puntero_clock = (puntero_clock + 1) % data->config->entradas_cache;
     
     }
 
   } else if(strcmp(data->config->reemplazo_cache, "CLOCK-M") == 0) {
     // CLOCK-M: similar a CLOCK pero con manejo de modificaciones
-    log_info(data->logger,"Usando algoritmo %s para reemplazo de cache\n", reemplazo_cache);
+    log_info(data->logger,"Usando algoritmo %s para reemplazo de cache\n", data->config->reemplazo_cache);
     while (1) {
       entrada_cache_t* entrada = &CACHE[puntero_clock];
 
       if (!entrada->uso) {
         if (entrada->modificado) {
-          int marco_memoria = obtener_marco_de_memoria(nro_pagina, pid, data, socket_memoria, desplazamiento);
-          uint32_t dir_fisica = marco_memoria + desplazamiento;
 
-          enviar_pagina_a_memoria(dir_fisica, entrada->contenido, socket_memoria, pid);
+          enviar_pagina_a_memoria(dir_fisica, entrada->contenido, socket_memoria, pid, tamanioValor);
           
           log_info(data->logger, "PID: %d - Memory Update - Página: %d - Frame: %d", pid, entrada->pagina, marco_memoria);
         }
@@ -802,25 +837,29 @@ void actualizar_cache(int nro_pagina, argumentos_conexion_cpu* data, int socket_
         entrada->marco = marco_memoria;
         entrada->modificado = false;
         entrada->uso = true;
+        strncpy(entrada->contenido, contenido, sizeof(entrada->contenido) - 1);
+        entrada->contenido[sizeof(entrada->contenido) - 1] = '\0';
 
         log_info(data->logger, "PID: %d - Cache Add - Página: %d", pid, entrada->pagina);
-        puntero_clock = (puntero_clock + 1) % entradas_cache;
+        puntero_clock = (puntero_clock + 1) % data->config->entradas_cache;
         return;
       }
 
       entrada->uso = false;
-      puntero_clock = (puntero_clock + 1) % entradas_cache;
+      puntero_clock = (puntero_clock + 1) % data->config->entradas_cache;
     }
   } else {
-    log_error(data->logger, "Algoritmo de reemplazo de cache no soportado: %s", reemplazo_cache);
+    log_error(data->logger, "Algoritmo de reemplazo de cache no soportado: %s", data->config->reemplazo_cache);
   }
 }
 
-void limpiar_cache(int pid, entrada_cache_t* cache, int entradas_cache, int socket_memoria, argumentos_conexion_cpu* data) {
-  for (int i = 0; i < entradas_cache; i++) {
+void limpiar_cache(int pid, int socket_memoria, argumentos_conexion_cpu* data) {
+  for (int i = 0; i < data->config->entradas_cache; i++) {
     entrada_cache_t* entrada = &CACHE[i];
-    if (entrada->modificado) {
-      enviar_pagina_a_memoria(entrada->pagina, entrada->marco, socket_memoria, pid);
+
+    if (entrada->modificado && entrada->contenido != NULL) {
+      int tamanioValor = strlen(entrada->contenido);
+      enviar_pagina_a_memoria(entrada->dir_fisica, entrada->contenido, socket_memoria, pid, tamanioValor);
     }
 
     // Invalida la entrada
@@ -828,18 +867,34 @@ void limpiar_cache(int pid, entrada_cache_t* cache, int entradas_cache, int sock
     entrada->marco = -1;
     entrada->modificado = false;
     entrada->uso = false;
-    memset(entrada->contenido, 0, sizeof(entrada->contenido));
+
+    if (entrada->contenido != NULL) {
+      entrada->contenido[0] = '\0'; // Dejar cadena vacía
+    }
   }
+  // for (int i = 0; i < data->config->entradas_cache; i++) {
+  //   entrada_cache_t* entrada = &CACHE[i];
+  //   if (entrada->modificado) {
+  //     int tamanioValor = strlen(entrada->contenido);
+  //     enviar_pagina_a_memoria(entrada->dir_fisica, entrada->contenido, socket_memoria, pid, tamanioValor);
+  //   }
+
+  //   // Invalida la entrada
+  //   entrada->pagina = -1;
+  //   entrada->marco = -1;
+  //   entrada->modificado = false;
+  //   entrada->uso = false;
+  //   memset(entrada->contenido, 0, sizeof(entrada->contenido));
+  // }
 }
 
-void enviar_pagina_a_memoria(uint32_t dir_fisica, char *contenido, int socket_memoria, int pid)
+void enviar_pagina_a_memoria(uint32_t dir_fisica, char *contenido, int socket_memoria, int pid, int tamanioValor)
 {
   t_paquete* paquete = crear_paquete(WRITE);
   agregar_a_paquete(paquete, &pid, sizeof(int));
   agregar_a_paquete(paquete, &dir_fisica, sizeof(uint32_t));
-  int tamanio = strlen(contenido)+1;
-  agregar_a_paquete(paquete, &tamanio, sizeof(int));
-  agregar_a_paquete(paquete, contenido, tamanio);
+  agregar_a_paquete(paquete, &tamanioValor, sizeof(int));
+  agregar_a_paquete(paquete, contenido, tamanioValor);
   enviar_paquete(paquete, socket_memoria);
   eliminar_paquete(paquete);
 }
@@ -849,7 +904,6 @@ uint32_t obtener_marco_de_memoria(int nro_pagina, int pid, argumentos_conexion_c
   int i;
   //entrada_nivel_X = floor(nro_página / cant_entradas_tabla ^ (N - X)) % cant_entradas_tabla; 
   for(i = 0; i < data->config->niveles; i++){
-    // paginas[i] = ((int)(nro_pagina / pow(data->config->entradas_tabla, data->config->niveles - 1))) % data->config->entradas_tabla;
     int divisor = pow(data->config->entradas_tabla, data->config->niveles - i - 1);
     paginas[i] = (nro_pagina / divisor) % data->config->entradas_tabla;
     log_info(data->logger,"los paginas que manda cpu son %d",paginas[i]);
@@ -878,13 +932,17 @@ uint32_t obtener_marco_de_memoria(int nro_pagina, int pid, argumentos_conexion_c
   return dir_fisica; // Retornar dirección física
 }
 
-void liberar_recursos_cpu(void) {
-  if(CACHE != NULL){
+void liberar_recursos_cpu(int entradas) {
+  if (CACHE != NULL) {
+    for (int i = 0; i < entradas; i++) {
+      free(CACHE[i].contenido);  // liberar cada string contenido
+    }
     free(CACHE);
     CACHE = NULL;
   }
-  if(TLB != NULL){
-    free(TLB);
+
+  if (TLB != NULL) {
+    free(TLB);  // TLB no tiene contenido dinámico
     TLB = NULL;
   }
 }

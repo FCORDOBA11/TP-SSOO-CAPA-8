@@ -24,6 +24,8 @@ extern entrada_cache_t* CACHE;
 typedef struct {
   int pagina;
   uint32_t dir_fisica;
+  uint32_t desplazamiento;
+  int marco;
 } resultado_traduccion_t;
 
 // typedef struct{
@@ -125,8 +127,6 @@ void ejecutar_instruccion(instruccion_t* inst_dec, int socket_memoria, int socke
 void ejecutar_write(instruccion_t* inst_dec, int socket_memoria, pc_pid_proceso_t* pc_pid_proceso, argumentos_conexion_cpu* data);
 void ejecutar_read(instruccion_t* inst_dec, int socket_memoria, pc_pid_proceso_t* pc_pid_proceso, argumentos_conexion_cpu* data);
 resultado_traduccion_t traducir_direccion_logica(int direccion_logica, int pid, argumentos_conexion_cpu* data, int socket_memoria);
-void escribir_cache(int pagina, argumentos_conexion_cpu* data, char* contenido);
-void leer_cache(int pagina, argumentos_conexion_cpu* data);
 uint32_t obtener_marco_de_memoria(int nro_pagina, int pid, argumentos_conexion_cpu* data, int socket_memoria);
 
 // tlb, cache
@@ -134,11 +134,12 @@ void inicializar_tlb(int entradas_tlb, char* reemplazo_tlb);
 void inicializar_cache(int entradas, char* algoritmo);
 int consulta_tlb(int nro_pagina, int entradas_tlb);
 int consulta_cache(int nro_pagina, int entradas_cache, int retardo_cache);
-void cargar_pagina_tlb(int nro_pagina, char* reemplazo_tlb, int entradas_tlb, argumentos_conexion_cpu* data, int marco_memoria);
-void actualizar_cache(int nro_pagina, argumentos_conexion_cpu* data, char* contenido, int socket_memoria, int pid, uint32_t desplazamiento);
-void limpiar_cache(int pid, entrada_cache_t* cache, int entradas_cache, int socket_memoria, argumentos_conexion_cpu* data);
-void enviar_pagina_a_memoria(uint32_t dir_fisica, char* contenido, int socket_memoria, int pid);
-void liberar_recursos_cpu(void);
+void actualizar_tlb(int nro_pagina, argumentos_conexion_cpu* data, int marco_memoria);
+void actualizar_cache(int nro_pagina, argumentos_conexion_cpu* data, char* contenido, int socket_memoria, int pid, uint32_t dir_fisica, int marco_memoria, int tamanioValor);
+void limpiar_cache(int pid, int socket_memoria, argumentos_conexion_cpu* data);
+void limpiar_tlb(int entradas);
+void enviar_pagina_a_memoria(uint32_t dir_fisica, char* contenido, int socket_memoria, int pid, int tamanioValor);
+void liberar_recursos_cpu(int entradas);
 
 // MANEJO DE PAQUETES
 void empaquetar_instruccion(t_paquete* paquete, instruccion_t* instruccion);
