@@ -62,6 +62,9 @@ void cambiar_estado(pcb_t* pcb, estado_proceso nuevo_estado) {
     pcb->me[nuevo_estado]++;
     temporal_stop(pcb->mt[pcb->estado]);
     temporal_resume(pcb->mt[nuevo_estado]);
+    /*if(!buscar_en_listas(pcb)){
+        log_info(kernel_log, "no esta en nungun lado %d",);
+    } */
     // Encolar en la nueva cola
     switch (nuevo_estado) {
         case NEW:
@@ -111,6 +114,7 @@ void cambiar_estado(pcb_t* pcb, estado_proceso nuevo_estado) {
             pthread_mutex_unlock(&mutex_cola_susp_blocked);
             break;
         case EXIT:
+                      
             pthread_mutex_lock(&mutex_cola_exit);
             list_add(cola_exit, pcb);
             pthread_mutex_unlock(&mutex_cola_exit);
@@ -129,7 +133,7 @@ void cambiar_estado(pcb_t* pcb, estado_proceso nuevo_estado) {
             break;
     }
 
-
+    
 }
 
 bool finalizar_proceso(int pid) {
@@ -218,11 +222,19 @@ void evaluar_posible_desalojo(pcb_t* nuevo_pcb) {
     log_info(kernel_log, "CPU ELEGIDA %d, ESTIMACION ACTUAL PCB NUEVO %d, ESTUIMACION MAYOR %d", cpu_elegida, nuevo_pcb->estimacion, estimacion_mayor);
 //2) su el nuevo tieen menor estimacion que el mayor, interrumpe
     if (cpu_elegida != -1 && nuevo_pcb->estimacion < estimacion_mayor) {
-        log_info(kernel_log, "## %d - Desalojado por algoritmo SRT", ejecutando->pid);
-        log_info(kernel_log, "ENTRA PROCESOS QUE DESALOJA %d", nuevo_pcb->pid);
-        cpu_t* cpu = list_get(lista_cpus, cpu_elegida);
-        socket_interrupt_cpu = cpu->sock_interr;
-        enviar_interrupcion_a_cpu(socket_interrupt_cpu);
+        // Obtener el PID del proceso que está ejecutando en la CPU elegida
+        pthread_mutex_lock(&mutex_exec[cpu_elegida]);
+        int pid_a_desalojar = (procesos_en_ejecucion[cpu_elegida] != NULL) ? 
+                             procesos_en_ejecucion[cpu_elegida]->pid : -1;
+        pthread_mutex_unlock(&mutex_exec[cpu_elegida]);
+        
+        if (pid_a_desalojar != -1) {
+            log_info(kernel_log, "## %d - Desalojado por algoritmo SRT", pid_a_desalojar);
+            log_info(kernel_log, "ENTRA PROCESOS QUE DESALOJA %d", nuevo_pcb->pid);
+            cpu_t* cpu = list_get(lista_cpus, cpu_elegida);
+            socket_interrupt_cpu = cpu->sock_interr;
+            enviar_interrupcion_a_cpu(socket_interrupt_cpu);
+        }
     }
 }
 
@@ -238,12 +250,15 @@ void enviar_interrupcion_a_cpu(int socket_interrupt) {
 
     for(int i=0; i < list_size(lista_cpus); i++) {
         cpu_t* cpu = list_get(lista_cpus, i);
-        if(cpu->sock_interr == socket_interrupt && procesos_en_ejecucion[i] != NULL) {
-            pid_a_interrumpir = procesos_en_ejecucion[i]->pid;
+        if(cpu->sock_interr == socket_interrupt){
+            pthread_mutex_lock(&mutex_exec[i]);
+            if (procesos_en_ejecucion[i] != NULL) {
+                pid_a_interrumpir = procesos_en_ejecucion[i]->pid;
+            }
+            pthread_mutex_unlock(&mutex_exec[i]);
             break;
         }
     }
-
     if (pid_a_interrumpir == -1) {
         log_warning(kernel_log, "No se encontró proceso en ejecución para interrumpir en el socket %d", socket_interrupt);
         return;

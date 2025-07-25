@@ -10,16 +10,22 @@
 
 // CACHE
 typedef struct{
-  uint32_t dir_fisica;
-  int pid;
+  //uint32_t dir_fisica;
+  //int pid;
+  //int marco;
   int pagina;
-  int marco;
   char* contenido;
   bool modificado;
   bool uso;
 } entrada_cache_t;
 
-extern entrada_cache_t* CACHE;
+// TLB
+typedef struct {
+  int pagina;
+  int marco;
+  uint64_t timestamp; // Para LRU
+  bool valido; // cargado
+} entrada_tlb_t;
 
 typedef struct {
   int pagina;
@@ -28,18 +34,6 @@ typedef struct {
   int marco;
 } resultado_traduccion_t;
 
-// typedef struct{
-//   int numero_entrada;
-//   int uso;
-//   int modificado;
-// }punteros_de_cache;
-// TLB
-typedef struct {
-  int pagina;
-  int marco;
-  uint64_t timestamp; // Para LRU
-  bool valido; // cargado
-} entrada_tlb_t;
 
 extern entrada_tlb_t* TLB;
 
@@ -100,7 +94,6 @@ typedef struct {
 // Funciones de inicialización de configs y conexiones
 t_log* inicializar_cpu_log(char* identificador_cpu);
 cpu_config_t* inicializar_cpu_config(void);
-void inicializar_cache(int entradas, char* algoritmo, int tam_pag);
 argumentos_conexion_cpu* cargar_argumentos_cpu(cpu_config_t* config, t_log* logger, char* identificador, char* nombre_conexion);
 
 int conectar_y_hacer_handshake_con_kernel(argumentos_conexion_cpu* data);
@@ -127,17 +120,20 @@ void ejecutar_instruccion(instruccion_t* inst_dec, int socket_memoria, int socke
 void ejecutar_write(instruccion_t* inst_dec, int socket_memoria, pc_pid_proceso_t* pc_pid_proceso, argumentos_conexion_cpu* data);
 void ejecutar_read(instruccion_t* inst_dec, int socket_memoria, pc_pid_proceso_t* pc_pid_proceso, argumentos_conexion_cpu* data);
 resultado_traduccion_t traducir_direccion_logica(int direccion_logica, int pid, argumentos_conexion_cpu* data, int socket_memoria);
-uint32_t obtener_marco_de_memoria(int nro_pagina, int pid, argumentos_conexion_cpu* data, int socket_memoria);
+uint32_t MMU_traductor(int nro_pagina, int pid, argumentos_conexion_cpu* data, int socket_memoria);
 
-// tlb, cache
-void inicializar_tlb(int entradas_tlb, char* reemplazo_tlb);
+// TLB
+void inicializar_tlb(int entradas_tlb);
 int consulta_tlb(int nro_pagina, int entradas_tlb);
-int consulta_cache(int nro_pagina, int entradas_cache, int retardo_cache);
-void actualizar_tlb(int nro_pagina, argumentos_conexion_cpu* data, int marco_memoria);
-void actualizar_cache(int nro_pagina, argumentos_conexion_cpu* data, char* contenido, int socket_memoria, int pid, uint32_t dir_fisica, int marco_memoria, int tamanioValor);
-void limpiar_cache(int pid, int socket_memoria, argumentos_conexion_cpu* data);
 void limpiar_tlb(int entradas);
-void enviar_pagina_a_memoria(uint32_t dir_fisica, char* contenido, int socket_memoria, int pid, int tamanioValor, argumentos_conexion_cpu* data);
+void actualizar_tlb(int nro_pagina, argumentos_conexion_cpu* data, int marco_memoria);
+// CACHE
+void inicializar_cache(int entradas, int tam_pag);
+int consulta_cache(int nro_pagina, int entradas_cache);
+void actualizar_cache(int nro_pagina, argumentos_conexion_cpu* data, char* contenido, int socket_memoria, int pid, uint32_t dir_fisica, int marco_memoria, bool r_o_w);
+void limpiar_cache(int pid, int socket_memoria, argumentos_conexion_cpu* data);
+void enviar_pagina_a_memoria(uint32_t dir_fisica, char* contenido, int socket_memoria, int pid, argumentos_conexion_cpu* data);
+
 void liberar_recursos_cpu(int entradas);
 
 // MANEJO DE PAQUETES

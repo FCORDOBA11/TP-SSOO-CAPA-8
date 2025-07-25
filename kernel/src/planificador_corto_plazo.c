@@ -46,11 +46,11 @@ void* planificador_corto_plazo(void* args) {
         
 
         cambiar_estado(pcb, EXEC);
-
+        inict_proc:
         pthread_mutex_lock(&mutex_exec[cpu_ident->id_cpu-1]);
         procesos_en_ejecucion[cpu_ident->id_cpu-1] = pcb;
         pthread_mutex_unlock(&mutex_exec[cpu_ident->id_cpu-1]);
-
+        
         t_temporal* tiempoEnExecute = temporal_create();
         
         //Enviar PCB a la CPU 
@@ -71,16 +71,13 @@ void* planificador_corto_plazo(void* args) {
             continue;
         }*/
 
-        if(respuesta->tipo == EXIT) {
+        if(respuesta->tipo == EXIT_SYS) {
             pthread_mutex_lock(&mutex_lista_cpus);
-            pthread_mutex_lock(&mutex_exec[cpu_ident->id_cpu-1]);
             cpu->ocupado = false;
-            procesos_en_ejecucion[cpu_ident->id_cpu-1] = NULL;
-            pthread_mutex_unlock(&mutex_exec[cpu_ident->id_cpu-1]);
             pthread_mutex_unlock(&mutex_lista_cpus);
-            
+            // NO limpiar procesos_en_ejecucion aquí - lo hará atender_syscall()
         }
-
+        
 
 
         rafaga_real = temporal_gettime(tiempoEnExecute);
@@ -91,15 +88,23 @@ void* planificador_corto_plazo(void* args) {
         pcb->estimacion_anterior = pcb->estimacion;
         log_info(kernel_log, "ESTIMACION ANTES DE SER ACTUALIZADAAAAA ---------------%d", pcb->estimacion);
 
-        
+        pcb->estimacion = ALFA * rafaga_real + (1 - ALFA) * pcb->estimacion_anterior;
+        log_info(kernel_log, "ESTIMACION ACTUALIZADAAAAA ---------------%d", pcb->estimacion);
+
          pthread_t hilo_syscall;
          pthread_create(&hilo_syscall,NULL,atender_syscall, respuesta);
          pthread_detach(hilo_syscall);
+         if(respuesta->tipo == INIT_PROC_SYS) {
+            pcb->pc = respuesta->pc;
+            goto inict_proc;
+            //cambiar_estado(pcb, READY);
+            
+            // NO limpiar procesos_en_ejecucion aquí - lo hará atender_syscall()
+        }
 
         //atender_syscall(respuesta);
 
-        pcb->estimacion = ALFA * rafaga_real + (1 - ALFA) * pcb->estimacion_anterior;
-        log_info(kernel_log, "ESTIMACION ACTUALIZADAAAAA ---------------%d", pcb->estimacion);
+        
 
         
 

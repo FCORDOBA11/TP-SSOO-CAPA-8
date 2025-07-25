@@ -204,8 +204,13 @@ void* mediano_plazo(pcb_t* pcb){
     pcb_t* pcb_actualizado=buscar_pcb_por_pid(pcb->pid);
 
     if(pcb_actualizado!=NULL){ 
-        if(pcb_actualizado->estado==BLOCKED&&pcb_actualizado->me[EXEC]==pcb->me[EXEC]&&pcb_actualizado->me[BLOCKED]==pcb->me[BLOCKED]){
+        if(pcb_actualizado->estado!=EXIT&&pcb_actualizado->estado==BLOCKED&&pcb_actualizado->me[EXEC]==pcb->me[EXEC]&&pcb_actualizado->me[BLOCKED]==pcb->me[BLOCKED]){
             if(solicitar_suspencion_proceso_memoria(pcb->pid)){ 
+            pthread_mutex_lock(&mutex_cola_blocked);
+            int indice = buscar_indice(pcb_actualizado, cola_blocked);
+            pcb_actualizado = list_remove(cola_blocked, indice);
+
+            pthread_mutex_unlock(&mutex_cola_blocked);
             cambiar_estado(pcb_actualizado,SUSP_BLOKED);
             sem_post(&sem_largo_plazo);
             }else{
@@ -218,4 +223,15 @@ void* mediano_plazo(pcb_t* pcb){
     }
     //recibir_paquete_generico();
     return NULL;
+}
+
+int buscar_indice(pcb_t* pcb_buscado, t_list* lista){
+    
+    for(int i=0;i<list_size(lista);i++){
+        pcb_t* pcb =list_get(lista,i);
+        if(pcb_buscado->pid == pcb->pid) {
+            return i;
+        }
+    }
+
 }

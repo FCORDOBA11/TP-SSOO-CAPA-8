@@ -5,6 +5,8 @@
 #include "../../utils/src/utils/manejo_pcb.c"
 extern pthread_mutex_t mutex_cola_bloqueados;
 extern sem_t nuevo_io;
+extern t_list* lista_cpus;
+extern pcb_t** procesos_en_ejecucion;
 
 void* atender_syscall(t_syscall* syscall) {
     pcb_t* pcb=malloc(sizeof(pcb_t));
@@ -12,10 +14,10 @@ void* atender_syscall(t_syscall* syscall) {
         case INIT_PROC_SYS:
             //log_info(kernel_log, "pcb se crea con el nombre %s",syscall->nombre_archivo );
             pcb = crear_pcb( syscall->tamanio,syscall->nombre_archivo);
-            //cambiar_estado(pcb, NEW);
-            pcb = buscar_pcb_por_pid(syscall->pid);
-            pcb->pc = syscall->pc;
-            cambiar_estado(pcb, READY);
+            //pcb = buscar_pcb_por_pid(syscall->pid);
+            //pcb->pc = syscall->pc;
+
+            //cambiar_estado(pcb, READY);
             log_info(kernel_log, "## (%d) Se crea el proceso - Estado: NEW", pcb->pid);
             //sem_post(&sem_corto_plazo);
             sem_post(&sem_largo_plazo);
@@ -27,7 +29,20 @@ void* atender_syscall(t_syscall* syscall) {
             pcb =buscar_pcb_por_pid(syscall->pid);
             pcb->pc = syscall->pc;
             cambiar_estado(pcb, EXIT);
+            
             //pthread_mutex_unlock(&mutex_cola_exit);
+            
+            // Limpiar procesos_en_ejecucion para este proceso
+            for(int i = 0; i < list_size(lista_cpus); i++) {
+                pthread_mutex_lock(&mutex_exec[i]);
+                if(procesos_en_ejecucion[i] != NULL && procesos_en_ejecucion[i]->pid == syscall->pid) {
+                    procesos_en_ejecucion[i] = NULL;
+                    pthread_mutex_unlock(&mutex_exec[i]);
+                    break;
+                }
+                pthread_mutex_unlock(&mutex_exec[i]);
+            }
+            
             sem_post(&sem_corto_plazo);
             sem_post(&sem_largo_plazo); // Despertar al planificador de largo plazo
 

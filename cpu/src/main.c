@@ -3,14 +3,15 @@
 #include "utils/hello.h"
 //#include "utils/protocolo.h"
 #include "cpu.h"
-t_list* puntero_de_reemplazo_chache;
+
+extern t_list* CACHE;
+extern t_list* TLB;
 
 int main(int argc, char* argv[]){
     if (argc != 2) {
         printf("Uso: %s [identificador_cpu]\n", argv[0]);
         return EXIT_FAILURE;
     }
-    puntero_de_reemplazo_chache=list_create();
     char* identificador_cpu = argv[1];
     t_log* cpu_log = inicializar_cpu_log(identificador_cpu);
     cpu_config_t* cpu_config = inicializar_cpu_config();
