@@ -15,8 +15,8 @@ int main(int argc, char* argv[]){
     char* identificador_cpu = argv[1];
     t_log* cpu_log = inicializar_cpu_log(identificador_cpu);
     cpu_config_t* cpu_config = inicializar_cpu_config();
-    inicializar_tlb(cpu_config->entradas_tlb, cpu_config->reemplazo_tlb);
-    inicializar_cache(cpu_config->entradas_cache, cpu_config->reemplazo_cache, cpu_config->tam_pagina);
+    inicializar_tlb(cpu_config->entradas_tlb);
+    inicializar_cache(cpu_config->entradas_cache, cpu_config->tam_pagina);
 
     pthread_t hilo_dispatch, hilo_interrupt;
     argumentos_conexion_cpu* argumentos_dispatch = cargar_argumentos_cpu(cpu_config, cpu_log, identificador_cpu, "DISPATCH");

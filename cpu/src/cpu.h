@@ -34,9 +34,6 @@ typedef struct {
   int marco;
 } resultado_traduccion_t;
 
-
-extern entrada_tlb_t* TLB;
-
 // estructura para solicitar marco a memoria
 typedef struct{
   int pid;
@@ -127,6 +124,7 @@ void inicializar_tlb(int entradas_tlb);
 int consulta_tlb(int nro_pagina, int entradas_tlb);
 void limpiar_tlb(int entradas);
 void actualizar_tlb(int nro_pagina, argumentos_conexion_cpu* data, int marco_memoria);
+uint64_t empezar_timestamp();
 // CACHE
 void inicializar_cache(int entradas, int tam_pag);
 int consulta_cache(int nro_pagina, int entradas_cache);

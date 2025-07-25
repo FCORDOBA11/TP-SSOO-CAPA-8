@@ -11,7 +11,9 @@ pthread_mutex_t mutex_interrupcion = PTHREAD_MUTEX_INITIALIZER;
 // INFO PARA TRADUCIR DIRECCIONES
 // INFO DE CONFIG MEMORIA
 t_list* CACHE = NULL;
-entrada_tlb_t* TLB = NULL;
+t_list* TLB = NULL;
+// PARA LRU TLB
+uint64_t global_timestamp = 0;
 
 t_log* inicializar_cpu_log(char* identificador_cpu){
   char log_identificador_cpu[64];
@@ -311,7 +313,7 @@ void ejecutar_write(instruccion_t* inst_dec, int socket_memoria, pc_pid_proceso_
   int dir_logica = atoi(inst_dec->argumentos[0]);
   char* valor_a_escribir = inst_dec->argumentos[1];
   int tamanioValor = strlen(inst_dec->argumentos[1]) + 1;
-  int nro_pagina = floor(dir_logica / tam_pagina);
+  int nro_pagina = floor(dir_logica / data->config->tam_pagina);
 
   // DATOS DE CONFIG + INSTRUCCION
   int tam_pagina = data->config->tam_pagina;
@@ -381,6 +383,8 @@ void ejecutar_write(instruccion_t* inst_dec, int socket_memoria, pc_pid_proceso_
         return;
       }
 
+      list_add(TLB, entrada_tlb);
+
       log_info(data->logger, "PID: %d - Acción: WRITE - Dirección física: %d - Valor: %s", pc_pid_proceso->pid, dir_fisica, valor_a_escribir);
       eliminar_paquete(paquete);
       return;
@@ -428,8 +432,9 @@ void ejecutar_write(instruccion_t* inst_dec, int socket_memoria, pc_pid_proceso_
     // poner calor lido
     bool row = true;
     actualizar_cache(marco_memoria, data, valor_leido, socket_memoria, pc_pid_proceso->pid, dir_fisica, marco_memoria, row);
+    return;
   } else if(data->config->entradas_tlb > 0){
-    printf("ACA TIENE QUE ENTRAR SI HAY CACHE Y TIENE QUE BUSCAR EN MEMORIA MARCO PARA ACTUALIZAR TLB\n");
+    printf("ACA TIENE QUE ENTRAR SI HAY TLB Y TIENE QUE BUSCAR EN MEMORIA MARCO PARA ACTUALIZAR TLB\n");
 
     uint32_t dir_fisica = marco_memoria * tam_pagina;
 
@@ -454,8 +459,8 @@ void ejecutar_write(instruccion_t* inst_dec, int socket_memoria, pc_pid_proceso_
     printf("DEBUG PAGINA con valor a escribir: %s\n", valor_leido);
 
     // actualizar TLB
-    actualizar_tlb()
-
+    actualizar_tlb(nro_pagina, data, marco_memoria);
+    return;
   } else {
     uint32_t dir_fisica = marco_memoria * tam_pagina + desplazamiento;
     t_paquete* paquete = crear_paquete(WRITE);
@@ -528,9 +533,17 @@ void ejecutar_read(instruccion_t* inst_dec, int socket_memoria, pc_pid_proceso_t
   // 2 - TLB
   if(data->config->entradas_tlb > 0){
     int resultado_tlb = consulta_tlb(dir_logica / data->config->tam_pagina, data->config->entradas_tlb);
-    if(resultado_tlb != -1){
+    if (resultado_tlb == -1) {
+      printf("PAGINA NO ESTA EN TLB\n");
+    }
+    else {
+      printf("PAGINA ESTA EN TLB\n");
+    }
+    if(resultado_tlb == -1){
       log_info(data->logger, "PID: %d - TLB Hit - Página: %d", pc_pid_proceso->pid, dir_logica / data->config->tam_pagina);
-      uint32_t dir_fisica = resultado_tlb + (dir_logica % data->config->tam_pagina);
+
+      entrada_tlb_t* entrada_tlb = list_get(TLB, resultado_tlb);
+      uint32_t dir_fisica = entrada_tlb->marco + desplazamiento;
 
       // Leer desde la memoria
       t_paquete* paquete = crear_paquete(READ);
@@ -559,7 +572,7 @@ void ejecutar_read(instruccion_t* inst_dec, int socket_memoria, pc_pid_proceso_t
       printf("DEBUG PAGINA con valor a escribir: %s\n", valor_leido);
       if (tamanio)
       {
-        log_info(data->logger, "PID: %d - Acción: READ - Dirección física: %d - Valor: %c", pc_pid_proceso->pid, dir_fisica, valor_leido);
+        log_info(data->logger, "PID: %d - Acción: READ - Dirección física: %d - Valor: %s", pc_pid_proceso->pid, dir_fisica, valor_leido);
       }else{
         log_info(data->logger, "PID: %d - Acción: READ - Dirección física: %d - Valor: %s", pc_pid_proceso->pid, dir_fisica, valor_leido);
       }
@@ -579,9 +592,12 @@ void ejecutar_read(instruccion_t* inst_dec, int socket_memoria, pc_pid_proceso_t
   if (marco_memoria == -1) {
     log_error(data->logger, "Error al obtener marco de memoria para PID: %d, Página: %d", pc_pid_proceso->pid, nro_pagina);
     return;
-  }
+  } else
 
-  if (data->config->entradas_cache > 0){
+  if (data->config->entradas_tlb > 0 && data->config->entradas_tabla > 0) {
+    // TODO: actualizar ambas
+    printf(" HAY QUE IMPLEMENTAR LA ACTUALIZACION DE AMBAS \n");
+  } else if (data->config->entradas_cache > 0){
     printf("ACA TIENE QUE ENTRAR SI HAY CACHE Y TIENE QUE BUSCAR EN MEMORIA MARCO PARA ACTUALIZAR CACHE\n");
     uint32_t dir_fisica= marco_memoria*tam_pagina;
 
@@ -621,6 +637,37 @@ void ejecutar_read(instruccion_t* inst_dec, int socket_memoria, pc_pid_proceso_t
     eliminar_paquete(paquete);
     free(valor_leido);
     free(valor_a_leer);
+  } else if(data->config->entradas_tlb > 0){
+    printf("ACA TIENE QUE ENTRAR SI HAY TLB Y TIENE QUE BUSCAR EN MEMORIA MARCO PARA ACTUALIZAR TLB\n");
+
+    uint32_t dir_fisica = marco_memoria * tam_pagina;
+
+    t_paquete* paquete = crear_paquete(READ);
+    agregar_a_paquete(paquete, &(pc_pid_proceso->pid), sizeof(int));
+    agregar_a_paquete(paquete, &dir_fisica, sizeof(uint32_t));
+    agregar_a_paquete(paquete, &tamanio, sizeof(int));
+    enviar_paquete(paquete, socket_memoria);
+
+    t_paquete* paquete_recibido = recibir_paquete_generico(socket_memoria);
+    int offset = 0;
+    int tamanio_recibido;
+    memcpy(&tamanio_recibido, paquete_recibido->buffer->stream + offset, sizeof(int));
+    offset += sizeof(int);
+
+    char* valor_leido = malloc(tamanio_recibido + 1);
+    memcpy(valor_leido, paquete_recibido->buffer->stream + offset, tamanio_recibido);
+    valor_leido[tamanio_recibido] = '\0';
+    offset += tamanio_recibido;
+
+    log_info(data->logger, "PID: %d - Acción: READ - Dirección física: %d - Valor: %s", pc_pid_proceso->pid, dir_fisica, valor_leido);
+
+    // Actualizar TLB con el marco recibido
+    actualizar_tlb(nro_pagina, data, marco_memoria);
+
+    eliminar_paquete(paquete_recibido);
+    eliminar_paquete(paquete);
+    free(valor_leido);
+    return;
   } else{
     t_paquete* paquete = crear_paquete(READ);
     agregar_a_paquete(paquete, &(pc_pid_proceso->pid), sizeof(int));
@@ -640,7 +687,7 @@ void ejecutar_read(instruccion_t* inst_dec, int socket_memoria, pc_pid_proceso_t
     //valor_leido[tamanio] = '\0';
     offset += tamanio;
     if(tamanio==1){
-      log_info(data->logger, "PID: %d - Acción: READ - Dirección física: %d - Valor: %c", pc_pid_proceso->pid, dir_fisica, valor_leido);
+      log_info(data->logger, "PID: %d - Acción: READ - Dirección física: %d - Valor: %s", pc_pid_proceso->pid, dir_fisica, valor_leido);
     }else{
      log_info(data->logger, "PID: %d - Acción: READ - Dirección física: %d - Valor: %s", pc_pid_proceso->pid, dir_fisica, valor_leido);
 
@@ -859,6 +906,9 @@ void inicializar_tlb(int entradas_tlb) {
     entrada_tlb->pagina = -1;
     entrada_tlb->marco = -1; // Indicar que no hay marco asociado
     entrada_tlb->valido = false; // Indicar que la entrada está vacía
+    entrada_tlb->timestamp = 0;
+
+    list_add(TLB, entrada_tlb);
   }
 }
 
@@ -868,6 +918,7 @@ int consulta_tlb(int nro_pagina, int entradas_tlb) {
   for(i = 0; i < list_size(TLB); i++) {
     entrada_tlb_t* entrada_actual = list_get(TLB, i);
     if(entrada_actual->pagina == nro_pagina){
+      entrada_actual->timestamp = empezar_timestamp();
       return i; // TLB HIT
     }
     
@@ -886,11 +937,12 @@ void actualizar_tlb(int nro_pagina, argumentos_conexion_cpu* data, int marco_mem
       entrada_tlb_t* entrada_tlb = list_get(TLB, i);
       if(entrada_tlb->pagina == -1){
         printf("ENTRADA TLB LIBRE \n");
+
         entrada_tlb->pagina = nro_pagina;
         entrada_tlb->marco = marco_memoria;
-        list_add(TLB, entrada_tlb);
+        entrada_tlb->timestamp = empezar_timestamp();
 
-        log_info(data->logger, "PID: %d - TLB Add - Página: %d", data->config->pid, nro_pagina);
+        list_add(TLB, entrada_tlb);
 
         return;
       }
@@ -901,33 +953,41 @@ void actualizar_tlb(int nro_pagina, argumentos_conexion_cpu* data, int marco_mem
   // Reemplazo de TLB según el algoritmo
   if (strcmp(data->config->reemplazo_tlb, "FIFO") == 0) {
     log_info(data->logger, "CARGANDO PAGINA TLB CON %s \n", data->config->reemplazo_tlb);
-    TLB[0].timestamp = time(NULL); // Actualizar timestamp
+
+    entrada_tlb_t* entrada_tlb = list_remove(TLB, 0);
+
+    entrada_tlb->marco = marco_memoria;
+    entrada_tlb->pagina = nro_pagina;
+
+    list_add(TLB, entrada_tlb);
   } else if (strcmp(data->config->reemplazo_tlb, "LRU") == 0) {
     // LRU: reemplazar la entrada menos recientemente usada
-    int lru_index = 0;
-    time_t oldest_time = TLB[0].timestamp;
+    log_info(data->logger, "CARGANDO PAGINA TLB CON %s \n", data->config->reemplazo_tlb);
 
-    for (int i = 1; i < data->config->entradas_tlb; i++) {
-      if (TLB[i].timestamp < oldest_time) {
-        oldest_time = TLB[i].timestamp;
-        lru_index = i;
+    entrada_tlb_t* entrada_tlb = list_get(TLB, 0);
+    int menor_tiempo = entrada_tlb->timestamp;
+    int id_a_reemplazar;
+    int i;
+    for(i = 1; i < list_size(TLB); i++){
+      entrada_tlb_t* entrada_actual = list_get(TLB, i);
+      if(entrada_actual->timestamp < menor_tiempo){
+        menor_tiempo = entrada_actual->timestamp;
+        id_a_reemplazar = i;
       }
     }
 
-    TLB[lru_index].pagina = nro_pagina;
-    TLB[lru_index].marco = marco_memoria;
-    TLB[lru_index].valido = true;
-    TLB[lru_index].timestamp = time(NULL); // Actualizar timestamp
+    entrada_tlb_t* entrada_a_actualizar = list_remove(TLB, id_a_reemplazar);
+    entrada_a_actualizar->pagina = nro_pagina;
+    entrada_a_actualizar->marco = marco_memoria;
+    entrada_a_actualizar->timestamp = empezar_timestamp();
+
+    list_add(TLB, entrada_a_actualizar);
   }
 }
 
 void limpiar_tlb(int entradas_tlb) {
-  for (int i = 0; i < entradas_tlb; i++) {
-    TLB[i].pagina = -1; // Indicar que está vacía
-    TLB[i].marco = -1; // Indicar que no hay marco asociado
-    TLB[i].valido = false;
-    TLB[i].timestamp = 0; // Reiniciar timestamp
-  }
+  list_destroy(TLB);
+  inicializar_tlb(entradas_tlb);
 }
 
 int consulta_cache(int nro_pagina, int entradas_cache) {
@@ -1148,9 +1208,13 @@ uint32_t MMU_traductor(int nro_pagina, int pid, argumentos_conexion_cpu* data, i
   return marco; // Retornar MARCO
 }
 
+uint64_t empezar_timestamp(){
+  return ++global_timestamp;
+}
+
 void liberar_recursos_cpu(int entradas) {
   list_destroy(CACHE);
-
+  list_destroy(TLB);
   // if (TLB != NULL) {
   //   free(TLB);  // TLB no tiene contenido dinámico
   //   TLB = NULL;
