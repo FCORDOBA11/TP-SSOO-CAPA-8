@@ -160,6 +160,7 @@ void* loguear_metricas_estado(pcb_t*);
 bool cpu_tiene_socket(void* );
 void* manejo_io(int socket_io);
 int buscar_indice(pcb_t* pcb_buscado, t_list* lista);
+char* opCodeAString(op_code op);
 //----------------------------------------------------------------------------
 
 #endif

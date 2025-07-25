@@ -18,7 +18,6 @@ void* atender_syscall(t_syscall* syscall) {
             //pcb->pc = syscall->pc;
 
             //cambiar_estado(pcb, READY);
-            log_info(kernel_log, "## (%d) Se crea el proceso - Estado: NEW", pcb->pid);
             //sem_post(&sem_corto_plazo);
             sem_post(&sem_largo_plazo);
             
@@ -234,7 +233,7 @@ void finalizar_proceso_por_io(int pid) {
     remover_pcb_de_colas(pcb);
 
     // kernel_logear la finalización
-    log_info(kernel_log, "## (%d) Proceso finalizado correctamente.", pid);
+    //log_info(kernel_log, "## (%d) Proceso finalizado correctamente.", pid);
 
     // Liberar la estructura PCB
     destruir_pcb(pcb);
@@ -307,12 +306,13 @@ void manejar_solicitud_io(int pid,int pc, char* dispositivo, int duracion, int s
 
     io_encolar_proceso(dispositivo, pcb, duracion);
     //io_encolar_proceso_general(dispositivo, pcb, duracion);
-    log_info(kernel_log, "## PID - (%d) - Proceso bloqueado por IO en %s durante %d ms", pid, dispositivo, duracion);
+    log_info(kernel_log, " PID - (%d) - Proceso bloqueado por IO en %s durante %d ms", pid, dispositivo, duracion);
 
     // 3. Si el dispositivo está libre, enviar la petición al módulo IO
     if (io_libre(dispositivo)) {
         //log_info(kernel_log, "pase el dispositivo %s", dispositivo);
         sem_post(&nuevo_io);
+        log_info("## (%d) - Bloqueado por IO: <%s>", pid, dispositivo);
         //io_enviar_peticion(dispositivo); // Implementa esta función para enviar PID y duración al módulo IO
     }
 
@@ -619,11 +619,12 @@ void* manejo_io(int socket_io){
             if(pcb->estado==BLOCKED){ 
             cambiar_estado(pcb, READY);
             //sem_post(&sem_corto_plazo); // Despertar al planificador de corto plazo
-            log_info(kernel_log, "## (%d) Proceso desbloqueado por IO en %s", pid, req->dispositivo);
+            log_info(kernel_log, "## (%d) finalizó IO y pasa a READY", pcb->pid);
+            log_info(kernel_log, " (%d) Proceso desbloqueado por IO en %s", pid, req->dispositivo);
             }else if (pcb->estado==SUSP_BLOKED){
                 cambiar_estado(pcb, SUSP_READY);
                 sem_post(&sem_largo_plazo);
-                log_info(kernel_log, "## (%d) Proceso desbloqueado por IO en %s", pid, req->dispositivo);
+                log_info(kernel_log, " (%d) Proceso desbloqueado por IO en %s", pid, req->dispositivo);
 
             }
 

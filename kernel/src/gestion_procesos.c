@@ -31,10 +31,14 @@ pcb_t* crear_pcb(int tamanio,char* nombre_archivo) {
     nuevo_proceso->mt[NEW]=temporal_create();
     nuevo_proceso->tamanio = tamanio;
     nuevo_proceso->estimacion = ESTIMACION_INICIAL;
-    cambiar_estado(nuevo_proceso,NEW);
+    nuevo_proceso->me[NEW]++;
+    log_info(kernel_log, "## (%d) Se crea el proceso - Estado: NEW", nuevo_proceso->pid_actual);
     nuevo_proceso->estimacion_anterior = 0;
     nuevo_proceso->temporizador_rafaga_actual = temporal_create();
     temporal_stop(nuevo_proceso->temporizador_rafaga_actual);
+    pthread_mutex_lock(&mutex_cola_new);
+    list_add(cola_new, pcb);
+    pthread_mutex_unlock(&mutex_cola_new);
 
     return nuevo_proceso;
 }
@@ -78,7 +82,7 @@ void cambiar_estado(pcb_t* pcb, estado_proceso nuevo_estado) {
             list_add(cola_ready, pcb);
             pthread_mutex_unlock(&mutex_cola_ready);
             int cant_procesos_en_ejecucion = 0;
-            log_info(kernel_log, "## (%d) - Cantidad de procesos en ejecución: %d", pcb->pid, cant_procesos_en_ejecucion);
+            log_info(kernel_log, " (%d) - Cantidad de procesos en ejecución: %d", pcb->pid, cant_procesos_en_ejecucion);
             for(int i=0;i < list_size(lista_cpus);i++){
                 if(procesos_en_ejecucion[i] != NULL) cant_procesos_en_ejecucion++;
             }
@@ -153,6 +157,8 @@ bool finalizar_proceso(int pid) {
 
     eliminar_paquete(paquete);
     close(socket_memoria); // Cerrar la conexión efímera
+
+    log_info(kernel_log,  "## (%d) - Finaliza el proceso", pid);
 
     return respuesta == 1;
 }
@@ -229,7 +235,7 @@ void evaluar_posible_desalojo(pcb_t* nuevo_pcb) {
         pthread_mutex_unlock(&mutex_exec[cpu_elegida]);
         
         if (pid_a_desalojar != -1) {
-            log_info(kernel_log, "## %d - Desalojado por algoritmo SRT", pid_a_desalojar);
+            log_info(kernel_log, " %d - Desalojado por algoritmo SJF/SRT", pid_a_desalojar);
             log_info(kernel_log, "ENTRA PROCESOS QUE DESALOJA %d", nuevo_pcb->pid);
             cpu_t* cpu = list_get(lista_cpus, cpu_elegida);
             socket_interrupt_cpu = cpu->sock_interr;

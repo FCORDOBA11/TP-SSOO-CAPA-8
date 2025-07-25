@@ -62,6 +62,9 @@ void* planificador_corto_plazo(void* args) {
         log_info(kernel_log, "SE ENVIO PCB A CPU con esta estimacion %d",pcb->estimacion);
         
         t_syscall* respuesta = recibir_syscall(cpu_ident->soket_dispch);
+
+        log_info(kernel_log, "## (%d) - Solicitó syscall: <NOMBRE_SYSCALL>", respuesta->pid,  opCodeAString(respuesta->tipo));
+
         log_info(kernel_log, "RECIBI RESPUESTA DE CPU");
         log_info(kernel_log, "ESTIMACION DE PCB DESDE CORTO PLAZO %d", pcb->estimacion);
         /*if(pcb->estimacion <= 0) {
@@ -142,7 +145,13 @@ int obtener_id_cpu_libre(void) {
     return -1; // No hay CPU libre
 }
 
-/////////////////////////////////////////////////
-/////////////////////////////////////////////////
-
-/**/
+char* opCodeAString(op_code op) {
+    switch(op) {
+        case INIT_PROC_SYS:      return "INIT_PROC_SYS";
+        case EXIT_SYS:           return "EXIT_SYS";
+        case IO_SYS:             return "IO_SYS";
+        case DUMP_MEMORY_SYS:    return "DUMP_MEMORY_SYS";
+        case INTERRUPCION:       return "INTERRUPCION";
+        default:                 return "UNKNOWN";
+    }
+}
