@@ -63,7 +63,7 @@ void* planificador_corto_plazo(void* args) {
         
         t_syscall* respuesta = recibir_syscall(cpu_ident->soket_dispch);
 
-        log_info(kernel_log, "## (%d) - Solicitó syscall: <NOMBRE_SYSCALL>", respuesta->pid,  opCodeAString(respuesta->tipo));
+        log_info(kernel_log, "## (%d) - Solicitó syscall: %s", respuesta->pid,  opCodeAString(respuesta->tipo));
 
         log_info(kernel_log, "RECIBI RESPUESTA DE CPU");
         log_info(kernel_log, "ESTIMACION DE PCB DESDE CORTO PLAZO %d", pcb->estimacion);
