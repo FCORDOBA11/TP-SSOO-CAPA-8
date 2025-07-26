@@ -32,12 +32,12 @@ pcb_t* crear_pcb(int tamanio,char* nombre_archivo) {
     nuevo_proceso->tamanio = tamanio;
     nuevo_proceso->estimacion = ESTIMACION_INICIAL;
     nuevo_proceso->me[NEW]++;
-    log_info(kernel_log, "## (%d) Se crea el proceso - Estado: NEW", nuevo_proceso->pid_actual);
+    log_info(kernel_log, "## (%d) Se crea el proceso - Estado: NEW", nuevo_proceso->pid);
     nuevo_proceso->estimacion_anterior = 0;
     nuevo_proceso->temporizador_rafaga_actual = temporal_create();
     temporal_stop(nuevo_proceso->temporizador_rafaga_actual);
     pthread_mutex_lock(&mutex_cola_new);
-    list_add(cola_new, pcb);
+    list_add(cola_new, nuevo_proceso);
     pthread_mutex_unlock(&mutex_cola_new);
 
     return nuevo_proceso;
