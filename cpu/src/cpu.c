@@ -315,8 +315,7 @@ void ejecutar_write(instruccion_t* inst_dec, int socket_memoria, pc_pid_proceso_
   int tamanioValor;
   if (strlen(valor_a_escribir) == 1) {
     tamanioValor = 1;
-  }
-  else {
+  } else {
     tamanioValor = strlen(valor_a_escribir) + 1;
   }
 
@@ -395,9 +394,13 @@ void ejecutar_write(instruccion_t* inst_dec, int socket_memoria, pc_pid_proceso_
         return;
       }
 
-      //list_add(TLB, entrada_tlb);
-
+      // DAR RESPUESTA
       log_info(data->logger, "PID: %d - Acción: WRITE - Dirección física: %d - Valor: %s", pc_pid_proceso->pid, dir_fisica, valor_a_escribir);
+
+      // ACTUALIZAR CACHE
+      bool row = true;
+      actualizar_cache(entrada_tlb->marco, data, valor_a_escribir, socket_memoria, pc_pid_proceso->pid, dir_fisica-desplazamiento, entrada_tlb->marco, row);
+
       return;
     }
     else {
@@ -418,8 +421,7 @@ void ejecutar_write(instruccion_t* inst_dec, int socket_memoria, pc_pid_proceso_
   if (data->config->entradas_tlb > 0 && data->config->entradas_cache > 0) {
     // TODO: actualizar ambas
     printf(" HAY QUE IMPLEMENTAR LA ACTUALIZACION DE AMBAS \n");
-  }
-  else if (data->config->entradas_cache > 0) {
+  } else if (data->config->entradas_cache > 0) {
     printf("CACHE NO LO TIENE - SOLICITAR A MEMORIA\n");
     // taer pag de mem y ejecutar el write
     uint32_t dir_fisica = marco_memoria * tam_pagina;
@@ -439,8 +441,9 @@ void ejecutar_write(instruccion_t* inst_dec, int socket_memoria, pc_pid_proceso_
     memcpy(valor_leido, paquete_recibido->buffer->stream + offset, tamanio_recibido);
     valor_leido[tamanio_recibido] = '\0';
     offset += tamanio_recibido;
+
     printf("DEBUG PAGINA LEIDA sin valor a escribir: %s\n", valor_leido);
-    memcpy(valor_leido + desplazamiento, valor_a_escribir, tamanioValor - 1);
+    memcpy(valor_leido + desplazamiento, valor_a_escribir, tamanioValor);
 
     printf("DEBUG PAGINA con valor a escribir: %s\n", valor_leido);
 
@@ -491,9 +494,7 @@ void ejecutar_read(instruccion_t* inst_dec, int socket_memoria, pc_pid_proceso_t
     if (resultado_cache == -1)
     {
       printf("PAGINA NO ESTA EN CACHE\n");
-    }
-    else
-    {
+    }else{
       printf("PAGINA ESTA EN CACHE\n");
     }
     if (resultado_cache >= 0) {
@@ -589,7 +590,7 @@ void ejecutar_read(instruccion_t* inst_dec, int socket_memoria, pc_pid_proceso_t
       offset += sizeof(int);
       char* valor_leido = malloc(tam_pagina + 1);
       memcpy(valor_leido, paquete_recibido->buffer->stream + offset, tamanio_recibido);
-      //valor_leido[tamanio_recibido] = '\0';
+      valor_leido[tamanio_recibido] = '\0';
       offset += tamanio_recibido;
 
       // RESPUESTA DE MEMORIA CUANDO LLEGA LA PAGINA
@@ -600,6 +601,8 @@ void ejecutar_read(instruccion_t* inst_dec, int socket_memoria, pc_pid_proceso_t
 
       char* valor_a_leer = malloc(tamanio + 1);
       memcpy(valor_a_leer, valor_leido + desplazamiento, tamanio);
+      valor_a_leer[tamanio] = '\0'; // Asegurar que el string esté terminado en nulo
+
       if (tamanio == 1) {
         log_info(data->logger, "PID: %d - Acción: READ - Dirección física: %d - Valor: %c", pc_pid_proceso->pid, dir_fisica + desplazamiento, valor_a_leer[0]);
 
@@ -1007,6 +1010,8 @@ void actualizar_cache(int nro_pagina, argumentos_conexion_cpu* data, char* conte
         entrada_cache = list_remove(CACHE, i);
         entrada_cache->pagina = nro_pagina;
         memcpy(entrada_cache->contenido, contenido, data->config->tam_pagina); // <---- ACA
+        // memset(entrada_cache->contenido, 0, data->config->tam_pagina);
+        // strncpy(entrada_cache->contenido, contenido, data->config->tam_pagina - 1);
         entrada_cache->uso = true;
         entrada_cache->modificado = r_o_w;
 
@@ -1044,6 +1049,8 @@ void actualizar_cache(int nro_pagina, argumentos_conexion_cpu* data, char* conte
         entrada_cache->uso = true;
 
         memcpy(entrada_cache->contenido, contenido, data->config->tam_pagina); // <---- ACA
+        //memset(entrada_cache->contenido, 0, data->config->tam_pagina);
+        //strncpy(entrada_cache->contenido, contenido, data->config->tam_pagina - 1);
 
         log_info(data->logger, "PID: %d - Cache Add - Página: %d", pid, entrada_cache->pagina);
         list_add(CACHE, entrada_cache);
