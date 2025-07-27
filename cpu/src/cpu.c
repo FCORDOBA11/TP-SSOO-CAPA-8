@@ -419,11 +419,64 @@ void ejecutar_write(instruccion_t* inst_dec, int socket_memoria, pc_pid_proceso_
   }
 
   if (data->config->entradas_tlb > 0 && data->config->entradas_cache > 0) {
-    // TODO: actualizar ambas
-    printf(" HAY QUE IMPLEMENTAR LA ACTUALIZACION DE AMBAS \n");
+    printf("CACHE Y TLB NO LO TIENEN - SOLICITAR A MEMORIA \n");
+    // traer pag de mem y ejecutar el write
+    uint32_t dir_fisica = marco_memoria * tam_pagina;
+
+    t_paquete* paquete = crear_paquete(READ);
+    agregar_a_paquete(paquete, &(pc_pid_proceso->pid), sizeof(int));
+    agregar_a_paquete(paquete, &dir_fisica, sizeof(uint32_t));
+    agregar_a_paquete(paquete, &tam_pagina, sizeof(int));
+    enviar_paquete(paquete, socket_memoria);
+
+    t_paquete* paquete_recibido = recibir_paquete_generico(socket_memoria);
+    int offset = 0;
+    int tamanio_recibido;
+    memcpy(&tamanio_recibido, paquete_recibido->buffer->stream + offset, sizeof(int));
+    offset += sizeof(int);
+    char* valor_leido = malloc(tam_pagina + 1);
+    memcpy(valor_leido, paquete_recibido->buffer->stream + offset, tamanio_recibido);
+    valor_leido[tamanio_recibido] = '\0';
+    offset += tamanio_recibido;
+
+    printf("DEBUG PAGINA LEIDA sin valor a escribir: %s\n", valor_leido);
+    memcpy(valor_leido + desplazamiento, valor_a_escribir, tamanioValor);
+
+    printf("DEBUG PAGINA con valor a escribir: %s\n", valor_leido);
+
+    /// actualizar cahe
+    // poner calor lido
+    bool row = true;
+    actualizar_cache(marco_memoria, data, valor_leido, socket_memoria, pc_pid_proceso->pid, dir_fisica, marco_memoria, row);
+
+
+    // LIBERAR RECURSOS
+    free(valor_leido);
+    eliminar_paquete(paquete);
+    eliminar_paquete(paquete_recibido);
+
+
+    if (data->config->entradas_tlb > 0) {
+      actualizar_tlb(nro_pagina, data, marco_memoria);
+    }
+
+    uint32_t dir_fisica_write = marco_memoria * tam_pagina + desplazamiento;
+    t_paquete* paquete_write = crear_paquete(WRITE);
+    agregar_a_paquete(paquete_write, &(pc_pid_proceso->pid), sizeof(int));
+    agregar_a_paquete(paquete_write, &dir_fisica, sizeof(uint32_t));
+    agregar_a_paquete(paquete_write, &tamanioValor, sizeof(int));
+    agregar_a_paquete(paquete_write, valor_a_escribir, tamanioValor);
+    enviar_paquete(paquete_write, socket_memoria);
+
+    int respuesta;
+    recv(socket_memoria, &respuesta, sizeof(int), MSG_WAITALL);
+    log_info(data->logger, "PID: %d - Acción: WRITE - Dirección física: %d - Valor: %s", pc_pid_proceso->pid, dir_fisica_write, valor_a_escribir);
+
+    eliminar_paquete(paquete_write);
+
   } else if (data->config->entradas_cache > 0) {
     printf("CACHE NO LO TIENE - SOLICITAR A MEMORIA\n");
-    // taer pag de mem y ejecutar el write
+    // traer pag de mem y ejecutar el write
     uint32_t dir_fisica = marco_memoria * tam_pagina;
 
     t_paquete* paquete = crear_paquete(READ);
@@ -550,6 +603,10 @@ void ejecutar_read(instruccion_t* inst_dec, int socket_memoria, pc_pid_proceso_t
 
       log_info(data->logger, "PID: %d - Acción: READ - Dirección física: %d - Valor: %s", pc_pid_proceso->pid, dir_fisica, valor_leido);
 
+      // ACTUALIZAR CACHE
+      bool row = false; // no es write
+      actualizar_cache(entrada_tlb->marco, data, valor_leido, socket_memoria, pc_pid_proceso->pid, dir_fisica-desplazamiento, entrada_tlb->marco, row);
+
       free(valor_leido);
       eliminar_paquete(paquete_recibido);
       eliminar_paquete(paquete);
@@ -566,128 +623,164 @@ void ejecutar_read(instruccion_t* inst_dec, int socket_memoria, pc_pid_proceso_t
   if (marco_memoria == -1) {
     log_error(data->logger, "Error al obtener marco de memoria para PID: %d, Página: %d", pc_pid_proceso->pid, nro_pagina);
     return;
-  }
-  else
+  } else if (data->config->entradas_tlb > 0 && data->config->entradas_cache > 0) {
+    // TODO: actualizar ambas
+    printf("CACHE Y TLB NO LO TIENEN - SOLICITAR A MEMORIA \n");
+    uint32_t dir_fisica = marco_memoria * tam_pagina;
 
-    if (data->config->entradas_tlb > 0 && data->config->entradas_cache > 0) {
-      // TODO: actualizar ambas
-      printf(" HAY QUE IMPLEMENTAR LA ACTUALIZACION DE AMBAS \n");
-    }
-    else if (data->config->entradas_cache > 0) {
-      printf("ACA TIENE QUE ENTRAR SI HAY CACHE Y TIENE QUE BUSCAR EN MEMORIA MARCO PARA ACTUALIZAR CACHE\n");
-      uint32_t dir_fisica = marco_memoria * tam_pagina;
+    t_paquete* paquete = crear_paquete(READ);
+    agregar_a_paquete(paquete, &(pc_pid_proceso->pid), sizeof(int));
+    agregar_a_paquete(paquete, &dir_fisica, sizeof(uint32_t));
+    agregar_a_paquete(paquete, &tam_pagina, sizeof(int));
+    enviar_paquete(paquete, socket_memoria);
 
-      t_paquete* paquete = crear_paquete(READ);
-      agregar_a_paquete(paquete, &(pc_pid_proceso->pid), sizeof(int));
-      agregar_a_paquete(paquete, &dir_fisica, sizeof(uint32_t));
-      agregar_a_paquete(paquete, &tam_pagina, sizeof(int));
-      enviar_paquete(paquete, socket_memoria);
+    t_paquete* paquete_recibido = recibir_paquete_generico(socket_memoria);
+    int offset = 0;
+    int tamanio_recibido;
+    memcpy(&tamanio_recibido, paquete_recibido->buffer->stream + offset, sizeof(int));
+    offset += sizeof(int);
+    char* valor_leido = malloc(tam_pagina + 1);
+    memcpy(valor_leido, paquete_recibido->buffer->stream + offset, tamanio_recibido);
+    valor_leido[tamanio_recibido] = '\0';
+    offset += tamanio_recibido;
 
-      t_paquete* paquete_recibido = recibir_paquete_generico(socket_memoria);
-      int offset = 0;
-      int tamanio_recibido;
-      memcpy(&tamanio_recibido, paquete_recibido->buffer->stream + offset, sizeof(int));
-      offset += sizeof(int);
-      char* valor_leido = malloc(tam_pagina + 1);
-      memcpy(valor_leido, paquete_recibido->buffer->stream + offset, tamanio_recibido);
-      valor_leido[tamanio_recibido] = '\0';
-      offset += tamanio_recibido;
+    // RESPUESTA DE MEMORIA CUANDO LLEGA LA PAGINA
+    printf("DEBUG PAGINA LEIDA EN READ CUANDO NO ESTA EN CACHE: %s\n", valor_leido);
+    // ACTUALIZAR CACHE - TLB
+    bool row = false;
+    actualizar_cache(marco_memoria, data, valor_leido, socket_memoria, pc_pid_proceso->pid, dir_fisica, marco_memoria, row);
+    actualizar_tlb(nro_pagina, data, marco_memoria);
 
-      // RESPUESTA DE MEMORIA CUANDO LLEGA LA PAGINA
-      printf("DEBUG PAGINA LEIDA EN READ CUANDO NO ESTA EN CACHE: %s\n", valor_leido);
-      // ACTUALIZAR CACHE - TLB
-      bool row = false;
-      actualizar_cache(marco_memoria, data, valor_leido, socket_memoria, pc_pid_proceso->pid, dir_fisica, marco_memoria, row);
+    char* valor_a_leer = malloc(tamanio + 1);
+    memcpy(valor_a_leer, valor_leido + desplazamiento, tamanio);
+    valor_a_leer[tamanio] = '\0'; // Asegurar que el string esté terminado en nulo
 
-      char* valor_a_leer = malloc(tamanio + 1);
-      memcpy(valor_a_leer, valor_leido + desplazamiento, tamanio);
-      valor_a_leer[tamanio] = '\0'; // Asegurar que el string esté terminado en nulo
+    if (tamanio == 1) {
+      log_info(data->logger, "PID: %d - Acción: READ - Dirección física: %d - Valor: %c", pc_pid_proceso->pid, dir_fisica + desplazamiento, valor_a_leer[0]);
 
-      if (tamanio == 1) {
-        log_info(data->logger, "PID: %d - Acción: READ - Dirección física: %d - Valor: %c", pc_pid_proceso->pid, dir_fisica + desplazamiento, valor_a_leer[0]);
-
-      }
-      else {
-        log_info(data->logger, "PID: %d - Acción: READ - Dirección física: %d - Valor: %s", pc_pid_proceso->pid, dir_fisica + desplazamiento, valor_a_leer);
-
-      }
-
-      eliminar_paquete(paquete_recibido);
-      eliminar_paquete(paquete);
-      free(valor_leido);
-      free(valor_a_leer);
-    }
-    else if (data->config->entradas_tlb > 0) {
-      printf("TLB NO TIENE - SOLICITAR A MEMORIA\n");
-
-      uint32_t dir_fisica = marco_memoria * tam_pagina + desplazamiento;
-
-      t_paquete* paquete = crear_paquete(READ);
-      agregar_a_paquete(paquete, &(pc_pid_proceso->pid), sizeof(int));
-      agregar_a_paquete(paquete, &dir_fisica, sizeof(uint32_t));
-      agregar_a_paquete(paquete, &tamanio, sizeof(int));
-      enviar_paquete(paquete, socket_memoria);
-
-      ////   
-      t_paquete* paquete_recibido = recibir_paquete_generico(socket_memoria);
-      int offset = 0;
-      int tamanio_recibido;
-      memcpy(&tamanio_recibido, paquete_recibido->buffer->stream + offset, sizeof(int));
-      offset += sizeof(int);
-
-      char* valor_leido = malloc(tamanio_recibido + 1);
-      memcpy(valor_leido, paquete_recibido->buffer->stream + offset, tamanio_recibido);
-      printf("DEBUG - LECTURA DE MEMORIA - PAGINA: %d - VALOR: %s \n", nro_pagina, valor_leido);
-
-      // char* valor_a_leer = malloc(tamanio + 1);
-      // memcpy(valor_a_leer, valor_leido + desplazamiento, tamanio);
-      // printf("DEBUG - VALOR A LEER: %s \n", valor_a_leer);
-
-      actualizar_tlb(nro_pagina, data, marco_memoria);
-
-      if (tamanio == 1) {
-        log_info(data->logger, "PID: %d - Acción: READ - Dirección física: %d - Valor: %c", pc_pid_proceso->pid, dir_fisica, valor_leido[0]);
-      }
-      else {
-        log_info(data->logger, "PID: %d - Acción: READ - Dirección física: %d - Valor: %s", pc_pid_proceso->pid, dir_fisica, valor_leido);
-      }
-
-      // Actualizar TLB con el marco recibido
-
-      eliminar_paquete(paquete_recibido);
-      eliminar_paquete(paquete);
-      //free(valor_a_leer);
-      free(valor_leido);
     }
     else {
-      printf("ESTA ENTRANDO AL FINAL EN ELSE? \n");
-      t_paquete* paquete = crear_paquete(READ);
-      agregar_a_paquete(paquete, &(pc_pid_proceso->pid), sizeof(int));
-      uint32_t dir_fisica = marco_memoria * tam_pagina;
-      agregar_a_paquete(paquete, &dir_fisica, sizeof(uint32_t));
-      char* valor_leido = malloc(tamanio + 1);
-      agregar_a_paquete(paquete, &tamanio, sizeof(int));
-      enviar_paquete(paquete, socket_memoria);
+      log_info(data->logger, "PID: %d - Acción: READ - Dirección física: %d - Valor: %s", pc_pid_proceso->pid, dir_fisica + desplazamiento, valor_a_leer);
 
-      // recibir valor leído
-      t_paquete* paquete_recibido = recibir_paquete_generico(socket_memoria);
-      int offset = 0;
-      int tamanio_recibido;
-      memcpy(&tamanio_recibido, paquete_recibido->buffer->stream + offset, sizeof(int));
-      offset += sizeof(int);
-      memcpy(valor_leido, paquete_recibido->buffer->stream + offset, tamanio);
-      valor_leido[tamanio] = '\0';
-      offset += tamanio;
-      if (tamanio == 1) {
-        log_info(data->logger, "PID: %d - Acción: READ - Dirección física: %d - Valor: %s", pc_pid_proceso->pid, dir_fisica, valor_leido);
-      }
-      else {
-        log_info(data->logger, "PID: %d - Acción: READ - Dirección física: %d - Valor: %s", pc_pid_proceso->pid, dir_fisica, valor_leido);
-      }
-      eliminar_paquete(paquete_recibido);
-      eliminar_paquete(paquete);
-      free(valor_leido);
     }
+
+    eliminar_paquete(paquete_recibido);
+    eliminar_paquete(paquete);
+    free(valor_leido);
+    free(valor_a_leer);
+
+  } else if (data->config->entradas_cache > 0) {
+    printf("ACA TIENE QUE ENTRAR SI HAY CACHE Y TIENE QUE BUSCAR EN MEMORIA MARCO PARA ACTUALIZAR CACHE\n");
+    uint32_t dir_fisica = marco_memoria * tam_pagina;
+
+    t_paquete* paquete = crear_paquete(READ);
+    agregar_a_paquete(paquete, &(pc_pid_proceso->pid), sizeof(int));
+    agregar_a_paquete(paquete, &dir_fisica, sizeof(uint32_t));
+    agregar_a_paquete(paquete, &tam_pagina, sizeof(int));
+    enviar_paquete(paquete, socket_memoria);
+
+    t_paquete* paquete_recibido = recibir_paquete_generico(socket_memoria);
+    int offset = 0;
+    int tamanio_recibido;
+    memcpy(&tamanio_recibido, paquete_recibido->buffer->stream + offset, sizeof(int));
+    offset += sizeof(int);
+    char* valor_leido = malloc(tam_pagina + 1);
+    memcpy(valor_leido, paquete_recibido->buffer->stream + offset, tamanio_recibido);
+    valor_leido[tamanio_recibido] = '\0';
+    offset += tamanio_recibido;
+
+    // RESPUESTA DE MEMORIA CUANDO LLEGA LA PAGINA
+    printf("DEBUG PAGINA LEIDA EN READ CUANDO NO ESTA EN CACHE: %s\n", valor_leido);
+    // ACTUALIZAR CACHE - TLB
+    bool row = false;
+    actualizar_cache(marco_memoria, data, valor_leido, socket_memoria, pc_pid_proceso->pid, dir_fisica, marco_memoria, row);
+
+    char* valor_a_leer = malloc(tamanio + 1);
+    memcpy(valor_a_leer, valor_leido + desplazamiento, tamanio);
+    valor_a_leer[tamanio] = '\0'; // Asegurar que el string esté terminado en nulo
+
+    if (tamanio == 1) {
+      log_info(data->logger, "PID: %d - Acción: READ - Dirección física: %d - Valor: %c", pc_pid_proceso->pid, dir_fisica + desplazamiento, valor_a_leer[0]);
+
+    }
+    else {
+      log_info(data->logger, "PID: %d - Acción: READ - Dirección física: %d - Valor: %s", pc_pid_proceso->pid, dir_fisica + desplazamiento, valor_a_leer);
+
+    }
+
+    eliminar_paquete(paquete_recibido);
+    eliminar_paquete(paquete);
+    free(valor_leido);
+    free(valor_a_leer);
+  } else if (data->config->entradas_tlb > 0) {
+    printf("TLB NO TIENE - SOLICITAR A MEMORIA\n");
+
+    uint32_t dir_fisica = marco_memoria * tam_pagina + desplazamiento;
+
+    t_paquete* paquete = crear_paquete(READ);
+    agregar_a_paquete(paquete, &(pc_pid_proceso->pid), sizeof(int));
+    agregar_a_paquete(paquete, &dir_fisica, sizeof(uint32_t));
+    agregar_a_paquete(paquete, &tamanio, sizeof(int));
+    enviar_paquete(paquete, socket_memoria);
+
+    ////   
+    t_paquete* paquete_recibido = recibir_paquete_generico(socket_memoria);
+    int offset = 0;
+    int tamanio_recibido;
+    memcpy(&tamanio_recibido, paquete_recibido->buffer->stream + offset, sizeof(int));
+    offset += sizeof(int);
+
+    char* valor_leido = malloc(tamanio_recibido + 1);
+    memcpy(valor_leido, paquete_recibido->buffer->stream + offset, tamanio_recibido);
+    printf("DEBUG - LECTURA DE MEMORIA - PAGINA: %d - VALOR: %s \n", nro_pagina, valor_leido);
+
+    // char* valor_a_leer = malloc(tamanio + 1);
+    // memcpy(valor_a_leer, valor_leido + desplazamiento, tamanio);
+    // printf("DEBUG - VALOR A LEER: %s \n", valor_a_leer);
+
+    actualizar_tlb(nro_pagina, data, marco_memoria);
+
+    if (tamanio == 1) {
+      log_info(data->logger, "PID: %d - Acción: READ - Dirección física: %d - Valor: %c", pc_pid_proceso->pid, dir_fisica, valor_leido[0]);
+    } else {
+      log_info(data->logger, "PID: %d - Acción: READ - Dirección física: %d - Valor: %s", pc_pid_proceso->pid, dir_fisica, valor_leido);
+    }
+
+    // Actualizar TLB con el marco recibido
+
+    eliminar_paquete(paquete_recibido);
+    eliminar_paquete(paquete);
+    //free(valor_a_leer);
+    free(valor_leido);
+  } else {
+    printf("ESTA ENTRANDO AL FINAL EN ELSE? \n");
+    t_paquete* paquete = crear_paquete(READ);
+    agregar_a_paquete(paquete, &(pc_pid_proceso->pid), sizeof(int));
+    uint32_t dir_fisica = marco_memoria * tam_pagina;
+    agregar_a_paquete(paquete, &dir_fisica, sizeof(uint32_t));
+    char* valor_leido = malloc(tamanio + 1);
+    agregar_a_paquete(paquete, &tamanio, sizeof(int));
+    enviar_paquete(paquete, socket_memoria);
+
+    // recibir valor leído
+    t_paquete* paquete_recibido = recibir_paquete_generico(socket_memoria);
+    int offset = 0;
+    int tamanio_recibido;
+    memcpy(&tamanio_recibido, paquete_recibido->buffer->stream + offset, sizeof(int));
+    offset += sizeof(int);
+    memcpy(valor_leido, paquete_recibido->buffer->stream + offset, tamanio);
+    valor_leido[tamanio] = '\0';
+    offset += tamanio;
+    if (tamanio == 1) {
+      log_info(data->logger, "PID: %d - Acción: READ - Dirección física: %d - Valor: %s", pc_pid_proceso->pid, dir_fisica, valor_leido);
+    }
+    else {
+      log_info(data->logger, "PID: %d - Acción: READ - Dirección física: %d - Valor: %s", pc_pid_proceso->pid, dir_fisica, valor_leido);
+    }
+    eliminar_paquete(paquete_recibido);
+    eliminar_paquete(paquete);
+    free(valor_leido);
+  }
 }
 
 // FUNCION DECODE
