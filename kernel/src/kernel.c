@@ -50,10 +50,10 @@ pthread_mutex_t mutex_lista_cpus;
 
 sem_t sem_largo_plazo;
 sem_t sem_corto_plazo;
-sem_t sacar_execute;
 sem_t nuevo_io;
 
 t_log* kernel_log;
+t_config* kernel_config;
 
 t_log* inicializar_kernel_log(void){
   kernel_log = log_create("kernel.log", "KERNEL", true, LOG_LEVEL_INFO);
@@ -67,7 +67,7 @@ t_log* inicializar_kernel_log(void){
 }
 
 t_config* inicializar_kernel_config(void) {
-  t_config* kernel_config = config_create("./kernel.config");
+  kernel_config = config_create("./kernel.config");
 
   if (kernel_config == NULL) {
     perror("ERROR - NO HAY CONFIG");

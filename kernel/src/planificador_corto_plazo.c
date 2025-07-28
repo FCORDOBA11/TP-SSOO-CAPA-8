@@ -5,7 +5,7 @@ extern double ALFA;
 extern t_list* lista_cpus;
 extern pcb_t** procesos_en_ejecucion;
 int64_t rafaga_real;
-extern  sem_t sacar_execute;
+
 
 
 void* planificador_corto_plazo(void* args) {
@@ -95,21 +95,21 @@ void* planificador_corto_plazo(void* args) {
         pcb->estimacion = ALFA * rafaga_real + (1 - ALFA) * pcb->estimacion_anterior;
         log_info(kernel_log, "ESTIMACION ACTUALIZADAAAAA ---------------%d", pcb->estimacion);
         }
+
+         op_code tipo_de_respuesta = respuesta->tipo;
+         int pc_respuesta = respuesta->pc;
+
          pthread_t hilo_syscall;
          pthread_create(&hilo_syscall,NULL,atender_syscall, respuesta);
          pthread_detach(hilo_syscall);
-        if(respuesta->tipo == INIT_PROC_SYS) {
+
+        if(tipo_de_respuesta == INIT_PROC_SYS) {
             pcb->pc = respuesta->pc;
             goto inict_proc;
             //cambiar_estado(pcb, READY);
             
             // NO limpiar procesos_en_ejecucion aquí - lo hará atender_syscall()
         }
-
-        //atender_syscall(respuesta);
-
-        
-
         
 
         //Delegar manejo de syscalls a manejo_syscalls.c

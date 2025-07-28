@@ -97,7 +97,7 @@ extern t_list* cola_bloquedos;
 extern t_list* lista_cpus;
 extern t_list* lista_io_en_espera;
 
-
+extern t_list* lista_de_sockets;
 //-----------------------------------------------------------------
 
 //SEMAFOROS
@@ -116,7 +116,7 @@ extern pthread_mutex_t mutex_lista_cpus;
 
 extern sem_t sem_largo_plazo;
 extern sem_t sem_corto_plazo;
-extern sem_t sacar_execute;
+
 
 
 extern t_log* kernel_log;
@@ -161,6 +161,10 @@ bool cpu_tiene_socket(void* );
 void* manejo_io(int socket_io);
 int buscar_indice(pcb_t* pcb_buscado, t_list* lista);
 char* opCodeAString(op_code op);
+void destruir_dispositivo_io(dispositivo_io_t* disp);
+void destruir_io_request(t_io_request* req);
+void sigint_handler();
+void finalizar_kernel();
 //----------------------------------------------------------------------------
 
 #endif

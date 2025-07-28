@@ -300,6 +300,7 @@ void recibir_interrupcion_y_actualizar_pcb(int socket) {
         cambiar_estado(pcb, READY);
         // Agregar a cola ready, etc
     }
+
 }
 
 bool cpu_tiene_socket(void* elem) {

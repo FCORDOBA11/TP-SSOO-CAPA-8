@@ -49,7 +49,7 @@ void esperar_inicio_planificacion() {
         procesos_en_ejecucion[i] = NULL;
 
     }
-
+    sem_post
     printf("Planificador de Largo Plazo iniciado.\n");
 
 }

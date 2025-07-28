@@ -9,7 +9,7 @@ extern t_list* lista_cpus;
 extern pcb_t** procesos_en_ejecucion;
 
 void* atender_syscall(t_syscall* syscall) {
-    pcb_t* pcb=malloc(sizeof(pcb_t));
+    pcb_t* pcb = malloc(sizeof(pcb_t));
     switch (syscall->tipo) {
         case INIT_PROC_SYS:
             //log_info(kernel_log, "pcb se crea con el nombre %s",syscall->nombre_archivo );
@@ -570,13 +570,15 @@ void* manejo_io(int socket_io){
         sem_wait(&nuevo_io);
         t_io_request* req = malloc(sizeof(t_io_request));
         pthread_mutex_lock(&mutex_cola_bloqueados);
-        req=list_remove(lista_io_en_espera,0);
+        req = list_remove(lista_io_en_espera,0);
         pthread_mutex_unlock(&mutex_cola_bloqueados);
         t_paquete* paquete = crear_paquete(IO_SYS);
         agregar_a_paquete(paquete, &req->pcb->pid, sizeof(int));
         agregar_a_paquete(paquete, &req->duracion, sizeof(int));
         enviar_paquete(paquete, socket_io);
         eliminar_paquete(paquete);
+
+        free(req);
 
 
         t_paquete* paquete_recibido = recibir_paquete_generico(socket_io);
@@ -585,6 +587,7 @@ void* manejo_io(int socket_io){
             dispositivo_io_t* dispositivo_io = buscar_dispositivo_por_socket(socket_io);
             pthread_mutex_lock(&mutex_dispositivos_io);
             list_remove_element(dispositivos_io , dispositivo_io);
+            destruir_dispositivo_io(dispositivo_io);
             if(list_size(dispositivos_io)==0){
             while(!list_is_empty(lista_io_en_espera)){
                     t_io_request* req=list_remove(lista_io_en_espera,0);
@@ -601,10 +604,12 @@ void* manejo_io(int socket_io){
         // Suponemos que el op_code es FIN_IO y solo se envía el PID
         if (paquete_recibido->codigo_operacion == FIN_IO) {
             memcpy(&pid, paquete_recibido->buffer->stream, sizeof(int));
+            eliminar_paquete(paquete);
             } else {
             eliminar_paquete(paquete);
             break;
-        }
+        } 
+
 
         // Buscar el dispositivo por socket
         //dispositivo_io_t* disp = buscar_dispositivo_por_socket(socket_io);
@@ -632,4 +637,16 @@ void* manejo_io(int socket_io){
     }
     
 
+}
+
+void destruir_dispositivo_io(dispositivo_io_t* disp) {
+    free(disp->nombre);
+    close(disp->socket_io);
+    list_destroy_and_destroy_elements(disp->cola_bloqueados, free);
+    free(disp);
+}
+
+void destruir_io_request(t_io_request* req) {
+    free(req->pcb);
+    free(req);
 }

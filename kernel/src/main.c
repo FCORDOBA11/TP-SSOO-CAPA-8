@@ -10,6 +10,15 @@
 #include <netinet/in.h>
 #include <unistd.h>
 #include <netdb.h>
+#include <signal.h>
+
+int socket_serv_disp;
+int socket_interrupt_server;
+
+extern t_log* kernel_log;
+extern t_config* kernel_config; 
+
+
 extern sem_t sem_largo_plazo;
 extern sem_t sem_corto_plazo;
 extern sem_t nuevo_io;
@@ -37,8 +46,8 @@ int main(int argc, char* argv[]) {
     printf("Tamaño proceso: %d\n", tamanio_proceso);
 
     // inicializacion de Log y Config    
-    t_log* kernel_log = inicializar_kernel_log();
-    t_config* kernel_config = inicializar_kernel_config();     
+    kernel_log = inicializar_kernel_log();
+    kernel_config = inicializar_kernel_config();     
     
     //inicializar listas
     cola_new = list_create();
@@ -77,7 +86,7 @@ int main(int argc, char* argv[]) {
     sem_init(&sem_corto_plazo, 0, 0);
     sem_init(&sem_largo_plazo, 0,1);
     sem_init(&nuevo_io,0,0);
-    sem_init(&sacar_execute,0,0);
+
 
 
     //crear hilos de planificacion
@@ -104,7 +113,7 @@ int main(int argc, char* argv[]) {
 
     argumentos_conexion* memoria = cargar_argumentos(IP_MEMORIA,kernel_log,PUERTO_MEMORIA, "", "CONEXION_MEMORIA");
 
-    printf("Conectando a memoria en %s:%d\n", memoria->ip, memoria->puerto);
+    //printf("Conectando a memoria en %s:%d\n", memoria->ip, memoria->puerto);
     
     /*pthread_t hilo_dispatch;
     argumentos_conexion* dispatch = cargar_argumentos("",kernel_log,PUERTO_ESCUCHA_DISPATCH,"","conexion_dispatch_cpu");
@@ -122,14 +131,22 @@ int main(int argc, char* argv[]) {
     printf("Hilos de conexión creados y esperando conexiones...\n");
     /* pthread_join(hilo_memoria,NULL); */
     /*pthread_join(hilo_interrupt,NULL);
-    
+
     pthread_join(hilo_dispatch,NULL);*/
-    pthread_join(hilo_IO,NULL);
-    free(procesos_en_ejecucion);
+    pthread_detach(hilo_IO);
+
+   // signal(SIGINT, sigint_handler);
+
+    atexit(finalizar_kernel);
     
-    config_destroy(kernel_config);
-    log_destroy(kernel_log);
+    //free(procesos_en_ejecucion);
+
     
+    //config_destroy(kernel_config);
+    //log_destroy(kernel_log);
+    
+    //finalizar_kernel();
+
     return 0;
 } 
 
@@ -163,7 +180,7 @@ void* crear_hilo_modulo_io(void* arg){
     offset += size_nombre;
     dispositivo_io->nombre[size_nombre - 1] = '\0';
         
-    log_info(kernel_log,"se cargo %d discpositivo %s y  %d",size_nombre,dispositivo_io->nombre,dispositivo_io->socket_io);
+
         
         dispositivo_io->cola_bloqueados = list_create();
         dispositivo_io->ocupado = false;
@@ -205,8 +222,8 @@ void* conectarconmemoria(void* arg){
 
 void* crear_conexiones_cpu(void*){
 int id=1;
-    int socket_serv_disp = iniciar_servidor(kernel_log, PUERTO_ESCUCHA_DISPATCH);
-    int socket_interrupt_server = iniciar_servidor(kernel_log, PUERTO_ESCUCHA_INTERRUPT);
+    socket_serv_disp = iniciar_servidor(kernel_log, PUERTO_ESCUCHA_DISPATCH);
+    socket_interrupt_server = iniciar_servidor(kernel_log, PUERTO_ESCUCHA_INTERRUPT);
     while(1){
         cpu_t* cpu_a_cargar =malloc(sizeof(cpu_t));
         cpu_a_cargar->sock_disp = esperar_cliente(kernel_log,socket_serv_disp);
@@ -225,93 +242,53 @@ int id=1;
         id++;        
     }
 }
-
-// SOCKET CONEXION MEMORIA
-    ////int socket_memoria_cliente = crear_conexion(kernel_log, IP_MEMORIA, PUERTO_MEMORIA);
-    // HANDSHAKE
-    ////char* identificador = "Kernel";
-    ////enviar_handshake(kernel_log, socket_memoria_cliente, identificador);
-
-    // SOCKET SERVIDOR PARA CPU/IO
-    
-    ////int socket_interrupt_server = iniciar_servidor(kernel_log, PUERTO_ESCUCHA_INTERRUPT);
-    ////int socket_io_server = iniciar_servidor(kernel_log, PUERTO_ESCUCHA_IO);
-
-    // ESPERAR A QUE SE CONECTEN
-    ////int socket_dispatch_cliente = esperar_cliente(kernel_log, socket_dispatch_server);
-    ////int socket_interrupt_cliente = esperar_cliente(kernel_log, socket_interrupt_server);
-    ////int socket_io_cliente = esperar_cliente(kernel_log, socket_io_server);
-
-
-    // printf("hola %s",puerto_dispatch);    
-    //log_info(logger, "lei %d", puerto_dispatch);
-    //------------------------------
-    //int socket_servidor = iniciar_servidor(logger, ip_memoria, puerto_memoria);
-    ///esperar_cliente(logger,"memoria",soket_servidor);
-    //crear_conexion(logger, ip_memoria, puerto_memoria);
-    //------------------------------
-    //int sokert_dispatch_cpu=  iniciar_servidor(logger, ip_CPU, puerto_dispatch);
-    //int socket_dispatch = esperar_cliente(logger, "Cpu", socket_dispatch_cpu);
-    //crear_conexion(logger,ip_CPU,puerto_dispatch);
-    // recibir_mensaje(logger, socket_dispatch);
-    // recibir_mensaje(logger, socket_dispatch);
-
-    // log_info(logger, "Kernel esta activo %d");
-    // log_info(logger, puerto_io);
-   // pthread_t hilo_memoria;
-    
-    //------------------------------------------------------------------------------------------
-    /* MODULO MEMORIA */
-    /*pthread_create(&hilo_memoria,NULL,conectarconmemoria,data);
-    pthread_join(hilo_memoria,NULL);
-    free(data);*/
-
-    
-    //int servidor_dispatch = iniciar_servidor(puerto_dispatch, logger);
-    //int servidor_interrupt = iniciar_servidor(puerto_interrupt, logger);
-    
-    /*if (servidor_dispatch == -1) {
-        log_error(logger, "No se pudo iniciar servidor");
-        return EXIT_FAILURE;
-    }*/
-
-    //aceptar_conexion(servidor_dispatch, logger, "DISPATCH");
-    //aceptar_conexion(servidor_interrupt, logger, "INTERRUPT");
-    //esperar_conexion(puerto_io,"IO", logger);
-        
-
-
-// int conectar(char* ip, int puerto) {
-
-//     int socket_io = socket(AF_INET, SOCK_STREAM, 0);
-//     if (socket_io == -1)
-//       return -1;
-
-
-//     struct sockaddr_in direccion;
-//     direccion.sin_family = AF_INET;
-//     direccion.sin_port = htons(puerto);
-//     direccion.sin_addr.s_addr = inet_addr(ip);
-
-//     if (connect(socket_io, (void *)&direccion, sizeof(direccion)) != 0)
-//     {
-//         close(socket_io);
-//         return -1;
-//     }
-
-//     return socket_io;
-// };
-/* argumentos_conexiones* cargar_argumentos(char* ip,t_log* logger, int  puerto){
-    argumentos_conexiones* data = malloc(sizeof(argumentos_conexiones));
-    data->logger = logger;
-    data->puerto = puerto;
-    return data;
+void sigint_handler() {
+    //getchar();
+    finalizar_kernel();
+    exit(0);
 }
 
-argumentos_memoria* cargar_memoria(char* ip,t_log* logger, int  puerto){
-    argumentos_conexiones* data = malloc(sizeof(argumentos_memoria));
-    data->ip= ip;
-    data->logger = logger;
-    data->puerto = puerto;
-    return data;
-} */
+
+void finalizar_kernel() {
+
+    config_destroy(kernel_config);
+    log_destroy(kernel_log);
+
+    list_destroy_and_destroy_elements(cola_ready, destruir_pcb);
+    list_destroy_and_destroy_elements(cola_blocked, destruir_pcb);
+    list_destroy_and_destroy_elements(cola_exec, destruir_pcb);
+    list_destroy_and_destroy_elements(cola_exit, destruir_pcb);
+    list_destroy_and_destroy_elements(cola_susp_blocked, destruir_pcb);
+    list_destroy_and_destroy_elements(cola_susp_ready, destruir_pcb);
+    list_destroy_and_destroy_elements(cola_new, destruir_pcb);
+    list_destroy_and_destroy_elements(lista_io_en_espera, destruir_io_request);
+
+    for(int i = 0; i < list_size(lista_cpus); i++) {
+    cpu_t* cpu = list_get(lista_cpus, i);
+    close(cpu->sock_disp);
+    close(cpu->sock_interr);
+}
+    list_destroy_and_destroy_elements(lista_cpus, free);
+
+    sem_destroy(&sem_corto_plazo);
+    sem_destroy(&sem_largo_plazo);
+    sem_destroy(&nuevo_io);
+
+    close(socket_serv_disp);
+    close(socket_interrupt_server);
+
+    pthread_mutex_destroy(&mutex_cola_new);
+    pthread_mutex_destroy(&mutex_cola_ready);
+    pthread_mutex_destroy(&mutex_cola_exec);
+    pthread_mutex_destroy(&mutex_cola_blocked);
+    pthread_mutex_destroy(&mutex_cola_exit);
+    pthread_mutex_destroy(&mutex_dispositivos_io);
+    pthread_mutex_destroy(&mutex_cola_susp_blocked);
+    pthread_mutex_destroy(&mutex_cola_susp_ready);
+    pthread_mutex_destroy(&mutex_cola_bloqueados);
+    pthread_mutex_destroy(&mutex_lista_cpus);
+
+    free(procesos_en_ejecucion);
+
+    printf("-------------___FINALIZADO KERNEL CORRECTAMENTE____---------------------");
+}
