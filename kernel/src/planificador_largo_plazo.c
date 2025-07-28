@@ -47,9 +47,9 @@ void esperar_inicio_planificacion() {
         pthread_create(&hilo_planificador_corto, NULL, planificador_corto_plazo,cpu_data);
         pthread_detach(hilo_planificador_corto);
         procesos_en_ejecucion[i] = NULL;
-
+        
     }
-    sem_post
+
     printf("Planificador de Largo Plazo iniciado.\n");
 
 }

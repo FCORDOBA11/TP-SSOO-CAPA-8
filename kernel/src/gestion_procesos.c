@@ -6,7 +6,7 @@
 extern t_list* lista_cpus;
 int pid_actual = 0;
 extern char* ALGORITMO_CORTO_PLAZO;
-extern t_list* lista_cpus;
+
 extern pcb_t** procesos_en_ejecucion;
 extern double rafaga_real;
 
@@ -83,9 +83,11 @@ void cambiar_estado(pcb_t* pcb, estado_proceso nuevo_estado) {
             pthread_mutex_unlock(&mutex_cola_ready);
             int cant_procesos_en_ejecucion = 0;
             log_info(kernel_log, " (%d) - Cantidad de procesos en ejecución: %d", pcb->pid, cant_procesos_en_ejecucion);
+
             for(int i=0;i < list_size(lista_cpus);i++){
                 if(procesos_en_ejecucion[i] != NULL) cant_procesos_en_ejecucion++;
             }
+
              log_info(kernel_log, "----------cantidad procesos ----------------------%d", cant_procesos_en_ejecucion);
 
             
@@ -191,10 +193,13 @@ void evaluar_posible_desalojo(pcb_t* nuevo_pcb) {
     pcb_t* ejecutando;
 
 //1) para cada CPU, calcula el tiempo restante
+    pthread_mutex_lock(&lista_cpus);
     for (int i = 0; i < list_size(lista_cpus); i++) {
         pthread_mutex_lock(&mutex_exec[i]);
         ejecutando = procesos_en_ejecucion[i];
         if(!ejecutando){
+            pthread_mutex_unlock(&lista_cpus);
+
             pthread_mutex_unlock(&mutex_exec[i]);
             return;
         }
@@ -224,6 +229,8 @@ void evaluar_posible_desalojo(pcb_t* nuevo_pcb) {
 
         pthread_mutex_unlock(&mutex_exec[i]);
     }
+    pthread_mutex_unlock(&lista_cpus);
+
     
     log_info(kernel_log, "CPU ELEGIDA %d, ESTIMACION ACTUAL PCB NUEVO %d, ESTUIMACION MAYOR %d", cpu_elegida, nuevo_pcb->estimacion, estimacion_mayor);
 //2) su el nuevo tieen menor estimacion que el mayor, interrumpe
@@ -237,9 +244,12 @@ void evaluar_posible_desalojo(pcb_t* nuevo_pcb) {
         if (pid_a_desalojar != -1) {
             log_info(kernel_log, " %d - Desalojado por algoritmo SJF/SRT", pid_a_desalojar);
             log_info(kernel_log, "ENTRA PROCESOS QUE DESALOJA %d", nuevo_pcb->pid);
+            pthread_mutex_lock(&lista_cpus);
             cpu_t* cpu = list_get(lista_cpus, cpu_elegida);
             socket_interrupt_cpu = cpu->sock_interr;
             enviar_interrupcion_a_cpu(socket_interrupt_cpu);
+            pthread_mutex_unlock(&lista_cpus);
+            
         }
     }
 }
@@ -300,7 +310,6 @@ void recibir_interrupcion_y_actualizar_pcb(int socket) {
         cambiar_estado(pcb, READY);
         // Agregar a cola ready, etc
     }
-
 }
 
 bool cpu_tiene_socket(void* elem) {

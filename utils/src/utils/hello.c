@@ -67,10 +67,9 @@ int esperar_cliente(t_log* logger, int socket_servidor) {
     }
     
     log_info(logger, "## %s Conectado - FD del socket %d", identificador, socket_cliente);
-    
-    free(identificador);
 
-    //free(identificador);
+    free(identificador);
+    
     return socket_cliente;
 }
 
