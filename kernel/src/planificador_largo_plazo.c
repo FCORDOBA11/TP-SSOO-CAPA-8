@@ -45,6 +45,7 @@ void esperar_inicio_planificacion() {
         cpu_data->soket_dispch = cpu->sock_disp;
         cpu_data->id_cpu = cpu->id;
         pthread_create(&hilo_planificador_corto, NULL, planificador_corto_plazo,cpu_data);
+        pthread_detach(hilo_planificador_corto);
         procesos_en_ejecucion[i] = NULL;
 
     }
@@ -168,7 +169,8 @@ void* planificador_largo_plazo(void* _) {
             list_sort(cola_new, menor_tamanio);
             int tam = list_size(cola_new);
             if(tam == 0){
-                break;
+                pthread_mutex_unlock(&mutex_cola_new);
+                continue;
             }
             pcb_t* godines = list_get(cola_new, tam-1);
             log_warning(kernel_log, " ultimo luga e %d", godines->pid);

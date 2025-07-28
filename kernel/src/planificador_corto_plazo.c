@@ -46,13 +46,13 @@ void* planificador_corto_plazo(void* args) {
         
 
         cambiar_estado(pcb, EXEC);
-        inict_proc:
         pthread_mutex_lock(&mutex_exec[cpu_ident->id_cpu-1]);
         procesos_en_ejecucion[cpu_ident->id_cpu-1] = pcb;
         pthread_mutex_unlock(&mutex_exec[cpu_ident->id_cpu-1]);
         
         t_temporal* tiempoEnExecute = temporal_create();
-        
+        inict_proc:
+
         //Enviar PCB a la CPU 
         pthread_mutex_lock(&mutex_lista_cpus);
         cpu_t* cpu = list_get(lista_cpus,cpu_ident->id_cpu-1);
@@ -81,6 +81,7 @@ void* planificador_corto_plazo(void* args) {
             // NO limpiar procesos_en_ejecucion aquí - lo hará atender_syscall()
         }
         
+        if(respuesta->tipo != INIT_PROC_SYS) {
 
 
         rafaga_real = temporal_gettime(tiempoEnExecute);
@@ -93,11 +94,11 @@ void* planificador_corto_plazo(void* args) {
 
         pcb->estimacion = ALFA * rafaga_real + (1 - ALFA) * pcb->estimacion_anterior;
         log_info(kernel_log, "ESTIMACION ACTUALIZADAAAAA ---------------%d", pcb->estimacion);
-
+        }
          pthread_t hilo_syscall;
          pthread_create(&hilo_syscall,NULL,atender_syscall, respuesta);
          pthread_detach(hilo_syscall);
-         if(respuesta->tipo == INIT_PROC_SYS) {
+        if(respuesta->tipo == INIT_PROC_SYS) {
             pcb->pc = respuesta->pc;
             goto inict_proc;
             //cambiar_estado(pcb, READY);

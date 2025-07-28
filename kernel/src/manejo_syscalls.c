@@ -193,6 +193,7 @@ pcb_t* buscar_en_lista(t_list* lista, pthread_mutex_t* mutex, int pid) {
     }
     pthread_mutex_unlock(mutex);
     return resultado;
+
 }
 
 pcb_t* buscar_pcb_por_pid(int pid) {
@@ -222,7 +223,7 @@ void finalizar_proceso_por_io(int pid) {
     cambiar_estado(pcb, EXIT);
     sem_post(&sem_largo_plazo); // Despertar al planificador de largo plazo
     sem_post(&sem_corto_plazo); // Despertar al planificador de corto plazo
-
+    remover_pcb_de_colas(pcb);
     // Avisar a Memoria (conexión efímera)
     finalizar_proceso(pid);
 
@@ -230,7 +231,6 @@ void finalizar_proceso_por_io(int pid) {
     //liberar_recursos_proceso(pcb);
 
     // Remover el PCB de las colas del sistema
-    remover_pcb_de_colas(pcb);
 
     // kernel_logear la finalización
     //log_info(kernel_log, "## (%d) Proceso finalizado correctamente.", pid);

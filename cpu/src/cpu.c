@@ -150,7 +150,7 @@ void* conectar_kernel_dispatch(void* args) {
         eliminar_paquete(paquete);
 
         proceso_activo = false;
-        break;
+        
       }
 
       // revisar si fue syscall
@@ -1068,8 +1068,18 @@ void actualizar_tlb(int nro_pagina, argumentos_conexion_cpu* data, int marco_mem
 }
 
 void limpiar_tlb(int entradas_tlb) {
-  list_destroy(TLB);
-  printf("SE LIMPIA");
+  // Inicializar TLB con las configuraciones
+  int i;
+  for (i = 0; i < list_size(TLB); i++){
+    list_remove(TLB,0);
+    entrada_tlb_t *entrada_tlb = malloc(sizeof(entrada_tlb_t));
+    entrada_tlb->pagina = -1;
+    entrada_tlb->marco = -1;     // Indicar que no hay marco asociado
+    entrada_tlb->valido = false; // Indicar que la entrada está vacía
+    entrada_tlb->timestamp = 0;
+
+    list_add(TLB, entrada_tlb);
+  }
 }
 
 int consulta_cache(int nro_pagina, int entradas_cache) {
