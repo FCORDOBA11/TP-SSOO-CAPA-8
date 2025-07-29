@@ -66,9 +66,19 @@ void cambiar_estado(pcb_t* pcb, estado_proceso nuevo_estado) {
             estado_proceso_a_string(pcb->estado),
             estado_proceso_a_string(nuevo_estado));
 
+            if(nuevo_estado == SUSP_BLOKED) {
+                pthread_mutex_unlock(&pcb->mutex);
+            }
+
+            pthread_mutex_lock(&pcb->mutex);
+
             if(nuevo_estado == pcb->estado) {
+                pthread_mutex_unlock(&pcb->mutex);
                 return;
             }
+
+            pthread_mutex_unlock(&pcb->mutex);
+
 
     pthread_mutex_lock(&pcb->mutex);
             pcb->estado = nuevo_estado;

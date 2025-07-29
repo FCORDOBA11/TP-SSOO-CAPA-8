@@ -265,28 +265,31 @@ void remover_pcb_de_colas(pcb_t* pcb) {
     };
     int num_listas = sizeof(listas) / sizeof(listas[0]);
 
+    pthread_mutex_lock(&pcb->mutex);
     for (int l = 0; l < num_listas; l++) {
+
         t_list* lista = listas[l];
+
         pthread_mutex_t* mutex = mutexes[l];
+
         int index = -1;
+
         pthread_mutex_lock(mutex);
         for (int i = 0; i < list_size(lista); i++) {
-            pthread_mutex_lock(&pcb->mutex);
             if (list_get(lista, i) == pcb) {
                 index = i;
-                pthread_mutex_unlock(&pcb->mutex);
                 break;
             }
-            pthread_mutex_unlock(&pcb->mutex);
 
         }
+        pthread_mutex_unlock(mutex);
         if (index != -1) {
             
             list_remove(lista, index);
             // No break: si el PCB está en más de una lista, lo elimina de todas
         }
-        pthread_mutex_unlock(mutex);
     }
+    pthread_mutex_unlock(&pcb->mutex);
 }
 
 void manejar_solicitud_io(int pid,int pc, char* dispositivo, int duracion, int socket_io) {

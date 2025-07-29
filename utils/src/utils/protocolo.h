@@ -70,8 +70,6 @@ typedef struct instruccion{
 
 /* void mandar_prceso_a_cpu (pcb_t* proceso, int modulo); */
 
-void empaquetar_proceso_ejecucion(t_paquete* paquete,pcb_t* proceso);
-pcb_t* desempaquetar_pcb_t(t_paquete* paquete);
 
 
 t_paquete* crear_paquete(op_code codigo_operacion);
