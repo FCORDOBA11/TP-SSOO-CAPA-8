@@ -9,15 +9,16 @@ extern char* ALGORITMO_CORTO_PLAZO;
 
 extern pcb_t** procesos_en_ejecucion;
 extern double rafaga_real;
-
-
+extern pthread_mutex_t mutex_pid_actual;
 
 extern int ESTIMACION_INICIAL;
 
 
 pcb_t* crear_pcb(int tamanio,char* nombre_archivo) {
     pcb_t* nuevo_proceso = malloc(sizeof(pcb_t));
+    pthread_mutex_lock(&mutex_pid_actual);
     nuevo_proceso->pid = pid_actual++;
+    pthread_mutex_unlock(&mutex_pid_actual);
     nuevo_proceso->estado = NEW;
     nuevo_proceso->nombre_archivo = malloc(strlen(nombre_archivo)+1);
     strcpy(nuevo_proceso->nombre_archivo, nombre_archivo);
@@ -32,13 +33,15 @@ pcb_t* crear_pcb(int tamanio,char* nombre_archivo) {
     nuevo_proceso->tamanio = tamanio;
     nuevo_proceso->estimacion = ESTIMACION_INICIAL;
     nuevo_proceso->me[NEW]++;
-    log_info(kernel_log, "## (%d) Se crea el proceso - Estado: NEW", nuevo_proceso->pid);
+    pthread_mutex_init(&nuevo_proceso->mutex,NULL);
     nuevo_proceso->estimacion_anterior = 0;
     nuevo_proceso->temporizador_rafaga_actual = temporal_create();
     temporal_stop(nuevo_proceso->temporizador_rafaga_actual);
     pthread_mutex_lock(&mutex_cola_new);
     list_add(cola_new, nuevo_proceso);
     pthread_mutex_unlock(&mutex_cola_new);
+
+    log_info(kernel_log, "## (%d) Se crea el proceso - Estado: NEW", nuevo_proceso->pid);
 
     return nuevo_proceso;
 }
@@ -63,19 +66,17 @@ void cambiar_estado(pcb_t* pcb, estado_proceso nuevo_estado) {
             estado_proceso_a_string(pcb->estado),
             estado_proceso_a_string(nuevo_estado));
 
-     if(nuevo_estado == pcb->estado) {
-        return;
-     }
-    pcb->estado = nuevo_estado;
-    pcb->me[nuevo_estado]++;
-    temporal_stop(pcb->mt[pcb->estado]);
-    temporal_resume(pcb->mt[nuevo_estado]);
-    // if(nuevo_estado == pcb->estado) {
-    //     return;
-    // }
-    /*if(!buscar_en_listas(pcb)){
-        log_info(kernel_log, "no esta en nungun lado %d",);
-    } */
+            if(nuevo_estado == pcb->estado) {
+                return;
+            }
+
+    pthread_mutex_lock(&pcb->mutex);
+            pcb->estado = nuevo_estado;
+            pcb->me[nuevo_estado]++;
+            temporal_stop(pcb->mt[pcb->estado]);
+            temporal_resume(pcb->mt[nuevo_estado]);
+    pthread_mutex_unlock(&pcb->mutex);
+
     // Encolar en la nueva cola
     switch (nuevo_estado) {
         case NEW:
@@ -92,16 +93,20 @@ void cambiar_estado(pcb_t* pcb, estado_proceso nuevo_estado) {
             log_info(kernel_log, " (%d) - Cantidad de procesos en ejecución: %d", pcb->pid, cant_procesos_en_ejecucion);
 
             log_warning(kernel_log, "LSITA CPUUUUUUUUUUUUUUUS EN READYUYYYYYYY, %d", list_size(lista_cpus));
+            pthread_mutex_lock(&mutex_lista_cpus);
             for(int i=0;i < list_size(lista_cpus);i++){
                 if(procesos_en_ejecucion[i] != NULL) cant_procesos_en_ejecucion++;
             }
+            pthread_mutex_unlock(&mutex_lista_cpus);
 
              log_info(kernel_log, "----------cantidad procesos ----------------------%d", cant_procesos_en_ejecucion);
 
             
 
             if(cant_procesos_en_ejecucion != 0) {
+                
                 evaluar_posible_desalojo(pcb);
+
             } 
             sem_post(&sem_corto_plazo);
 
@@ -174,6 +179,7 @@ bool finalizar_proceso(int pid) {
 }
 
 void* loguear_metricas_estado(pcb_t* pcb) {
+    pthread_mutex_lock(&pcb->mutex);
     log_info(kernel_log,
         "## %d - Métricas de estado: NEW (%d) (%ld), READY (%d) (%ld), "
         "BLOCKED (%d) (%ld), EXEC (%d) (%ld), SUSP_BLOKED (%d) (%ld), "
@@ -187,6 +193,7 @@ void* loguear_metricas_estado(pcb_t* pcb) {
         pcb->me[5], temporal_gettime(pcb->mt[5]),
         pcb->me[6], temporal_gettime(pcb->mt[6])
     );
+    pthread_mutex_unlock(&pcb->mutex);   
     return NULL;
 }
 
@@ -206,16 +213,17 @@ void evaluar_posible_desalojo(pcb_t* nuevo_pcb) {
         pthread_mutex_lock(&mutex_exec[i]);
         ejecutando = procesos_en_ejecucion[i];
         if(!ejecutando){
-            pthread_mutex_unlock(&mutex_lista_cpus);
-
             pthread_mutex_unlock(&mutex_exec[i]);
+            pthread_mutex_unlock(&mutex_lista_cpus);
             return;
         }
+
         log_info(kernel_log, "PID DE PROCESO EJECUTANDO  %d", ejecutando->pid);
 
-
+        pthread_mutex_lock(&ejecutando->mutex);
         int tiempo_rafaga_actual = temporal_gettime(ejecutando->temporizador_rafaga_actual);
         int  estimacion_restante = ejecutando->estimacion - tiempo_rafaga_actual;
+        pthread_mutex_unlock(&ejecutando->mutex);
 
         log_info(kernel_log, "TIEMPO PASADO DE TIMESTAP %d", tiempo_rafaga_actual);
 
@@ -242,6 +250,7 @@ void evaluar_posible_desalojo(pcb_t* nuevo_pcb) {
     
     log_info(kernel_log, "CPU ELEGIDA %d, ESTIMACION ACTUAL PCB NUEVO %d, ESTUIMACION MAYOR %d", cpu_elegida, nuevo_pcb->estimacion, estimacion_mayor);
 //2) su el nuevo tieen menor estimacion que el mayor, interrumpe
+    pthread_mutex_lock(&nuevo_pcb->mutex);
     if (cpu_elegida != -1 && nuevo_pcb->estimacion < estimacion_mayor) {
         // Obtener el PID del proceso que está ejecutando en la CPU elegida
         pthread_mutex_lock(&mutex_exec[cpu_elegida]);
@@ -250,7 +259,7 @@ void evaluar_posible_desalojo(pcb_t* nuevo_pcb) {
         pthread_mutex_unlock(&mutex_exec[cpu_elegida]);
         
         if (pid_a_desalojar != -1) {
-            log_info(kernel_log, " %d - Desalojado por algoritmo SJF/SRT", pid_a_desalojar);
+            log_info(kernel_log, "## %d - Desalojado por algoritmo SJF/SRT", pid_a_desalojar);
             log_info(kernel_log, "ENTRA PROCESOS QUE DESALOJA %d", nuevo_pcb->pid);
             pthread_mutex_lock(&mutex_lista_cpus);
             cpu_t* cpu = list_get(lista_cpus, cpu_elegida);
@@ -260,6 +269,7 @@ void evaluar_posible_desalojo(pcb_t* nuevo_pcb) {
             
         }
     }
+    pthread_mutex_unlock(&nuevo_pcb->mutex);
 }
 
 
@@ -271,7 +281,6 @@ void enviar_interrupcion_a_cpu(int socket_interrupt) {
 
     // Busca el proceso en ejecución en esa CPU
     int pid_a_interrumpir = -1;
-
     for(int i=0; i < list_size(lista_cpus); i++) {
         cpu_t* cpu = list_get(lista_cpus, i);
         if(cpu->sock_interr == socket_interrupt){
@@ -283,6 +292,7 @@ void enviar_interrupcion_a_cpu(int socket_interrupt) {
             break;
         }
     }
+    
     if (pid_a_interrumpir == -1) {
         log_warning(kernel_log, "No se encontró proceso en ejecución para interrumpir en el socket %d", socket_interrupt);
         return;
@@ -314,7 +324,10 @@ void recibir_interrupcion_y_actualizar_pcb(int socket) {
 
     pcb_t* pcb = buscar_pcb_por_pid(pid);
     if (pcb != NULL) {
+        pthread_mutex_lock(&pcb->mutex);
         pcb->pc = pc;
+        pthread_mutex_unlock(&pcb->mutex);
+
         cambiar_estado(pcb, READY);
         // Agregar a cola ready, etc
     }

@@ -22,6 +22,7 @@ extern pcb_t** procesos_en_ejecucion;
 void* conectarconmemoria(void* args);
 void* crear_hilo_modulo_io(void* arg);
 void* crear_conexiones_cpu(void*);
+extern pthread_mutex_t mutex_pid_actual;
 
 int main(int argc, char* argv[]) {
     if(argc != 4){
@@ -69,7 +70,8 @@ int main(int argc, char* argv[]) {
     pthread_mutex_init(&mutex_cola_susp_ready, NULL);
     pthread_mutex_init(&mutex_cola_bloqueados, NULL);
     pthread_mutex_init(&mutex_lista_cpus, NULL);
-    
+    pthread_mutex_init(&mutex_pid_actual, NULL);
+
     // Inicializar sistema IO V2
     //inicializar_io_v2();
     
@@ -122,7 +124,7 @@ int main(int argc, char* argv[]) {
     argumentos_conexion* IO = cargar_argumentos("",kernel_log,PUERTO_ESCUCHA_IO,"","conexion con ios");
     pthread_create(&hilo_IO, NULL, crear_hilo_modulo_io,IO);
     pthread_detach(&hilo_IO);
-    printf("Hilos de conexión creados y esperando conexiones...\n");
+    //printf("Hilos de conexión creados y esperando conexiones...\n");
     /* pthread_join(hilo_memoria,NULL); */
     /*pthread_join(hilo_interrupt,NULL);
     

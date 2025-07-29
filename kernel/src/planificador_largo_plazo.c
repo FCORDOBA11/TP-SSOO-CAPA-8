@@ -31,7 +31,10 @@ void esperar_inicio_planificacion() {
     pthread_cancel(conexions_cpus);
     pthread_join(conexions_cpus, NULL);
 
+    pthread_mutex_lock(&mutex_lista_cpus);
     int cantidad_cpus = list_size(lista_cpus);
+    pthread_mutex_unlock(&mutex_lista_cpus);
+
     procesos_en_ejecucion = malloc(sizeof(pcb_t*) * cantidad_cpus);
     for(int i = 0; i < cantidad_cpus; i++) {
     procesos_en_ejecucion[i] = NULL;
@@ -41,7 +44,9 @@ void esperar_inicio_planificacion() {
         pthread_mutex_init(&mutex_exec[i], NULL);
         pthread_t hilo_planificador_corto;
         id_y_socket* cpu_data=malloc(sizeof(id_y_socket));
+        pthread_mutex_lock(&mutex_lista_cpus);
         cpu_t* cpu= list_get(lista_cpus,i);
+        pthread_mutex_unlock(&mutex_lista_cpus);
         cpu_data->soket_dispch = cpu->sock_disp;
         cpu_data->id_cpu = cpu->id;
         pthread_create(&hilo_planificador_corto, NULL, planificador_corto_plazo,cpu_data);
@@ -151,17 +156,12 @@ void* planificador_largo_plazo(void* _) {
                 if (solicitar_inicio_proceso_memoria(pcb->nombre_archivo,pcb->pid, pcb->tamanio)) {
                     list_remove(cola_new, 0);
                     cambiar_estado(pcb, READY);
-                    //sem_post(&sem_corto_plazo);
+                    
                     log_info(kernel_log, "Proceso %d pasó de NEW a READY", pcb->pid);
-                    //i++;
                 } else {
-                    // Si la memoria rechaza el proceso, avanza al siguiente
-                    // Puedes agregar un log para debug
+                    
                     log_info(kernel_log, "Memoria rechazó el proceso %d, se intenta con el siguiente", pcb->pid);
-                    // Avanza al siguiente proceso (si hay)
-                    // Si quieres reintentar el mismo proceso en el futuro, no lo remuevas de la lista
-                    // Si quieres descartarlo, puedes removerlo aquí
-                    //i++;
+                    
                     break;
                 }
             }
@@ -172,9 +172,6 @@ void* planificador_largo_plazo(void* _) {
                 pthread_mutex_unlock(&mutex_cola_new);
                 continue;
             }
-            pcb_t* godines = list_get(cola_new, tam-1);
-            log_warning(kernel_log, " ultimo luga e %d", godines->pid);
-            
             log_info(kernel_log, "pase el list sort");
             //int i = 0;
             while (!list_is_empty(cola_new)) {
@@ -204,26 +201,33 @@ void* mediano_plazo(pcb_t* pcb){
     if(pcb!=NULL){
     log_info(kernel_log, "pid es %d del que se va a bloquear", pcb->pid);
     pcb_t* pcb_actualizado=buscar_pcb_por_pid(pcb->pid);
-
     if(pcb_actualizado!=NULL){ 
+
+        pthread_mutex_lock(&pcb_actualizado->mutex);
+        
         if(pcb_actualizado->estado!=EXIT&&pcb_actualizado->estado==BLOCKED&&pcb_actualizado->me[EXEC]==pcb->me[EXEC]&&pcb_actualizado->me[BLOCKED]==pcb->me[BLOCKED]){
             if(solicitar_suspencion_proceso_memoria(pcb->pid)){ 
+
             pthread_mutex_lock(&mutex_cola_blocked);
             int indice = buscar_indice(pcb_actualizado, cola_blocked);
             pcb_actualizado = list_remove(cola_blocked, indice);
-
             pthread_mutex_unlock(&mutex_cola_blocked);
+
+            pthread_mutex_unlock(&pcb_actualizado->mutex);
+
             cambiar_estado(pcb_actualizado,SUSP_BLOKED);
             sem_post(&sem_largo_plazo);
             }else{
+                pthread_mutex_unlock(&pcb_actualizado->mutex);
                 log_info(kernel_log,"no se pudo suspender el proceso");
             }
         } else {
+            pthread_mutex_unlock(&pcb_actualizado->mutex);
             //log_info(kernel_log, "No se bloquea");
         }
     }
+   
     }
-    //recibir_paquete_generico();
     return NULL;
 }
 

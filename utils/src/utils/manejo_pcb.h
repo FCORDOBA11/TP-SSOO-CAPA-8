@@ -27,6 +27,7 @@ typedef struct{
 	char* nombre_archivo;
 	int estimacion_anterior;
 	t_temporal* temporizador_rafaga_actual;
+	pthread_mutex_t mutex;
 } pcb_t;
 
 
