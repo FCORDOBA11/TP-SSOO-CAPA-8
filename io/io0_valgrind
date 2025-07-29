@@ -1,28 +1,28 @@
-==226298== Memcheck, a memory error detector
-==226298== Copyright (C) 2002-2017, and GNU GPL'd, by Julian Seward et al.
-==226298== Using Valgrind-3.18.1 and LibVEX; rerun with -h for copyright info
-==226298== Command: ./bin/io DISCO
-==226298== Parent PID: 226215
-==226298== 
-==226298== 
-==226298== Process terminating with default action of signal 1 (SIGHUP)
-==226298==    at 0x495A78A: clock_nanosleep@@GLIBC_2.17 (clock_nanosleep.c:78)
-==226298==    by 0x495F676: nanosleep (nanosleep.c:25)
-==226298==    by 0x4990F2E: usleep (usleep.c:31)
-==226298==    by 0x10975C: main (main.c:60)
-==226298== 
-==226298== HEAP SUMMARY:
-==226298==     in use at exit: 6,080 bytes in 24 blocks
-==226298==   total heap usage: 278 allocs, 254 frees, 21,740 bytes allocated
-==226298== 
-==226298== LEAK SUMMARY:
-==226298==    definitely lost: 0 bytes in 0 blocks
-==226298==    indirectly lost: 0 bytes in 0 blocks
-==226298==      possibly lost: 0 bytes in 0 blocks
-==226298==    still reachable: 6,080 bytes in 24 blocks
-==226298==         suppressed: 0 bytes in 0 blocks
-==226298== Reachable blocks (those to which a pointer was found) are not shown.
-==226298== To see them, rerun with: --leak-check=full --show-leak-kinds=all
-==226298== 
-==226298== For lists of detected and suppressed errors, rerun with: -s
-==226298== ERROR SUMMARY: 0 errors from 0 contexts (suppressed: 0 from 0)
+==247365== Memcheck, a memory error detector
+==247365== Copyright (C) 2002-2017, and GNU GPL'd, by Julian Seward et al.
+==247365== Using Valgrind-3.18.1 and LibVEX; rerun with -h for copyright info
+==247365== Command: ./bin/io DISCO
+==247365== Parent PID: 247276
+==247365== 
+==247365== 
+==247365== Process terminating with default action of signal 1 (SIGHUP)
+==247365==    at 0x495A78A: clock_nanosleep@@GLIBC_2.17 (clock_nanosleep.c:78)
+==247365==    by 0x495F676: nanosleep (nanosleep.c:25)
+==247365==    by 0x4990F2E: usleep (usleep.c:31)
+==247365==    by 0x10975C: main (main.c:60)
+==247365== 
+==247365== HEAP SUMMARY:
+==247365==     in use at exit: 6,080 bytes in 24 blocks
+==247365==   total heap usage: 311 allocs, 287 frees, 22,594 bytes allocated
+==247365== 
+==247365== LEAK SUMMARY:
+==247365==    definitely lost: 0 bytes in 0 blocks
+==247365==    indirectly lost: 0 bytes in 0 blocks
+==247365==      possibly lost: 0 bytes in 0 blocks
+==247365==    still reachable: 6,080 bytes in 24 blocks
+==247365==         suppressed: 0 bytes in 0 blocks
+==247365== Reachable blocks (those to which a pointer was found) are not shown.
+==247365== To see them, rerun with: --leak-check=full --show-leak-kinds=all
+==247365== 
+==247365== For lists of detected and suppressed errors, rerun with: -s
+==247365== ERROR SUMMARY: 0 errors from 0 contexts (suppressed: 0 from 0)

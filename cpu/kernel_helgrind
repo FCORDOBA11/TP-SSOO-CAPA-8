@@ -1,0 +1,414 @@
+==232060== Helgrind, a thread error detector
+==232060== Copyright (C) 2007-2017, and GNU GPL'd, by OpenWorks LLP et al.
+==232060== Using Valgrind-3.18.1 and LibVEX; rerun with -h for copyright info
+==232060== Command: ./bin/cpu 3 ./config/estabilidad_general_3.config ../memoria/config/estabilidad_general.config
+==232060== Parent PID: 200643
+==232060== 
+==232060== ---Thread-Announcement------------------------------------------
+==232060== 
+==232060== Thread #3 was created
+==232060==    at 0x4A889F3: clone (clone.S:76)
+==232060==    by 0x4A898EE: __clone_internal (clone-internal.c:83)
+==232060==    by 0x49F76D8: create_thread (pthread_create.c:295)
+==232060==    by 0x49F81FF: pthread_create@@GLIBC_2.34 (pthread_create.c:828)
+==232060==    by 0x4853767: ??? (in /usr/libexec/valgrind/vgpreload_helgrind-amd64-linux.so)
+==232060==    by 0x10A8C4: main (main.c:30)
+==232060== 
+==232060== ---Thread-Announcement------------------------------------------
+==232060== 
+==232060== Thread #2 was created
+==232060==    at 0x4A889F3: clone (clone.S:76)
+==232060==    by 0x4A898EE: __clone_internal (clone-internal.c:83)
+==232060==    by 0x49F76D8: create_thread (pthread_create.c:295)
+==232060==    by 0x49F81FF: pthread_create@@GLIBC_2.34 (pthread_create.c:828)
+==232060==    by 0x4853767: ??? (in /usr/libexec/valgrind/vgpreload_helgrind-amd64-linux.so)
+==232060==    by 0x10A886: main (main.c:26)
+==232060== 
+==232060== ----------------------------------------------------------------
+==232060== 
+==232060== Possible data race during read of size 1 at 0x4B90118 by thread #3
+==232060== Locks held: none
+==232060==    at 0x4855B66: __strlen_sse2 (in /usr/libexec/valgrind/vgpreload_helgrind-amd64-linux.so)
+==232060==    by 0x4A3D863: __tzstring (tzset.c:121)
+==232060==    by 0x4A3FAB1: __tzfile_compute (tzfile.c:606)
+==232060==    by 0x4A3E5CE: __tz_convert (tzset.c:580)
+==232060==    by 0x4874B83: temporal_get_string_time (temporal.c:44)
+==232060==    by 0x4875720: _log_write_in_level (log.c:146)
+==232060==    by 0x4875456: log_info (log.c:102)
+==232060==    by 0x10F80D: crear_conexion (hello.c:109)
+==232060==    by 0x10D7A9: conectar_y_hacer_handshake_con_kernel (cpu.c:899)
+==232060==    by 0x10B00A: conectar_kernel_interrupt (cpu.c:180)
+==232060==    by 0x485396A: ??? (in /usr/libexec/valgrind/vgpreload_helgrind-amd64-linux.so)
+==232060==    by 0x49F7AC2: start_thread (pthread_create.c:442)
+==232060==  Address 0x4b90118 is 8 bytes inside a block of size 17 alloc'd
+==232060==    at 0x484A919: malloc (in /usr/libexec/valgrind/vgpreload_helgrind-amd64-linux.so)
+==232060==    by 0x4A3EAC2: __tzfile_read (tzfile.c:275)
+==232060==    by 0x4A3DC23: tzset_internal (tzset.c:405)
+==232060==    by 0x4A3E5A6: __tz_convert (tzset.c:577)
+==232060==    by 0x4874B83: temporal_get_string_time (temporal.c:44)
+==232060==    by 0x4875720: _log_write_in_level (log.c:146)
+==232060==    by 0x4875456: log_info (log.c:102)
+==232060==    by 0x10F80D: crear_conexion (hello.c:109)
+==232060==    by 0x10D7A9: conectar_y_hacer_handshake_con_kernel (cpu.c:899)
+==232060==    by 0x10ACA2: conectar_kernel_dispatch (cpu.c:81)
+==232060==    by 0x485396A: ??? (in /usr/libexec/valgrind/vgpreload_helgrind-amd64-linux.so)
+==232060==    by 0x49F7AC2: start_thread (pthread_create.c:442)
+==232060==  Block was alloc'd by thread #2
+==232060== 
+==232060== ----------------------------------------------------------------
+==232060== 
+==232060== Possible data race during read of size 1 at 0x4B90119 by thread #3
+==232060== Locks held: none
+==232060==    at 0x4855B74: __strlen_sse2 (in /usr/libexec/valgrind/vgpreload_helgrind-amd64-linux.so)
+==232060==    by 0x4A3D863: __tzstring (tzset.c:121)
+==232060==    by 0x4A3FAB1: __tzfile_compute (tzfile.c:606)
+==232060==    by 0x4A3E5CE: __tz_convert (tzset.c:580)
+==232060==    by 0x4874B83: temporal_get_string_time (temporal.c:44)
+==232060==    by 0x4875720: _log_write_in_level (log.c:146)
+==232060==    by 0x4875456: log_info (log.c:102)
+==232060==    by 0x10F80D: crear_conexion (hello.c:109)
+==232060==    by 0x10D7A9: conectar_y_hacer_handshake_con_kernel (cpu.c:899)
+==232060==    by 0x10B00A: conectar_kernel_interrupt (cpu.c:180)
+==232060==    by 0x485396A: ??? (in /usr/libexec/valgrind/vgpreload_helgrind-amd64-linux.so)
+==232060==    by 0x49F7AC2: start_thread (pthread_create.c:442)
+==232060==  Address 0x4b90119 is 9 bytes inside a block of size 17 alloc'd
+==232060==    at 0x484A919: malloc (in /usr/libexec/valgrind/vgpreload_helgrind-amd64-linux.so)
+==232060==    by 0x4A3EAC2: __tzfile_read (tzfile.c:275)
+==232060==    by 0x4A3DC23: tzset_internal (tzset.c:405)
+==232060==    by 0x4A3E5A6: __tz_convert (tzset.c:577)
+==232060==    by 0x4874B83: temporal_get_string_time (temporal.c:44)
+==232060==    by 0x4875720: _log_write_in_level (log.c:146)
+==232060==    by 0x4875456: log_info (log.c:102)
+==232060==    by 0x10F80D: crear_conexion (hello.c:109)
+==232060==    by 0x10D7A9: conectar_y_hacer_handshake_con_kernel (cpu.c:899)
+==232060==    by 0x10ACA2: conectar_kernel_dispatch (cpu.c:81)
+==232060==    by 0x485396A: ??? (in /usr/libexec/valgrind/vgpreload_helgrind-amd64-linux.so)
+==232060==    by 0x49F7AC2: start_thread (pthread_create.c:442)
+==232060==  Block was alloc'd by thread #2
+==232060== 
+==232060== ----------------------------------------------------------------
+==232060== 
+==232060== Possible data race during read of size 1 at 0x4B8E740 by thread #3
+==232060== Locks held: none
+==232060==    at 0x485878D: __memcmp_sse4_1 (in /usr/libexec/valgrind/vgpreload_helgrind-amd64-linux.so)
+==232060==    by 0x4A3D8A8: __tzstring_len (tzset.c:93)
+==232060==    by 0x4A3D8A8: __tzstring (tzset.c:121)
+==232060==    by 0x4A3FAB1: __tzfile_compute (tzfile.c:606)
+==232060==    by 0x4A3E5CE: __tz_convert (tzset.c:580)
+==232060==    by 0x4874B83: temporal_get_string_time (temporal.c:44)
+==232060==    by 0x4875720: _log_write_in_level (log.c:146)
+==232060==    by 0x4875456: log_info (log.c:102)
+==232060==    by 0x10F80D: crear_conexion (hello.c:109)
+==232060==    by 0x10D7A9: conectar_y_hacer_handshake_con_kernel (cpu.c:899)
+==232060==    by 0x10B00A: conectar_kernel_interrupt (cpu.c:180)
+==232060==    by 0x485396A: ??? (in /usr/libexec/valgrind/vgpreload_helgrind-amd64-linux.so)
+==232060==    by 0x49F7AC2: start_thread (pthread_create.c:442)
+==232060==  Address 0x4b8e740 is 16 bytes inside a block of size 20 alloc'd
+==232060==    at 0x484A919: malloc (in /usr/libexec/valgrind/vgpreload_helgrind-amd64-linux.so)
+==232060==    by 0x4A3D917: __tzstring_len (tzset.c:98)
+==232060==    by 0x4A3D917: __tzstring (tzset.c:121)
+==232060==    by 0x4A3F264: __tzfile_read (tzfile.c:408)
+==232060==    by 0x4A3DC23: tzset_internal (tzset.c:405)
+==232060==    by 0x4A3E5A6: __tz_convert (tzset.c:577)
+==232060==    by 0x4874B83: temporal_get_string_time (temporal.c:44)
+==232060==    by 0x4875720: _log_write_in_level (log.c:146)
+==232060==    by 0x4875456: log_info (log.c:102)
+==232060==    by 0x10F80D: crear_conexion (hello.c:109)
+==232060==    by 0x10D7A9: conectar_y_hacer_handshake_con_kernel (cpu.c:899)
+==232060==    by 0x10ACA2: conectar_kernel_dispatch (cpu.c:81)
+==232060==    by 0x485396A: ??? (in /usr/libexec/valgrind/vgpreload_helgrind-amd64-linux.so)
+==232060==  Block was alloc'd by thread #2
+==232060== 
+==232060== ----------------------------------------------------------------
+==232060== 
+==232060== Possible data race during read of size 1 at 0x4B8E743 by thread #3
+==232060== Locks held: none
+==232060==    at 0x4856640: strcmp (in /usr/libexec/valgrind/vgpreload_helgrind-amd64-linux.so)
+==232060==    by 0x4A3F8F4: __tzfile_compute (tzfile.c:748)
+==232060==    by 0x4A3E5CE: __tz_convert (tzset.c:580)
+==232060==    by 0x4874B83: temporal_get_string_time (temporal.c:44)
+==232060==    by 0x4875720: _log_write_in_level (log.c:146)
+==232060==    by 0x4875456: log_info (log.c:102)
+==232060==    by 0x10F80D: crear_conexion (hello.c:109)
+==232060==    by 0x10D7A9: conectar_y_hacer_handshake_con_kernel (cpu.c:899)
+==232060==    by 0x10B00A: conectar_kernel_interrupt (cpu.c:180)
+==232060==    by 0x485396A: ??? (in /usr/libexec/valgrind/vgpreload_helgrind-amd64-linux.so)
+==232060==    by 0x49F7AC2: start_thread (pthread_create.c:442)
+==232060==    by 0x4A88A03: clone (clone.S:100)
+==232060==  Address 0x4b8e743 is 19 bytes inside a block of size 20 alloc'd
+==232060==    at 0x484A919: malloc (in /usr/libexec/valgrind/vgpreload_helgrind-amd64-linux.so)
+==232060==    by 0x4A3D917: __tzstring_len (tzset.c:98)
+==232060==    by 0x4A3D917: __tzstring (tzset.c:121)
+==232060==    by 0x4A3F264: __tzfile_read (tzfile.c:408)
+==232060==    by 0x4A3DC23: tzset_internal (tzset.c:405)
+==232060==    by 0x4A3E5A6: __tz_convert (tzset.c:577)
+==232060==    by 0x4874B83: temporal_get_string_time (temporal.c:44)
+==232060==    by 0x4875720: _log_write_in_level (log.c:146)
+==232060==    by 0x4875456: log_info (log.c:102)
+==232060==    by 0x10F80D: crear_conexion (hello.c:109)
+==232060==    by 0x10D7A9: conectar_y_hacer_handshake_con_kernel (cpu.c:899)
+==232060==    by 0x10ACA2: conectar_kernel_dispatch (cpu.c:81)
+==232060==    by 0x485396A: ??? (in /usr/libexec/valgrind/vgpreload_helgrind-amd64-linux.so)
+==232060==  Block was alloc'd by thread #2
+==232060== 
+==232060== ----------------------------------------------------------------
+==232060== 
+==232060== Possible data race during write of size 1 at 0x4B91D4A by thread #2
+==232060== Locks held: none
+==232060==    at 0x4859796: mempcpy (in /usr/libexec/valgrind/vgpreload_helgrind-amd64-linux.so)
+==232060==    by 0x49EE664: _IO_new_file_xsputn (fileops.c:1235)
+==232060==    by 0x49EE664: _IO_file_xsputn@@GLIBC_2.2.5 (fileops.c:1196)
+==232060==    by 0x49E2A9C: fputs (iofputs.c:38)
+==232060==    by 0x48749FA: txt_write_in_file (txt.c:27)
+==232060==    by 0x48757A1: _log_write_in_level (log.c:158)
+==232060==    by 0x4875456: log_info (log.c:102)
+==232060==    by 0x10F80D: crear_conexion (hello.c:109)
+==232060==    by 0x10D7A9: conectar_y_hacer_handshake_con_kernel (cpu.c:899)
+==232060==    by 0x10ACA2: conectar_kernel_dispatch (cpu.c:81)
+==232060==    by 0x485396A: ??? (in /usr/libexec/valgrind/vgpreload_helgrind-amd64-linux.so)
+==232060==    by 0x49F7AC2: start_thread (pthread_create.c:442)
+==232060==    by 0x4A88A03: clone (clone.S:100)
+==232060==  Address 0x4b91d4a is 74 bytes inside a block of size 4,096 alloc'd
+==232060==    at 0x484A919: malloc (in /usr/libexec/valgrind/vgpreload_helgrind-amd64-linux.so)
+==232060==    by 0x49E1BA3: _IO_file_doallocate (filedoalloc.c:101)
+==232060==    by 0x49F0CDF: _IO_doallocbuf (genops.c:347)
+==232060==    by 0x49EFF5F: _IO_file_overflow@@GLIBC_2.2.5 (fileops.c:744)
+==232060==    by 0x49EE6D4: _IO_new_file_xsputn (fileops.c:1243)
+==232060==    by 0x49EE6D4: _IO_file_xsputn@@GLIBC_2.2.5 (fileops.c:1196)
+==232060==    by 0x49E2A9C: fputs (iofputs.c:38)
+==232060==    by 0x48749FA: txt_write_in_file (txt.c:27)
+==232060==    by 0x48757A1: _log_write_in_level (log.c:158)
+==232060==    by 0x4875456: log_info (log.c:102)
+==232060==    by 0x10F80D: crear_conexion (hello.c:109)
+==232060==    by 0x10D7A9: conectar_y_hacer_handshake_con_kernel (cpu.c:899)
+==232060==    by 0x10B00A: conectar_kernel_interrupt (cpu.c:180)
+==232060==  Block was alloc'd by thread #3
+==232060== 
+==232060== ---Thread-Announcement------------------------------------------
+==232060== 
+==232060== Thread #1 is the program's root thread
+==232060== 
+==232060== ----------------------------------------------------------------
+==232060== 
+==232060== Possible data race during write of size 1 at 0x4B8F8EA by thread #2
+==232060== Locks held: none
+==232060==    at 0x4859796: mempcpy (in /usr/libexec/valgrind/vgpreload_helgrind-amd64-linux.so)
+==232060==    by 0x49EE664: _IO_new_file_xsputn (fileops.c:1235)
+==232060==    by 0x49EE664: _IO_file_xsputn@@GLIBC_2.2.5 (fileops.c:1196)
+==232060==    by 0x49DA00B: outstring_func (vfprintf-internal.c:239)
+==232060==    by 0x49DA00B: __vfprintf_internal (vfprintf-internal.c:1517)
+==232060==    by 0x49C379E: printf (printf.c:33)
+==232060==    by 0x4874A34: txt_write_in_stdout (txt.c:32)
+==232060==    by 0x48757EF: _log_write_in_level (log.c:166)
+==232060==    by 0x4875456: log_info (log.c:102)
+==232060==    by 0x10F80D: crear_conexion (hello.c:109)
+==232060==    by 0x10D7A9: conectar_y_hacer_handshake_con_kernel (cpu.c:899)
+==232060==    by 0x10ACA2: conectar_kernel_dispatch (cpu.c:81)
+==232060==    by 0x485396A: ??? (in /usr/libexec/valgrind/vgpreload_helgrind-amd64-linux.so)
+==232060==    by 0x49F7AC2: start_thread (pthread_create.c:442)
+==232060== 
+==232060== This conflicts with a previous write of size 1 by thread #3
+==232060== Locks held: none
+==232060==    at 0x4859796: mempcpy (in /usr/libexec/valgrind/vgpreload_helgrind-amd64-linux.so)
+==232060==    by 0x49EE664: _IO_new_file_xsputn (fileops.c:1235)
+==232060==    by 0x49EE664: _IO_file_xsputn@@GLIBC_2.2.5 (fileops.c:1196)
+==232060==    by 0x49DA00B: outstring_func (vfprintf-internal.c:239)
+==232060==    by 0x49DA00B: __vfprintf_internal (vfprintf-internal.c:1517)
+==232060==    by 0x49C379E: printf (printf.c:33)
+==232060==    by 0x4874A34: txt_write_in_stdout (txt.c:32)
+==232060==    by 0x48757EF: _log_write_in_level (log.c:166)
+==232060==    by 0x4875456: log_info (log.c:102)
+==232060==    by 0x10F80D: crear_conexion (hello.c:109)
+==232060==  Address 0x4b8f8ea is 74 bytes inside a block of size 1,024 alloc'd
+==232060==    at 0x484A919: malloc (in /usr/libexec/valgrind/vgpreload_helgrind-amd64-linux.so)
+==232060==    by 0x49E1BA3: _IO_file_doallocate (filedoalloc.c:101)
+==232060==    by 0x49F0CDF: _IO_doallocbuf (genops.c:347)
+==232060==    by 0x49EFF5F: _IO_file_overflow@@GLIBC_2.2.5 (fileops.c:744)
+==232060==    by 0x49EE6D4: _IO_new_file_xsputn (fileops.c:1243)
+==232060==    by 0x49EE6D4: _IO_file_xsputn@@GLIBC_2.2.5 (fileops.c:1196)
+==232060==    by 0x49D814C: outstring_func (vfprintf-internal.c:239)
+==232060==    by 0x49D814C: __vfprintf_internal (vfprintf-internal.c:1263)
+==232060==    by 0x49C379E: printf (printf.c:33)
+==232060==    by 0x487226B: config_create (config.c:45)
+==232060==    by 0x10A9F6: inicializar_cpu_config (cpu.c:32)
+==232060==    by 0x10A81F: main (main.====231872== ------------------------------------------------==232060== ----------------------------------------------------------------
+==232060== 
+==232060== Possible data race during write of size 1 at 0x4B8F8A0 by thread #2
+==232060== Locks held: none
+==232060==    at 0x48597B4: mempcpy (in /usr/libexec/valgrind/vgpreload_helgrind-amd64-linux.so)
+==232060==    by 0x49EE664: _IO_new_file_xsputn (fileops.c:1235)
+==232060==    by 0x49EE664: _IO_file_xsputn@@GLIBC_2.2.5 (fileops.c:1196)
+==232060==    by 0x49DA00B: outstring_func (vfprintf-internal.c:239)
+==232060==    by 0x49DA00B: __vfprintf_internal (vfprintf-internal.c:1517)
+==232060==    by 0x49C379E: printf (printf.c:33)
+==232060==    by 0x4874A34: txt_write_in_stdout (txt.c:32)
+==232060==    by 0x48757EF: _log_write_in_level (log.c:166)
+==232060==    by 0x4875456: log_info (log.c:102)
+==232060==    by 0x10ACF2: conectar_kernel_dispatch (cpu.c:88)
+==232060==    by 0x485396A: ??? (in /usr/libexec/valgrind/vgpreload_helgrind-amd64-linux.so)
+==232060==    by 0x49F7AC2: start_thread (pthread_create.c:442)
+==232060==    by 0x4A88A03: clone (clone.S:100)
+==232060== 
+==232060== This conflicts with a previous write of size 1 by thread #3
+==232060== Locks held: none
+==232060==    at 0x4859796: mempcpy (in /usr/libexec/valgrind/vgpreload_helgrind-amd64-linux.so)
+==232060==    by 0x49EE664: _IO_new_file_xsputn (fileops.c:1235)
+==232060==    by 0x49EE664: _IO_file_xsputn@@GLIBC_2.2.5 (fileops.c:1196)
+==232060==    by 0x49DA00B: outstring_func (vfprintf-internal.c:239)
+==232060==    by 0x49DA00B: __vfprintf_internal (vfprintf-internal.c:1517)
+==232060==    by 0x49C379E: printf (printf.c:33)
+==232060==    by 0x4874A34: txt_write_in_stdout (txt.c:32)
+==232060==    by 0x48757EF: _log_write_in_level (log.c:166)
+==232060==    by 0x4875456: log_info (log.c:102)
+==232060==    by 0x10B0AC: conectar_kernel_interrupt (cpu.c:194)
+==232060==  Address 0x4b8f8a0 is 0 bytes inside a block of size 1,024 alloc'd
+==232060==    at 0x484A919: malloc (in /u==231872== 
+==231872== Use --history-level=approx or =none to gain increased speed, at
+==231872== the cost of reduced accuracy of conflicting-access information
+==231872== For lists of detected and suppressed errors, rerun with: -s
+==231872== ERROR SUMMARY: 19863 errors from 7 contexts (suppressed: 8976 from 111)
+1243)
+==232060==    by 0x49EE6D4: _IO_file_xsputn@@GLIBC_2.2.5 (fileops.c:1196)
+==232060==    by 0x49D814C: outstring_func (vfprintf-internal.c:239)
+==232060==    by 0x49D814C: __vfprintf_internal (vfprintf-internal.c:1263)
+==232060==    by 0x49C379E: printf (printf.c:33)
+==232060==    by 0x487226B: config_create (config.c:45)
+==232060==    by 0x10A9F6: inicializar_cpu_config (cpu.c:32)
+==232060==    by 0x10A81F: main (main.c:19)
+==232060==  Block was alloc'd by thread #1
+==232060== 
+==232060== 
+==232060== Use --history-level=approx or =none to gain increased speed, at
+==232060== the cost of reduced accuracy of conflicting-access information
+==232060== For lists of detected and suppressed errors, rerun with: -s
+==232060== ERROR SUMMARY: 12307 errors from 7 contexts (suppressed: 5276 from 141)
+IBC_2.2.5 (fileops.c:1196)
+==231974==    by 0x49D814C: outstring_func (vfprintf-internal.c:239)
+==231974==    by 0x49D814C: __vfprintf_internal (vfprintf-internal.c:1263)
+==231974==    by 0x49C379E: printf (printf.c:33)
+==231974==    by 0x10F0B1: recibir_paquete_generico (protocolo.c:90)
+==231974==    by 0x10D8F2: recibir_pc_pid (cpu.c:922)
+==231974==    by 0x10AD03: conectar_kernel_dispatch (cpu.c:90)
+==231974==    by 0x485396A: ??? (in /usr/libexec/valgrind/vgpreload_helgrind-amd64-linux.so)
+==231974==    by 0x49F7AC2: start_thread (pthread_create.c:442)
+==231974==    by 0x4A88A03: clone (clone.S:100)
+==231974== 
+==231974== This conflicts with a previous write of size 1 by thread #3
+==231974== Locks held: none
+==231974==    at 0x48597B4: mempcpy (in /usr/libexec/valgrind/vgpreload_helgrind-amd64-linux.so)
+==231974==    by 0x49EE664: _IO_new_file_xsputn (fileops.c:1235)
+==231974==    by 0x49EE664: _IO_file_xsputn@@GLIBC_2.2.5 (fileops.c:1196)
+==231974==    by 0x49DA00B: outstring_func (vfprintf-internal.c:239)
+==231974==    by 0x49DA00B: __vfprintf_internal (vfprintf-internal.c:1517)
+==231974==    by 0x49C379E: printf (printf.c:33)
+==231974==    by 0x4874A34: txt_write_in_stdout (txt.c:32)
+==231974==    by 0x48757EF: _log_write_in_level (log.c:166)
+==231974==    by 0x4875456: log_info (log.c:102)
+==231974==    by 0x10F80D: crear_conexion (hello.c:109)
+==231974==  Address 0x4b8f8cf is 47 bytes inside a block of size 1,024 alloc'd
+==231974==    at 0x484A919: malloc (in /usr/libexec/valgrind/vgpreload_helgrind-amd64-linux.so)
+==231974==    by 0x49E1BA3: _IO_file_doallocate (filedoalloc.c:101)
+==231974==    by 0x49F0CDF: _IO_doallocbuf (genops.c:347)
+==231974==    by 0x49EFF5F: _IO_file_overflow@@GLIBC_2.2.5 (fileops.c:744)
+==231974==    by 0x49EE6D4: _IO_new_file_xsputn (fileops.c:1243)
+==231974==    by 0x49EE6D4: _IO_file_xsputn@@GLIBC_2.2.5 (fileops.c:1196)
+==231974==    by 0x49D814C: outstring_func (vfprintf-internal.c:239)
+==231974==    by 0x49D814C: __vfprintf_internal (vfprintf-internal.c:1263)
+==231974==    by 0x49C379E: printf (printf.c:33)
+==231974==    by 0x487226B: config_create (config.c:45)
+==231974==    by 0x10A9F6: inicializar_cpu_config (cpu.c:32)
+==231974==    by 0x10A81F: main (main.c:19)
+==231974==  Block was alloc'd by thread #1
+==231974== 
+==231974== ----------------------------------------------------------------
+==231974== 
+==231974== Possible data race during write of size 1 at 0x4B8F8D0 by thread #2
+==231974== Locks held: none
+==231974==    at 0x48597B4: mempcpy (in /usr/libexec/valgrind/vgpreload_helgrind-amd64-linux.so)
+==231974==    by 0x49EE664: _IO_new_file_xsputn (fileops.c:1235)
+==231974==    by 0x49EE664: _IO_file_xsputn@@GLIBC_2.2.5 (fileops.c:1196)
+==231974==    by 0x49D8CA8: outstring_func (vfprintf-internal.c:239)
+==231974==    by 0x49D8CA8: __vfprintf_internal (vfprintf-internal.c:1516)
+==231974==    by 0x49C379E: printf (printf.c:33)
+==231974==    by 0x10F0B1: recibir_paquete_generico (protocolo.c:90)
+==231974==    by 0x10D8F2: recibir_pc_pid (cpu.c:922)
+==231974==    by 0x10AD03: conectar_kernel_dispatch (cpu.c:90)
+==231974==    by 0x485396A: ??? (in /usr/libexec/valgrind/vgpreload_helgrind-amd64-linux.so)
+==231974==    by 0x49F7AC2: start_thread (pthread_create.c:442)
+==231974==    by 0x4A88A03: clone (clone.S:100)
+==231974== 
+==231974== This conflicts with a previous write of size 1 by thread #3
+==231974== Locks held: none
+==231974==    at 0x48597B4: mempcpy (in /usr/libexec/valgrind/vgpreload_helgrind-amd64-linux.so)
+==231974==    by 0x49EE664: _IO_new_file_xsputn (fileops.c:1235)
+==231974==    by 0x49EE664: _IO_file_xsputn@@GLIBC_2.2.5 (fileops.c:1196)
+==231974==    by 0x49DA00B: outstring_func (vfprintf-internal.c:239)
+==231974==    by 0x49DA00B: __vfprintf_internal (vfprintf-internal.c:1517)
+==231974==    by 0x49C379E: printf (printf.c:33)
+==231974==    by 0x4874A34: txt_write_in_stdout (txt.c:32)
+==231974==    by 0x48757EF: _log_write_in_level (log.c:166)
+==231974==    by 0x4875456: log_info (log.c:102)
+==231974==    by 0x10F80D: crear_conexion (hello.c:109)
+==231974==  Address 0x4b8f8d0 is 48 bytes inside a block of size 1,024 alloc'd
+==231974==    at 0x484A919: malloc (in /usr/libexec/valgrind/vgpreload_helgrind-amd64-linux.so)
+==231974==    by 0x49E1BA3: _IO_file_doallocate (filedoalloc.c:101)
+==231974==    by 0x49F0CDF: _IO_doallocbuf (genops.c:347)
+==231974==    by 0x49EFF5F: _IO_file_overflow@@GLIBC_2.2.5 (fileops.c:744)
+==231974==    by 0x49EE6D4: _IO_new_file_xsputn (fileops.c:1243)
+==231974==    by 0x49EE6D4: _IO_file_xsputn@@GLIBC_2.2.5 (fileops.c:1196)
+==231974==    by 0x49D814C: outstring_func (vfprintf-internal.c:239)
+==231974==    by 0x49D814C: __vfprintf_internal (vfprintf-internal.c:1263)
+==231974==    by 0x49C379E: printf (printf.c:33)
+==231974==    by 0x487226B: config_create (config.c:45)
+==231974==    by 0x10A9F6: inicializar_cpu_config (cpu.c:32)
+==231974==    by 0x10A81F: main (main.c:19)
+==231974==  Block was alloc'd by thread #1
+==231974== 
+==231974== ----------------------------------------------------------------
+==231974== 
+==231974== Possible data race during write of size 1 at 0x4B8F8D1 by thread #2
+==231974== Locks held: none
+==231974==    at 0x4859796: mempcpy (in /usr/libexec/valgrind/vgpreload_helgrind-amd64-linux.so)
+==231974==    by 0x49EE664: _IO_new_file_xsputn (fileops.c:1235)
+==231974==    by 0x49EE664: _IO_file_xsputn@@GLIBC_2.2.5 (fileops.c:1196)
+==231974==    by 0x49D8FC9: outstring_func (vfprintf-internal.c:239)
+==231974==    by 0x49D8FC9: __vfprintf_internal (vfprintf-internal.c:1593)
+==231974==    by 0x49C379E: printf (printf.c:33)
+==231974==    by 0x10F0B1: recibir_paquete_generico (protocolo.c:90)
+==231974==    by 0x10D8F2: recibir_pc_pid (cpu.c:922)
+==231974==    by 0x10AD03: conectar_kernel_dispatch (cpu.c:90)
+==231974==    by 0x485396A: ??? (in /usr/libexec/valgrind/vgpreload_helgrind-amd64-linux.so)
+==231974==    by 0x49F7AC2: start_thread (pthread_create.c:442)
+==231974==    by 0x4A88A03: clone (clone.S:100)
+==231974== 
+==231974== This conflicts with a previous write of size 1 by thread #3
+==231974== Locks held: none
+==231974==    at 0x48597B4: mempcpy (in /usr/libexec/valgrind/vgpreload_helgrind-amd64-linux.so)
+==231974==    by 0x49EE664: _IO_new_file_xsputn (fileops.c:1235)
+==231974==    by 0x49EE664: _IO_file_xsputn@@GLIBC_2.2.5 (fileops.c:1196)
+==231974==    by 0x49DA00B: outstring_func (vfprintf-internal.c:239)
+==231974==    by 0x49DA00B: __vfprintf_internal (vfprintf-internal.c:1517)
+==231974==    by 0x49C379E: printf (printf.c:33)
+==231974==    by 0x4874A34: txt_write_in_stdout (txt.c:32)
+==231974==    by 0x48757EF: _log_write_in_level (log.c:166)
+==231974==    by 0x4875456: log_info (log.c:102)
+==231974==    by 0x10F80D: crear_conexion (hello.c:109)
+==231974==  Address 0x4b8f8d1 is 49 bytes inside a block of size 1,024 alloc'd
+==231974==    at 0x484A919: malloc (in /usr/libexec/valgrind/vgpreload_helgrind-amd64-linux.so)
+==231974==    by 0x49E1BA3: _IO_file_doallocate (filedoalloc.c:101)
+==231974==    by 0x49F0CDF: _IO_doallocbuf (genops.c:347)
+==231974==    by 0x49EFF5F: _IO_file_overflow@@GLIBC_2.2.5 (fileops.c:744)
+==231974==    by 0x49EE6D4: _IO_new_file_xsputn (fileops.c:1243)
+==231974==    by 0x49EE6D4: _IO_file_xsputn@@GLIBC_2.2.5 (fileops.c:1196)
+==231974==    by 0x49D814C: outstring_func (vfprintf-internal.c:239)
+==231974==    by 0x49D814C: __vfprintf_internal (vfprintf-internal.c:1263)
+==231974==    by 0x49C379E: printf (printf.c:33)
+==231974==    by 0x487226B: config_create (config.c:45)
+==231974==    by 0x10A9F6: inicializar_cpu_config (cpu.c:32)
+==231646== 
+==231646== Use --history-level=approx or =none to gain increased speed, at
+==231646== the cost of reduced accuracy of conflicting-access information
+==231646== For lists of detected and suppressed errors, rerun with: -s
+==231646== ERROR SUMMARY: 16917 errors from 10 contexts (suppressed: 5509 from 146)
+rerun with: -s
+==231974== ERROR SUMMARY: 20256 errors from 10 contexts (suppressed: 5205 from 134)

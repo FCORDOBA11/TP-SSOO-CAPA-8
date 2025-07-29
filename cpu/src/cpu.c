@@ -599,6 +599,7 @@ void ejecutar_read(instruccion_t* inst_dec, int socket_memoria, pc_pid_proceso_t
       offset += sizeof(int);
 
       char* valor_leido = malloc(tamanio_recibido + 1);
+      memset(valor_leido, 0, tamanio + 1);  //---------------------
       memcpy(valor_leido, paquete_recibido->buffer->stream + offset, tamanio_recibido);
 
       log_info(data->logger, "PID: %d - Acción: READ - Dirección física: %d - Valor: %s", pc_pid_proceso->pid, dir_fisica, valor_leido);
@@ -1071,8 +1072,8 @@ void limpiar_tlb(int entradas_tlb) {
   // Inicializar TLB con las configuraciones
   int i;
   for (i = 0; i < list_size(TLB); i++){
-    list_remove(TLB,0);
-    entrada_tlb_t *entrada_tlb = malloc(sizeof(entrada_tlb_t));
+    entrada_tlb_t* entrada_tlb = list_remove(TLB,0);
+    //entrada_tlb_t *entrada_tlb = malloc(sizeof(entrada_tlb_t));
     entrada_tlb->pagina = -1;
     entrada_tlb->marco = -1;     // Indicar que no hay marco asociado
     entrada_tlb->valido = false; // Indicar que la entrada está vacía
@@ -1150,7 +1151,7 @@ void actualizar_cache(int nro_pagina, argumentos_conexion_cpu* data, char* conte
         entrada_cache->pagina = nro_pagina;
         entrada_cache->modificado = r_o_w;
         entrada_cache->uso = true;
-
+        //memset(entrada_cache->contenido, 0, data->config->tam_pagina);
         memcpy(entrada_cache->contenido, contenido, data->config->tam_pagina); // <---- ACA
         //memset(entrada_cache->contenido, 0, data->config->tam_pagina);
         //strncpy(entrada_cache->contenido, contenido, data->config->tam_pagina - 1);
@@ -1316,8 +1317,9 @@ void liberar_recursos_cpu(int entradas) {
     }
     free(entrada_cache);
   }
+  
   list_destroy(CACHE);
-  list_destroy(TLB);
+  list_destroy_and_destroy_elements(TLB,free);
   // if (TLB != NULL) {
   //   free(TLB);  // TLB no tiene contenido dinámico
   //   TLB = NULL;

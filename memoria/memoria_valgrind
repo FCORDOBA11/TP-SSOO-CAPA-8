@@ -1,108 +1,118 @@
-==225966== Memcheck, a memory error detector
-==225966== Copyright (C) 2002-2017, and GNU GPL'd, by Julian Seward et al.
-==225966== Using Valgrind-3.18.1 and LibVEX; rerun with -h for copyright info
-==225966== Command: ./bin/memoria ./config/estabilidad_general.config
-==225966== Parent PID: 200478
-==225966== 
-==225966== Thread 2:
-==225966== Invalid read of size 8
-==225966==    at 0x10D6B9: manejo_escribir_memoria (memoria_usuario.c:116)
-==225966==    by 0x10D125: atender_peticion (memoria.c:689)
-==225966==    by 0x10B73C: hilo_cliente (memoria.c:140)
-==225966==    by 0x4909AC2: start_thread (pthread_create.c:442)
-==225966==    by 0x499AA03: clone (clone.S:100)
-==225966==  Address 0x4ad5830 is 16 bytes inside a block of size 56 free'd
-==225966==    at 0x484B27F: free (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
-==225966==    by 0x10CFBC: manejo_finalizar_proc (memoria.c:656)
-==225966==    by 0x10D153: atender_peticion (memoria.c:695)
-==225966==    by 0x10B722: hilo_cliente (memoria.c:137)
-==225966==    by 0x4909AC2: start_thread (pthread_create.c:442)
-==225966==    by 0x499AA03: clone (clone.S:100)
-==225966==  Block was alloc'd at
-==225966==    at 0x4848899: malloc (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
-==225966==    by 0x10BEC7: manejo_init_proc (memoria.c:302)
-==225966==    by 0x10D0A6: atender_peticion (memoria.c:674)
-==225966==    by 0x10B722: hilo_cliente (memoria.c:137)
-==225966==    by 0x4909AC2: start_thread (pthread_create.c:442)
-==225966==    by 0x499AA03: clone (clone.S:100)
-==225966== 
-==225966== Invalid read of size 4
-==225966==    at 0x10B1A9: inc_escrituras_memoria (metricas.c:36)
-==225966==    by 0x10D6C4: manejo_escribir_memoria (memoria_usuario.c:116)
-==225966==    by 0x10D125: atender_peticion (memoria.c:689)
-==225966==    by 0x10B73C: hilo_cliente (memoria.c:140)
-==225966==    by 0x4909AC2: start_thread (pthread_create.c:442)
-==225966==    by 0x499AA03: clone (clone.S:100)
-==225966==  Address 0x4ad58b8 is 24 bytes inside a block of size 28 free'd
-==225966==    at 0x484B27F: free (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
-==225966==    by 0x10B084: destruir_metricas (metricas.c:21)
-==225966==    by 0x10CF90: manejo_finalizar_proc (memoria.c:652)
-==225966==    by 0x10D153: atender_peticion (memoria.c:695)
-==225966==    by 0x10B722: hilo_cliente (memoria.c:137)
-==225966==    by 0x4909AC2: start_thread (pthread_create.c:442)
-==225966==    by 0x499AA03: clone (clone.S:100)
-==225966==  Block was alloc'd at
-==225966==    at 0x4848899: malloc (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
-==225966==    by 0x10B013: crear_metricas (metricas.c:8)
-==225966==    by 0x10BEDE: manejo_init_proc (memoria.c:304)
-==225966==    by 0x10D0A6: atender_peticion (memoria.c:674)
-==225966==    by 0x10B722: hilo_cliente (memoria.c:137)
-==225966==    by 0x4909AC2: start_thread (pthread_create.c:442)
-==225966==    by 0x499AA03: clone (clone.S:100)
-==225966== 
-==225966== Invalid write of size 4
-==225966==    at 0x10B1B3: inc_escrituras_memoria (metricas.c:36)
-==225966==    by 0x10D6C4: manejo_escribir_memoria (memoria_usuario.c:116)
-==225966==    by 0x10D125: atender_peticion (memoria.c:689)
-==225966==    by 0x10B73C: hilo_cliente (memoria.c:140)
-==225966==    by 0x4909AC2: start_thread (pthread_create.c:442)
-==225966==    by 0x499AA03: clone (clone.S:100)
-==225966==  Address 0x4ad58b8 is 24 bytes inside a block of size 28 free'd
-==225966==    at 0x484B27F: free (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
-==225966==    by 0x10B084: destruir_metricas (metricas.c:21)
-==225966==    by 0x10CF90: manejo_finalizar_proc (memoria.c:652)
-==225966==    by 0x10D153: atender_peticion (memoria.c:695)
-==225966==    by 0x10B722: hilo_cliente (memoria.c:137)
-==225966==    by 0x4909AC2: start_thread (pthread_create.c:442)
-==225966==    by 0x499AA03: clone (clone.S:100)
-==225966==  Block was alloc'd at
-==225966==    at 0x4848899: malloc (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
-==225966==    by 0x10B013: crear_metricas (metricas.c:8)
-==225966==    by 0x10BEDE: manejo_init_proc (memoria.c:304)
-==225966==    by 0x10D0A6: atender_peticion (memoria.c:674)
-==225966==    by 0x10B722: hilo_cliente (memoria.c:137)
-==225966==    by 0x4909AC2: start_thread (pthread_create.c:442)
-==225966==    by 0x499AA03: clone (clone.S:100)
-==225966== 
-==225966== 
-==225966== Process terminating with default action of signal 2 (SIGINT)
-==225966==    at 0x499C45F: accept (accept.c:26)
-==225966==    by 0x10B80F: servidor_multihilo (memoria.c:161)
-==225966==    by 0x10B210: main (main.c:9)
-==225966== 
-==225966== HEAP SUMMARY:
-==225966==     in use at exit: 11,774 bytes in 55 blocks
-==225966==   total heap usage: 42,754 allocs, 42,699 frees, 2,596,687 bytes allocated
-==225966== 
-==225966== Thread 1:
-==225966== 1,088 bytes in 4 blocks are possibly lost in loss record 20 of 22
-==225966==    at 0x484DA83: calloc (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
-==225966==    by 0x40147D9: calloc (rtld-malloc.h:44)
-==225966==    by 0x40147D9: allocate_dtv (dl-tls.c:375)
-==225966==    by 0x40147D9: _dl_allocate_tls (dl-tls.c:634)
-==225966==    by 0x490A7B4: allocate_stack (allocatestack.c:430)
-==225966==    by 0x490A7B4: pthread_create@@GLIBC_2.34 (pthread_create.c:647)
-==225966==    by 0x10B91A: servidor_multihilo (memoria.c:183)
-==225966==    by 0x10B210: main (main.c:9)
-==225966== 
-==225966== LEAK SUMMARY:
-==225966==    definitely lost: 0 bytes in 0 blocks
-==225966==    indirectly lost: 0 bytes in 0 blocks
-==225966==      possibly lost: 1,088 bytes in 4 blocks
-==225966==    still reachable: 10,686 bytes in 51 blocks
-==225966==         suppressed: 0 bytes in 0 blocks
-==225966== Reachable blocks (those to which a pointer was found) are not shown.
-==225966== To see them, rerun with: --leak-check=full --show-leak-kinds=all
-==225966== 
-==225966== For lists of detected and suppressed errors, rerun with: -s
-==225966== ERROR SUMMARY: 10 errors from 4 contexts (suppressed: 0 from 0)
+==246990== Memcheck, a memory error detector
+==246990== Copyright (C) 2002-2017, and GNU GPL'd, by Julian Seward et al.
+==246990== Using Valgrind-3.18.1 and LibVEX; rerun with -h for copyright info
+==246990== Command: ./bin/memoria ./config/estabilidad_general.config
+==246990== Parent PID: 200478
+==246990== 
+==246990== Thread 3:
+==246990== Invalid read of size 8
+==246990==    at 0x10D6B9: manejo_escribir_memoria (memoria_usuario.c:116)
+==246990==    by 0x10D125: atender_peticion (memoria.c:689)
+==246990==    by 0x10B73C: hilo_cliente (memoria.c:140)
+==246990==    by 0x4909AC2: start_thread (pthread_create.c:442)
+==246990==    by 0x499AA03: clone (clone.S:100)
+==246990==  Address 0x4ae4340 is 16 bytes inside a block of size 56 free'd
+==246990==    at 0x484B27F: free (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
+==246990==    by 0x10CFBC: manejo_finalizar_proc (memoria.c:656)
+==246990==    by 0x10D153: atender_peticion (memoria.c:695)
+==246990==    by 0x10B722: hilo_cliente (memoria.c:137)
+==246990==    by 0x4909AC2: start_thread (pthread_create.c:442)
+==246990==    by 0x499AA03: clone (clone.S:100)
+==246990==  Block was alloc'd at
+==246990==    at 0x4848899: malloc (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
+==246990==    by 0x10BEC7: manejo_init_proc (memoria.c:302)
+==246990==    by 0x10D0A6: atender_peticion (memoria.c:674)
+==246990==    by 0x10B722: hilo_cliente (memoria.c:137)
+==246990==    by 0x4909AC2: start_thread (pthread_create.c:442)
+==246990==    by 0x499AA03: clone (clone.S:100)
+==246990== 
+==246990== Invalid read of size 4
+==246990==    at 0x10B1A9: inc_escrituras_memoria (metricas.c:36)
+==246990==    by 0x10D6C4: manejo_escribir_memoria (memoria_usuario.c:116)
+==246990==    by 0x10D125: atender_peticion (memoria.c:689)
+==246990==    by 0x10B73C: hilo_cliente (memoria.c:140)
+==246990==    by 0x4909AC2: start_thread (pthread_create.c:442)
+==246990==    by 0x499AA03: clone (clone.S:100)
+==246990==  Address 0x4ae43c8 is 24 bytes inside a block of size 28 free'd
+==246990==    at 0x484B27F: free (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
+==246990==    by 0x10B084: destruir_metricas (metricas.c:21)
+==246990==    by 0x10CF90: manejo_finalizar_proc (memoria.c:652)
+==246990==    by 0x10D153: atender_peticion (memoria.c:695)
+==246990==    by 0x10B722: hilo_cliente (memoria.c:137)
+==246990==    by 0x4909AC2: start_thread (pthread_create.c:442)
+==246990==    by 0x499AA03: clone (clone.S:100)
+==246990==  Block was alloc'd at
+==246990==    at 0x4848899: malloc (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
+==246990==    by 0x10B013: crear_metricas (metricas.c:8)
+==246990==    by 0x10BEDE: manejo_init_proc (memoria.c:304)
+==246990==    by 0x10D0A6: atender_peticion (memoria.c:674)
+==246990==    by 0x10B722: hilo_cliente (memoria.c:137)
+==246990==    by 0x4909AC2: start_thread (pthread_create.c:442)
+==246990==    by 0x499AA03: clone (clone.S:100)
+==246990== 
+==246990== Invalid write of size 4
+==246990==    at 0x10B1B3: inc_escrituras_memoria (metricas.c:36)
+==246990==    by 0x10D6C4: manejo_escribir_memoria (memoria_usuario.c:116)
+==246990==    by 0x10D125: atender_peticion (memoria.c:689)
+==246990==    by 0x10B73C: hilo_cliente (memoria.c:140)
+==246990==    by 0x4909AC2: start_thread (pthread_create.c:442)
+==246990==    by 0x499AA03: clone (clone.S:100)
+==246990==  Address 0x4ae43c8 is 24 bytes inside a block of size 28 free'd
+==246990==    at 0x484B27F: free (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
+==246990==    by 0x10B084: destruir_metricas (metricas.c:21)
+==246990==    by 0x10CF90: manejo_finalizar_proc (memoria.c:652)
+==246990==    by 0x10D153: atender_peticion (memoria.c:695)
+==246990==    by 0x10B722: hilo_cliente (memoria.c:137)
+==246990==    by 0x4909AC2: start_thread (pthread_create.c:442)
+==246990==    by 0x499AA03: clone (clone.S:100)
+==246990==  Block was alloc'd at
+==246990==    at 0x4848899: malloc (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
+==246990==    by 0x10B013: crear_metricas (metricas.c:8)
+==246990==    by 0x10BEDE: manejo_init_proc (memoria.c:304)
+==246990==    by 0x10D0A6: atender_peticion (memoria.c:674)
+==246990==    by 0x10B722: hilo_cliente (memoria.c:137)
+==246990==    by 0x4909AC2: start_thread (pthread_create.c:442)
+==246990==    by 0x499AA03: clone (clone.S:100)
+==246990== 
+==246990== 
+==246990== Process terminating with default action of signal 2 (SIGINT)
+==246990==    at 0x499C45F: accept (accept.c:26)
+==246990==    by 0x10B80F: servidor_multihilo (memoria.c:161)
+==246990==    by 0x10B210: main (main.c:9)
+==246990== 
+==246990== HEAP SUMMARY:
+==246990==     in use at exit: 12,862 bytes in 59 blocks
+==246990==   total heap usage: 43,805 allocs, 43,746 frees, 2,672,746 bytes allocated
+==246990== 
+==246990== Thread 1:
+==246990== 1,088 bytes in 4 blocks are possibly lost in loss record 20 of 23
+==246990==    at 0x484DA83: calloc (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
+==246990==    by 0x40147D9: calloc (rtld-malloc.h:44)
+==246990==    by 0x40147D9: allocate_dtv (dl-tls.c:375)
+==246990==    by 0x40147D9: _dl_allocate_tls (dl-tls.c:634)
+==246990==    by 0x490A7B4: allocate_stack (allocatestack.c:430)
+==246990==    by 0x490A7B4: pthread_create@@GLIBC_2.34 (pthread_create.c:647)
+==246990==    by 0x10B91A: servidor_multihilo (memoria.c:183)
+==246990==    by 0x10B210: main (main.c:9)
+==246990== 
+==246990== 1,088 bytes in 4 blocks are possibly lost in loss record 21 of 23
+==246990==    at 0x484DA83: calloc (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
+==246990==    by 0x40147D9: calloc (rtld-malloc.h:44)
+==246990==    by 0x40147D9: allocate_dtv (dl-tls.c:375)
+==246990==    by 0x40147D9: _dl_allocate_tls (dl-tls.c:634)
+==246990==    by 0x490A7B4: allocate_stack (allocatestack.c:430)
+==246990==    by 0x490A7B4: pthread_create@@GLIBC_2.34 (pthread_create.c:647)
+==246990==    by 0x10B8C0: servidor_multihilo (memoria.c:176)
+==246990==    by 0x10B210: main (main.c:9)
+==246990== 
+==246990== LEAK SUMMARY:
+==246990==    definitely lost: 0 bytes in 0 blocks
+==246990==    indirectly lost: 0 bytes in 0 blocks
+==246990==      possibly lost: 2,176 bytes in 8 blocks
+==246990==    still reachable: 10,686 bytes in 51 blocks
+==246990==         suppressed: 0 bytes in 0 blocks
+==246990== Reachable blocks (those to which a pointer was found) are not shown.
+==246990== To see them, rerun with: --leak-check=full --show-leak-kinds=all
+==246990== 
+==246990== For lists of detected and suppressed errors, rerun with: -s
+==246990== ERROR SUMMARY: 5 errors from 5 contexts (suppressed: 0 from 0)
