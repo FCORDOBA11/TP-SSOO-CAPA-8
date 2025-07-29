@@ -24,13 +24,14 @@ void* crear_hilo_modulo_io(void* arg);
 void* crear_conexiones_cpu(void*);
 
 int main(int argc, char* argv[]) {
-    if(argc != 3){
+    if(argc != 4){
         printf("Uso: %s <archivo_pseudocodigo> <tamanio_proceso>\n", argv[0]);
         return EXIT_FAILURE;
     }
 
     char* nombre_proceso = argv[1];
     int tamanio_proceso = atoi(argv[2]);
+    char* path_config=  argv[3];
 
     
     printf("Path pseudocodigo: %s\n", nombre_proceso);
@@ -38,7 +39,7 @@ int main(int argc, char* argv[]) {
 
     // inicializacion de Log y Config    
     t_log* kernel_log = inicializar_kernel_log();
-    t_config* kernel_config = inicializar_kernel_config();     
+    t_config* kernel_config = inicializar_kernel_config(path_config);     
     
     //inicializar listas
     cola_new = list_create();
@@ -214,8 +215,10 @@ int id=1;
     int socket_serv_disp = iniciar_servidor(kernel_log, PUERTO_ESCUCHA_DISPATCH);
     int socket_interrupt_server = iniciar_servidor(kernel_log, PUERTO_ESCUCHA_INTERRUPT);
     while(1){
+
+        int socket_dispatch = esperar_cliente(kernel_log, socket_serv_disp);
         cpu_t* cpu_a_cargar =malloc(sizeof(cpu_t));
-        cpu_a_cargar->sock_disp = esperar_cliente(kernel_log,socket_serv_disp);
+        cpu_a_cargar->sock_disp = socket_dispatch;
         if (cpu_a_cargar->sock_disp == -1) {
             log_error(kernel_log, "Fallo la conexión con el modulo.");
             return NULL;

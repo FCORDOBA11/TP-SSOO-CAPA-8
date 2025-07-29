@@ -90,7 +90,7 @@ typedef struct {
 
 // Funciones de inicialización de configs y conexiones
 t_log* inicializar_cpu_log(char* identificador_cpu);
-cpu_config_t* inicializar_cpu_config(void);
+cpu_config_t* inicializar_cpu_config(char* path,char* path_mem);
 argumentos_conexion_cpu* cargar_argumentos_cpu(cpu_config_t* config, t_log* logger, char* identificador, char* nombre_conexion);
 
 int conectar_y_hacer_handshake_con_kernel(argumentos_conexion_cpu* data);

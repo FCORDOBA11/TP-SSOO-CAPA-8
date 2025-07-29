@@ -8,13 +8,15 @@ extern t_list* CACHE;
 extern t_list* TLB;
 
 int main(int argc, char* argv[]){
-    if (argc != 2) {
+    if (argc != 4) {
         printf("Uso: %s [identificador_cpu]\n", argv[0]);
         return EXIT_FAILURE;
     }
     char* identificador_cpu = argv[1];
+    char* path_config = argv[2];
+    char* path_config_memoria = argv[3];
     t_log* cpu_log = inicializar_cpu_log(identificador_cpu);
-    cpu_config_t* cpu_config = inicializar_cpu_config();
+    cpu_config_t* cpu_config = inicializar_cpu_config(path_config,path_config_memoria);
     inicializar_tlb(cpu_config->entradas_tlb);
     inicializar_cache(cpu_config->entradas_cache, cpu_config->tam_pagina);
 

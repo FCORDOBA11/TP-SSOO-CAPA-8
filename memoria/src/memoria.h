@@ -47,7 +47,7 @@ extern t_bitarray* bitmap_marcos;
 extern char* bitmap_bits;
 extern void* espacio_usuario;
 
-t_config* inicializar_config(void);
+t_config* inicializar_config(char* path);
 t_log* inicializar_log(void);
 argumentos_servidor_memoria* cargar_argumentos_m(t_log* logger, int puerto);
 

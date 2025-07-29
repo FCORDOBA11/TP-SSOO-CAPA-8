@@ -28,9 +28,9 @@ t_log* inicializar_cpu_log(char* identificador_cpu) {
 }
 
 //VERSION NUEVA
-cpu_config_t* inicializar_cpu_config(void) {
-  t_config* cpu_config = config_create("config/cpu.config");
-  t_config* memoria_config = config_create("../memoria/memoria.config");
+cpu_config_t* inicializar_cpu_config(char* config_cpu , char* config_memeoria) {
+  t_config* cpu_config = config_create(config_cpu);
+  t_config* memoria_config = config_create(config_memeoria);
 
   if (memoria_config == NULL) {
     perror("ERROR - NO HAY CONFIG MEMORIA");
@@ -90,7 +90,7 @@ void* conectar_kernel_dispatch(void* args) {
     pc_pid_proceso_t* pc_pid_proceso = recibir_pc_pid(socket_dispatch, data);
     if (pc_pid_proceso == NULL) {
       log_error(data->logger, "Error al recibir PCB del Kernel.");
-      continue;
+      break;
     }
 
     bool proceso_activo = true;

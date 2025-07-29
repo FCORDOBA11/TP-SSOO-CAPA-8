@@ -148,7 +148,7 @@ void evaluar_posible_desalojo(pcb_t* pcb);
 void enviar_pcb_a_cpu(pcb_t* pcb, int socket_cpu);
 void enviar_interrupcion_a_cpu(int socket_interrupt);
 t_log* inicializar_kernel_log(void);
-t_config* inicializar_kernel_config(void);
+t_config* inicializar_kernel_config(char* path);
 bool solicitar_inicio_proceso_memoria(char* nombre_proceso, int pid, int tamanio);
 bool solicitar_supencion_proceso_memoria(int pid);
 void recibir_interrupcion_y_actualizar_pcb(int socket);
