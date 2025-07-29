@@ -598,8 +598,9 @@ void ejecutar_read(instruccion_t* inst_dec, int socket_memoria, pc_pid_proceso_t
       memcpy(&tamanio_recibido, paquete_recibido->buffer->stream + offset, sizeof(int));
       offset += sizeof(int);
 
-      char* valor_leido = malloc(tamanio_recibido + 1);
-      memset(valor_leido, 0, tamanio + 1);  //---------------------
+      //char* valor_leido = malloc(tamanio_recibido+1);
+      char* valor_leido = malloc(data->config->tam_pagina);
+      memset(valor_leido, 0, tamanio );  //---------------------
       memcpy(valor_leido, paquete_recibido->buffer->stream + offset, tamanio_recibido);
 
       log_info(data->logger, "PID: %d - Acción: READ - Dirección física: %d - Valor: %s", pc_pid_proceso->pid, dir_fisica, valor_leido);
@@ -640,7 +641,7 @@ void ejecutar_read(instruccion_t* inst_dec, int socket_memoria, pc_pid_proceso_t
     int tamanio_recibido;
     memcpy(&tamanio_recibido, paquete_recibido->buffer->stream + offset, sizeof(int));
     offset += sizeof(int);
-    char* valor_leido = malloc(tam_pagina + 1);
+    char* valor_leido = malloc(tam_pagina+1);
     memcpy(valor_leido, paquete_recibido->buffer->stream + offset, tamanio_recibido);
     valor_leido[tamanio_recibido] = '\0';
     offset += tamanio_recibido;

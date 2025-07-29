@@ -1,317 +1,317 @@
-==246947== Memcheck, a memory error detector
-==246947== Copyright (C) 2002-2017, and GNU GPL'd, by Julian Seward et al.
-==246947== Using Valgrind-3.18.1 and LibVEX; rerun with -h for copyright info
-==246947== Command: ./bin/kernel ESTABILIDAD_GENERAL 0 ./config/estabilidad_general.config
-==246947== Parent PID: 200406
-==246947== 
-==246947== Thread 13:
-==246947== Invalid read of size 4
-==246947==    at 0x10C373: buscar_en_lista (manejo_syscalls.c:191)
-==246947==    by 0x10C43D: buscar_pcb_por_pid (manejo_syscalls.c:207)
-==246947==    by 0x10C7C7: manejar_solicitud_io (manejo_syscalls.c:289)
-==246947==    by 0x10BF9F: atender_syscall (manejo_syscalls.c:71)
-==246947==    by 0x4909AC2: start_thread (pthread_create.c:442)
-==246947==    by 0x499AA03: clone (clone.S:100)
-==246947==  Address 0x4af8200 is 0 bytes inside a block of size 136 free'd
-==246947==    at 0x484B27F: free (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
-==246947==    by 0x10BCBB: destruir_pcb (manejo_pcb.c:10)
-==246947==    by 0x10BEA5: atender_syscall (manejo_syscalls.c:50)
-==246947==    by 0x4909AC2: start_thread (pthread_create.c:442)
-==246947==    by 0x499AA03: clone (clone.S:100)
-==246947==  Block was alloc'd at
-==246947==    at 0x4848899: malloc (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
-==246947==    by 0x10D402: crear_pcb (gestion_procesos.c:19)
-==246947==    by 0x10BD1D: atender_syscall (manejo_syscalls.c:16)
-==246947==    by 0x4909AC2: start_thread (pthread_create.c:442)
-==246947==    by 0x499AA03: clone (clone.S:100)
-==246947== 
-==246947== Thread 26:
-==246947== Invalid read of size 4
-==246947==    at 0x10C373: buscar_en_lista (manejo_syscalls.c:191)
-==246947==    by 0x10C43D: buscar_pcb_por_pid (manejo_syscalls.c:207)
-==246947==    by 0x10B220: mediano_plazo (planificador_largo_plazo.c:206)
-==246947==    by 0x4909AC2: start_thread (pthread_create.c:442)
-==246947==    by 0x499AA03: clone (clone.S:100)
-==246947==  Address 0x4af8200 is 0 bytes inside a block of size 136 free'd
-==246947==    at 0x484B27F: free (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
-==246947==    by 0x10BCBB: destruir_pcb (manejo_pcb.c:10)
-==246947==    by 0x10BEA5: atender_syscall (manejo_syscalls.c:50)
-==246947==    by 0x4909AC2: start_thread (pthread_create.c:442)
-==246947==    by 0x499AA03: clone (clone.S:100)
-==246947==  Block was alloc'd at
-==246947==    at 0x4848899: malloc (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
-==246947==    by 0x10D402: crear_pcb (gestion_procesos.c:19)
-==246947==    by 0x10BD1D: atender_syscall (manejo_syscalls.c:16)
-==246947==    by 0x4909AC2: start_thread (pthread_create.c:442)
-==246947==    by 0x499AA03: clone (clone.S:100)
-==246947== 
-==246947== Thread 14:
-==246947== Invalid read of size 4
-==246947==    at 0x10C373: buscar_en_lista (manejo_syscalls.c:191)
-==246947==    by 0x10C43D: buscar_pcb_por_pid (manejo_syscalls.c:207)
-==246947==    by 0x10BD42: atender_syscall (manejo_syscalls.c:28)
-==246947==    by 0x4909AC2: start_thread (pthread_create.c:442)
-==246947==    by 0x499AA03: clone (clone.S:100)
-==246947==  Address 0x4af8200 is 0 bytes inside a block of size 136 free'd
-==246947==    at 0x484B27F: free (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
-==246947==    by 0x10BCBB: destruir_pcb (manejo_pcb.c:10)
-==246947==    by 0x10BEA5: atender_syscall (manejo_syscalls.c:50)
-==246947==    by 0x4909AC2: start_thread (pthread_create.c:442)
-==246947==    by 0x499AA03: clone (clone.S:100)
-==246947==  Block was alloc'd at
-==246947==    at 0x4848899: malloc (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
-==246947==    by 0x10D402: crear_pcb (gestion_procesos.c:19)
-==246947==    by 0x10BD1D: atender_syscall (manejo_syscalls.c:16)
-==246947==    by 0x4909AC2: start_thread (pthread_create.c:442)
-==246947==    by 0x499AA03: clone (clone.S:100)
-==246947== 
-==246947== Thread 7:
-==246947== Invalid read of size 4
-==246947==    at 0x10C373: buscar_en_lista (manejo_syscalls.c:191)
-==246947==    by 0x10C43D: buscar_pcb_por_pid (manejo_syscalls.c:207)
-==246947==    by 0x10D293: manejo_io (manejo_syscalls.c:630)
-==246947==    by 0x4909AC2: start_thread (pthread_create.c:442)
-==246947==    by 0x499AA03: clone (clone.S:100)
-==246947==  Address 0x4af8200 is 0 bytes inside a block of size 136 free'd
-==246947==    at 0x484B27F: free (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
-==246947==    by 0x10BCBB: destruir_pcb (manejo_pcb.c:10)
-==246947==    by 0x10BEA5: atender_syscall (manejo_syscalls.c:50)
-==246947==    by 0x4909AC2: start_thread (pthread_create.c:442)
-==246947==    by 0x499AA03: clone (clone.S:100)
-==246947==  Block was alloc'd at
-==246947==    at 0x4848899: malloc (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
-==246947==    by 0x10D402: crear_pcb (gestion_procesos.c:19)
-==246947==    by 0x10BD1D: atender_syscall (manejo_syscalls.c:16)
-==246947==    by 0x4909AC2: start_thread (pthread_create.c:442)
-==246947==    by 0x499AA03: clone (clone.S:100)
-==246947== 
-==246947== Thread 12:
-==246947== Invalid read of size 4
-==246947==    at 0x10C373: buscar_en_lista (manejo_syscalls.c:191)
-==246947==    by 0x10C43D: buscar_pcb_por_pid (manejo_syscalls.c:207)
-==246947==    by 0x10CE62: syscall_dump_memory (manejo_syscalls.c:527)
-==246947==    by 0x10BFBA: atender_syscall (manejo_syscalls.c:75)
-==246947==    by 0x4909AC2: start_thread (pthread_create.c:442)
-==246947==    by 0x499AA03: clone (clone.S:100)
-==246947==  Address 0x4af8200 is 0 bytes inside a block of size 136 free'd
-==246947==    at 0x484B27F: free (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
-==246947==    by 0x10BCBB: destruir_pcb (manejo_pcb.c:10)
-==246947==    by 0x10BEA5: atender_syscall (manejo_syscalls.c:50)
-==246947==    by 0x4909AC2: start_thread (pthread_create.c:442)
-==246947==    by 0x499AA03: clone (clone.S:100)
-==246947==  Block was alloc'd at
-==246947==    at 0x4848899: malloc (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
-==246947==    by 0x10D402: crear_pcb (gestion_procesos.c:19)
-==246947==    by 0x10BD1D: atender_syscall (manejo_syscalls.c:16)
-==246947==    by 0x4909AC2: start_thread (pthread_create.c:442)
-==246947==    by 0x499AA03: clone (clone.S:100)
-==246947== 
-==246947== Thread 5:
-==246947== Invalid free() / delete / delete[] / realloc()
-==246947==    at 0x484B27F: free (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
-==246947==    by 0x10D3E2: destruir_io_request (manejo_syscalls.c:660)
-==246947==    by 0x10D246: manejo_io (manejo_syscalls.c:604)
-==246947==    by 0x4909AC2: start_thread (pthread_create.c:442)
-==246947==    by 0x499AA03: clone (clone.S:100)
-==246947==  Address 0x4c44da0 is 0 bytes inside a block of size 32 free'd
-==246947==    at 0x484B27F: free (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
-==246947==    by 0x10D3E2: destruir_io_request (manejo_syscalls.c:660)
-==246947==    by 0x10D15C: manejo_io (manejo_syscalls.c:588)
-==246947==    by 0x4909AC2: start_thread (pthread_create.c:442)
-==246947==    by 0x499AA03: clone (clone.S:100)
-==246947==  Block was alloc'd at
-==246947==    at 0x4848899: malloc (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
-==246947==    by 0x10CA0E: io_encolar_proceso (manejo_syscalls.c:350)
-==246947==    by 0x10C886: manejar_solicitud_io (manejo_syscalls.c:310)
-==246947==    by 0x10BF9F: atender_syscall (manejo_syscalls.c:71)
-==246947==    by 0x4909AC2: start_thread (pthread_create.c:442)
-==246947==    by 0x499AA03: clone (clone.S:100)
-==246947== 
-==246947== Thread 6:
-==246947== Invalid read of size 4
-==246947==    at 0x10C373: buscar_en_lista (manejo_syscalls.c:191)
-==246947==    by 0x10C43D: buscar_pcb_por_pid (manejo_syscalls.c:207)
-==246947==    by 0x10C528: finalizar_proceso_por_io (manejo_syscalls.c:218)
-==246947==    by 0x10D14B: manejo_io (manejo_syscalls.c:587)
-==246947==    by 0x4909AC2: start_thread (pthread_create.c:442)
-==246947==    by 0x499AA03: clone (clone.S:100)
-==246947==  Address 0x4af8200 is 0 bytes inside a block of size 136 free'd
-==246947==    at 0x484B27F: free (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
-==246947==    by 0x10BCBB: destruir_pcb (manejo_pcb.c:10)
-==246947==    by 0x10BEA5: atender_syscall (manejo_syscalls.c:50)
-==246947==    by 0x4909AC2: start_thread (pthread_create.c:442)
-==246947==    by 0x499AA03: clone (clone.S:100)
-==246947==  Block was alloc'd at
-==246947==    at 0x4848899: malloc (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
-==246947==    by 0x10D402: crear_pcb (gestion_procesos.c:19)
-==246947==    by 0x10BD1D: atender_syscall (manejo_syscalls.c:16)
-==246947==    by 0x4909AC2: start_thread (pthread_create.c:442)
-==246947==    by 0x499AA03: clone (clone.S:100)
-==246947== 
-==246947== Thread 8:
-==246947== Invalid read of size 4
-==246947==    at 0x10C373: buscar_en_lista (manejo_syscalls.c:191)
-==246947==    by 0x10C43D: buscar_pcb_por_pid (manejo_syscalls.c:207)
-==246947==    by 0x10C528: finalizar_proceso_por_io (manejo_syscalls.c:218)
-==246947==    by 0x10D1DD: manejo_io (manejo_syscalls.c:596)
-==246947==    by 0x4909AC2: start_thread (pthread_create.c:442)
-==246947==    by 0x499AA03: clone (clone.S:100)
-==246947==  Address 0x4af8200 is 0 bytes inside a block of size 136 free'd
-==246947==    at 0x484B27F: free (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
-==246947==    by 0x10BCBB: destruir_pcb (manejo_pcb.c:10)
-==246947==    by 0x10BEA5: atender_syscall (manejo_syscalls.c:50)
-==246947==    by 0x4909AC2: start_thread (pthread_create.c:442)
-==246947==    by 0x499AA03: clone (clone.S:100)
-==246947==  Block was alloc'd at
-==246947==    at 0x4848899: malloc (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
-==246947==    by 0x10D402: crear_pcb (gestion_procesos.c:19)
-==246947==    by 0x10BD1D: atender_syscall (manejo_syscalls.c:16)
-==246947==    by 0x4909AC2: start_thread (pthread_create.c:442)
-==246947==    by 0x499AA03: clone (clone.S:100)
-==246947== 
-==246947== Invalid read of size 4
-==246947==    at 0x486CA7F: list_size (list.c:159)
-==246947==    by 0x10D231: manejo_io (manejo_syscalls.c:603)
-==246947==    by 0x4909AC2: start_thread (pthread_create.c:442)
-==246947==    by 0x499AA03: clone (clone.S:100)
-==246947==  Address 0x4aa62b8 is 8 bytes inside a block of size 16 free'd
-==246947==    at 0x484B27F: free (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
-==246947==    by 0x486CB73: list_destroy (list.c:180)
-==246947==    by 0x10D222: manejo_io (manejo_syscalls.c:600)
-==246947==    by 0x4909AC2: start_thread (pthread_create.c:442)
-==246947==    by 0x499AA03: clone (clone.S:100)
-==246947==  Block was alloc'd at
-==246947==    at 0x4848899: malloc (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
-==246947==    by 0x486C395: list_create (list.c:37)
-==246947==    by 0x10B4A4: main (main.c:53)
-==246947== 
-==246947== 
-==246947== Process terminating with default action of signal 2 (SIGINT)
-==246947==    at 0x4906117: __futex_abstimed_wait_common64 (futex-internal.c:57)
-==246947==    by 0x4906117: __futex_abstimed_wait_common (futex-internal.c:87)
-==246947==    by 0x4906117: __futex_abstimed_wait_cancelable64 (futex-internal.c:139)
-==246947==    by 0x490B623: __pthread_clockjoin_ex (pthread_join_common.c:105)
-==246947==    by 0x10B71A: main (main.c:130)
-==246947== 
-==246947== HEAP SUMMARY:
-==246947==     in use at exit: 36,153 bytes in 191 blocks
-==246947==   total heap usage: 61,501 allocs, 61,313 frees, 2,181,530 bytes allocated
-==246947== 
-==246947== Thread 1:
-==246947== 272 bytes in 1 blocks are possibly lost in loss record 29 of 46
-==246947==    at 0x484DA83: calloc (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
-==246947==    by 0x40147D9: calloc (rtld-malloc.h:44)
-==246947==    by 0x40147D9: allocate_dtv (dl-tls.c:375)
-==246947==    by 0x40147D9: _dl_allocate_tls (dl-tls.c:634)
-==246947==    by 0x490A7B4: allocate_stack (allocatestack.c:430)
-==246947==    by 0x490A7B4: pthread_create@@GLIBC_2.34 (pthread_create.c:647)
-==246947==    by 0x10B613: main (main.c:103)
-==246947== 
-==246947== 272 bytes in 1 blocks are possibly lost in loss record 30 of 46
-==246947==    at 0x484DA83: calloc (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
-==246947==    by 0x40147D9: calloc (rtld-malloc.h:44)
-==246947==    by 0x40147D9: allocate_dtv (dl-tls.c:375)
-==246947==    by 0x40147D9: _dl_allocate_tls (dl-tls.c:634)
-==246947==    by 0x490A7B4: allocate_stack (allocatestack.c:430)
-==246947==    by 0x490A7B4: pthread_create@@GLIBC_2.34 (pthread_create.c:647)
-==246947==    by 0x10B692: main (main.c:118)
-==246947== 
-==246947== 272 bytes in 1 blocks are possibly lost in loss record 31 of 46
-==246947==    at 0x484DA83: calloc (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
-==246947==    by 0x40147D9: calloc (rtld-malloc.h:44)
-==246947==    by 0x40147D9: allocate_dtv (dl-tls.c:375)
-==246947==    by 0x40147D9: _dl_allocate_tls (dl-tls.c:634)
-==246947==    by 0x490A7B4: allocate_stack (allocatestack.c:430)
-==246947==    by 0x490A7B4: pthread_create@@GLIBC_2.34 (pthread_create.c:647)
-==246947==    by 0x10B6EE: main (main.c:123)
-==246947== 
-==246947== 544 bytes in 2 blocks are possibly lost in loss record 36 of 46
-==246947==    at 0x484DA83: calloc (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
-==246947==    by 0x40147D9: calloc (rtld-malloc.h:44)
-==246947==    by 0x40147D9: allocate_dtv (dl-tls.c:375)
-==246947==    by 0x40147D9: _dl_allocate_tls (dl-tls.c:634)
-==246947==    by 0x490A7B4: allocate_stack (allocatestack.c:430)
-==246947==    by 0x490A7B4: pthread_create@@GLIBC_2.34 (pthread_create.c:647)
-==246947==    by 0x10D8C0: cambiar_estado (gestion_procesos.c:115)
-==246947==    by 0x10CE81: syscall_dump_memory (manejo_syscalls.c:529)
-==246947==    by 0x10BFBA: atender_syscall (manejo_syscalls.c:75)
-==246947==    by 0x4909AC2: start_thread (pthread_create.c:442)
-==246947==    by 0x499AA03: clone (clone.S:100)
-==246947== 
-==246947== 816 bytes in 3 blocks are possibly lost in loss record 37 of 46
-==246947==    at 0x484DA83: calloc (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
-==246947==    by 0x40147D9: calloc (rtld-malloc.h:44)
-==246947==    by 0x40147D9: allocate_dtv (dl-tls.c:375)
-==246947==    by 0x40147D9: _dl_allocate_tls (dl-tls.c:634)
-==246947==    by 0x490A7B4: allocate_stack (allocatestack.c:430)
-==246947==    by 0x490A7B4: pthread_create@@GLIBC_2.34 (pthread_create.c:647)
-==246947==    by 0x10AAC8: esperar_inicio_planificacion (planificador_largo_plazo.c:47)
-==246947==    by 0x10AEAE: planificador_largo_plazo (planificador_largo_plazo.c:122)
-==246947==    by 0x4909AC2: start_thread (pthread_create.c:442)
-==246947==    by 0x499AA03: clone (clone.S:100)
-==246947== 
-==246947== 1,088 bytes in 4 blocks are possibly lost in loss record 40 of 46
-==246947==    at 0x484DA83: calloc (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
-==246947==    by 0x40147D9: calloc (rtld-malloc.h:44)
-==246947==    by 0x40147D9: allocate_dtv (dl-tls.c:375)
-==246947==    by 0x40147D9: _dl_allocate_tls (dl-tls.c:634)
-==246947==    by 0x490A7B4: allocate_stack (allocatestack.c:430)
-==246947==    by 0x490A7B4: pthread_create@@GLIBC_2.34 (pthread_create.c:647)
-==246947==    by 0x10B94B: crear_hilo_modulo_io (main.c:187)
-==246947==    by 0x4909AC2: start_thread (pthread_create.c:442)
-==246947==    by 0x499AA03: clone (clone.S:100)
-==246947== 
-==246947== 2,304 bytes in 1 blocks are possibly lost in loss record 43 of 46
-==246947==    at 0x4848899: malloc (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
-==246947==    by 0x4005D97: malloc (rtld-malloc.h:56)
-==246947==    by 0x4005D97: _dlfo_mappings_segment_allocate (dl-find_object.c:217)
-==246947==    by 0x4005D97: _dl_find_object_update_1 (dl-find_object.c:671)
-==246947==    by 0x4005D97: _dl_find_object_update (dl-find_object.c:804)
-==246947==    by 0x400ECCF: dl_open_worker_begin (dl-open.c:735)
-==246947==    by 0x49E9A97: _dl_catch_exception (dl-error-skeleton.c:208)
-==246947==    by 0x400DF99: dl_open_worker (dl-open.c:782)
-==246947==    by 0x49E9A97: _dl_catch_exception (dl-error-skeleton.c:208)
-==246947==    by 0x400E34D: _dl_open (dl-open.c:883)
-==246947==    by 0x49E9E00: do_dlopen (dl-libc.c:95)
-==246947==    by 0x49E9A97: _dl_catch_exception (dl-error-skeleton.c:208)
-==246947==    by 0x49E9B62: _dl_catch_error (dl-error-skeleton.c:227)
-==246947==    by 0x49E9F36: dlerror_run (dl-libc.c:45)
-==246947==    by 0x49E9F36: __libc_dlopen_mode (dl-libc.c:162)
-==246947==    by 0x499A610: __libc_unwind_link_get (unwind-link.c:50)
-==246947==    by 0x499A610: __libc_unwind_link_get (unwind-link.c:40)
-==246947== 
-==246947== 8,976 bytes in 33 blocks are possibly lost in loss record 45 of 46
-==246947==    at 0x484DA83: calloc (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
-==246947==    by 0x40147D9: calloc (rtld-malloc.h:44)
-==246947==    by 0x40147D9: allocate_dtv (dl-tls.c:375)
-==246947==    by 0x40147D9: _dl_allocate_tls (dl-tls.c:634)
-==246947==    by 0x490A7B4: allocate_stack (allocatestack.c:430)
-==246947==    by 0x490A7B4: pthread_create@@GLIBC_2.34 (pthread_create.c:647)
-==246947==    by 0x10D8C0: cambiar_estado (gestion_procesos.c:115)
-==246947==    by 0x10C861: manejar_solicitud_io (manejo_syscalls.c:304)
-==246947==    by 0x10BF9F: atender_syscall (manejo_syscalls.c:71)
-==246947==    by 0x4909AC2: start_thread (pthread_create.c:442)
-==246947==    by 0x499AA03: clone (clone.S:100)
-==246947== 
-==246947== 9,792 bytes in 36 blocks are possibly lost in loss record 46 of 46
-==246947==    at 0x484DA83: calloc (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
-==246947==    by 0x40147D9: calloc (rtld-malloc.h:44)
-==246947==    by 0x40147D9: allocate_dtv (dl-tls.c:375)
-==246947==    by 0x40147D9: _dl_allocate_tls (dl-tls.c:634)
-==246947==    by 0x490A7B4: allocate_stack (allocatestack.c:430)
-==246947==    by 0x490A7B4: pthread_create@@GLIBC_2.34 (pthread_create.c:647)
-==246947==    by 0x10E7C7: planificador_corto_plazo (planificador_corto_plazo.c:102)
-==246947==    by 0x4909AC2: start_thread (pthread_create.c:442)
-==246947==    by 0x499AA03: clone (clone.S:100)
-==246947== 
-==246947== LEAK SUMMARY:
-==246947==    definitely lost: 0 bytes in 0 blocks
-==246947==    indirectly lost: 0 bytes in 0 blocks
-==246947==      possibly lost: 24,336 bytes in 82 blocks
-==246947==    still reachable: 11,817 bytes in 109 blocks
-==246947==         suppressed: 0 bytes in 0 blocks
-==246947== Reachable blocks (those to which a pointer was found) are not shown.
-==246947== To see them, rerun with: --leak-check=full --show-leak-kinds=all
-==246947== 
-==246947== For lists of detected and suppressed errors, rerun with: -s
-==246947== ERROR SUMMARY: 766 errors from 18 contexts (suppressed: 0 from 0)
+==27235== Memcheck, a memory error detector
+==27235== Copyright (C) 2002-2017, and GNU GPL'd, by Julian Seward et al.
+==27235== Using Valgrind-3.18.1 and LibVEX; rerun with -h for copyright info
+==27235== Command: ./bin/kernel ESTABILIDAD_GENERAL 0 ./config/estabilidad_general.config
+==27235== Parent PID: 2331
+==27235== 
+==27235== Thread 11:
+==27235== Invalid read of size 4
+==27235==    at 0x10C373: buscar_en_lista (manejo_syscalls.c:191)
+==27235==    by 0x10C43D: buscar_pcb_por_pid (manejo_syscalls.c:207)
+==27235==    by 0x10C7C7: manejar_solicitud_io (manejo_syscalls.c:289)
+==27235==    by 0x10BF9F: atender_syscall (manejo_syscalls.c:71)
+==27235==    by 0x4909AC2: start_thread (pthread_create.c:442)
+==27235==    by 0x499AA03: clone (clone.S:100)
+==27235==  Address 0x4af55c0 is 0 bytes inside a block of size 136 free'd
+==27235==    at 0x484B27F: free (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
+==27235==    by 0x10BCBB: destruir_pcb (manejo_pcb.c:10)
+==27235==    by 0x10BEA5: atender_syscall (manejo_syscalls.c:50)
+==27235==    by 0x4909AC2: start_thread (pthread_create.c:442)
+==27235==    by 0x499AA03: clone (clone.S:100)
+==27235==  Block was alloc'd at
+==27235==    at 0x4848899: malloc (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
+==27235==    by 0x10D402: crear_pcb (gestion_procesos.c:19)
+==27235==    by 0x10BD1D: atender_syscall (manejo_syscalls.c:16)
+==27235==    by 0x4909AC2: start_thread (pthread_create.c:442)
+==27235==    by 0x499AA03: clone (clone.S:100)
+==27235== 
+==27235== Thread 25:
+==27235== Invalid read of size 4
+==27235==    at 0x10C373: buscar_en_lista (manejo_syscalls.c:191)
+==27235==    by 0x10C43D: buscar_pcb_por_pid (manejo_syscalls.c:207)
+==27235==    by 0x10B220: mediano_plazo (planificador_largo_plazo.c:206)
+==27235==    by 0x4909AC2: start_thread (pthread_create.c:442)
+==27235==    by 0x499AA03: clone (clone.S:100)
+==27235==  Address 0x4af55c0 is 0 bytes inside a block of size 136 free'd
+==27235==    at 0x484B27F: free (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
+==27235==    by 0x10BCBB: destruir_pcb (manejo_pcb.c:10)
+==27235==    by 0x10BEA5: atender_syscall (manejo_syscalls.c:50)
+==27235==    by 0x4909AC2: start_thread (pthread_create.c:442)
+==27235==    by 0x499AA03: clone (clone.S:100)
+==27235==  Block was alloc'd at
+==27235==    at 0x4848899: malloc (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
+==27235==    by 0x10D402: crear_pcb (gestion_procesos.c:19)
+==27235==    by 0x10BD1D: atender_syscall (manejo_syscalls.c:16)
+==27235==    by 0x4909AC2: start_thread (pthread_create.c:442)
+==27235==    by 0x499AA03: clone (clone.S:100)
+==27235== 
+==27235== Thread 12:
+==27235== Invalid read of size 4
+==27235==    at 0x10C373: buscar_en_lista (manejo_syscalls.c:191)
+==27235==    by 0x10C43D: buscar_pcb_por_pid (manejo_syscalls.c:207)
+==27235==    by 0x10BD42: atender_syscall (manejo_syscalls.c:28)
+==27235==    by 0x4909AC2: start_thread (pthread_create.c:442)
+==27235==    by 0x499AA03: clone (clone.S:100)
+==27235==  Address 0x4af55c0 is 0 bytes inside a block of size 136 free'd
+==27235==    at 0x484B27F: free (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
+==27235==    by 0x10BCBB: destruir_pcb (manejo_pcb.c:10)
+==27235==    by 0x10BEA5: atender_syscall (manejo_syscalls.c:50)
+==27235==    by 0x4909AC2: start_thread (pthread_create.c:442)
+==27235==    by 0x499AA03: clone (clone.S:100)
+==27235==  Block was alloc'd at
+==27235==    at 0x4848899: malloc (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
+==27235==    by 0x10D402: crear_pcb (gestion_procesos.c:19)
+==27235==    by 0x10BD1D: atender_syscall (manejo_syscalls.c:16)
+==27235==    by 0x4909AC2: start_thread (pthread_create.c:442)
+==27235==    by 0x499AA03: clone (clone.S:100)
+==27235== 
+==27235== Thread 5:
+==27235== Invalid read of size 4
+==27235==    at 0x10C373: buscar_en_lista (manejo_syscalls.c:191)
+==27235==    by 0x10C43D: buscar_pcb_por_pid (manejo_syscalls.c:207)
+==27235==    by 0x10D293: manejo_io (manejo_syscalls.c:630)
+==27235==    by 0x4909AC2: start_thread (pthread_create.c:442)
+==27235==    by 0x499AA03: clone (clone.S:100)
+==27235==  Address 0x4af55c0 is 0 bytes inside a block of size 136 free'd
+==27235==    at 0x484B27F: free (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
+==27235==    by 0x10BCBB: destruir_pcb (manejo_pcb.c:10)
+==27235==    by 0x10BEA5: atender_syscall (manejo_syscalls.c:50)
+==27235==    by 0x4909AC2: start_thread (pthread_create.c:442)
+==27235==    by 0x499AA03: clone (clone.S:100)
+==27235==  Block was alloc'd at
+==27235==    at 0x4848899: malloc (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
+==27235==    by 0x10D402: crear_pcb (gestion_procesos.c:19)
+==27235==    by 0x10BD1D: atender_syscall (manejo_syscalls.c:16)
+==27235==    by 0x4909AC2: start_thread (pthread_create.c:442)
+==27235==    by 0x499AA03: clone (clone.S:100)
+==27235== 
+==27235== Thread 11:
+==27235== Invalid read of size 4
+==27235==    at 0x10C373: buscar_en_lista (manejo_syscalls.c:191)
+==27235==    by 0x10C43D: buscar_pcb_por_pid (manejo_syscalls.c:207)
+==27235==    by 0x10BFC9: atender_syscall (manejo_syscalls.c:79)
+==27235==    by 0x4909AC2: start_thread (pthread_create.c:442)
+==27235==    by 0x499AA03: clone (clone.S:100)
+==27235==  Address 0x4af55c0 is 0 bytes inside a block of size 136 free'd
+==27235==    at 0x484B27F: free (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
+==27235==    by 0x10BCBB: destruir_pcb (manejo_pcb.c:10)
+==27235==    by 0x10BEA5: atender_syscall (manejo_syscalls.c:50)
+==27235==    by 0x4909AC2: start_thread (pthread_create.c:442)
+==27235==    by 0x499AA03: clone (clone.S:100)
+==27235==  Block was alloc'd at
+==27235==    at 0x4848899: malloc (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
+==27235==    by 0x10D402: crear_pcb (gestion_procesos.c:19)
+==27235==    by 0x10BD1D: atender_syscall (manejo_syscalls.c:16)
+==27235==    by 0x4909AC2: start_thread (pthread_create.c:442)
+==27235==    by 0x499AA03: clone (clone.S:100)
+==27235== 
+==27235== Invalid read of size 4
+==27235==    at 0x10C373: buscar_en_lista (manejo_syscalls.c:191)
+==27235==    by 0x10C43D: buscar_pcb_por_pid (manejo_syscalls.c:207)
+==27235==    by 0x10CE62: syscall_dump_memory (manejo_syscalls.c:527)
+==27235==    by 0x10BFBA: atender_syscall (manejo_syscalls.c:75)
+==27235==    by 0x4909AC2: start_thread (pthread_create.c:442)
+==27235==    by 0x499AA03: clone (clone.S:100)
+==27235==  Address 0x4af55c0 is 0 bytes inside a block of size 136 free'd
+==27235==    at 0x484B27F: free (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
+==27235==    by 0x10BCBB: destruir_pcb (manejo_pcb.c:10)
+==27235==    by 0x10BEA5: atender_syscall (manejo_syscalls.c:50)
+==27235==    by 0x4909AC2: start_thread (pthread_create.c:442)
+==27235==    by 0x499AA03: clone (clone.S:100)
+==27235==  Block was alloc'd at
+==27235==    at 0x4848899: malloc (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
+==27235==    by 0x10D402: crear_pcb (gestion_procesos.c:19)
+==27235==    by 0x10BD1D: atender_syscall (manejo_syscalls.c:16)
+==27235==    by 0x4909AC2: start_thread (pthread_create.c:442)
+==27235==    by 0x499AA03: clone (clone.S:100)
+==27235== 
+==27235== Thread 8:
+==27235== Invalid free() / delete / delete[] / realloc()
+==27235==    at 0x484B27F: free (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
+==27235==    by 0x10D3E2: destruir_io_request (manejo_syscalls.c:660)
+==27235==    by 0x10D246: manejo_io (manejo_syscalls.c:604)
+==27235==    by 0x4909AC2: start_thread (pthread_create.c:442)
+==27235==    by 0x499AA03: clone (clone.S:100)
+==27235==  Address 0x4c45fd0 is 0 bytes inside a block of size 32 free'd
+==27235==    at 0x484B27F: free (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
+==27235==    by 0x10D3E2: destruir_io_request (manejo_syscalls.c:660)
+==27235==    by 0x10D15C: manejo_io (manejo_syscalls.c:588)
+==27235==    by 0x4909AC2: start_thread (pthread_create.c:442)
+==27235==    by 0x499AA03: clone (clone.S:100)
+==27235==  Block was alloc'd at
+==27235==    at 0x4848899: malloc (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
+==27235==    by 0x10CA0E: io_encolar_proceso (manejo_syscalls.c:350)
+==27235==    by 0x10C886: manejar_solicitud_io (manejo_syscalls.c:310)
+==27235==    by 0x10BF9F: atender_syscall (manejo_syscalls.c:71)
+==27235==    by 0x4909AC2: start_thread (pthread_create.c:442)
+==27235==    by 0x499AA03: clone (clone.S:100)
+==27235== 
+==27235== Thread 7:
+==27235== Invalid read of size 4
+==27235==    at 0x10C373: buscar_en_lista (manejo_syscalls.c:191)
+==27235==    by 0x10C43D: buscar_pcb_por_pid (manejo_syscalls.c:207)
+==27235==    by 0x10C528: finalizar_proceso_por_io (manejo_syscalls.c:218)
+==27235==    by 0x10D14B: manejo_io (manejo_syscalls.c:587)
+==27235==    by 0x4909AC2: start_thread (pthread_create.c:442)
+==27235==    by 0x499AA03: clone (clone.S:100)
+==27235==  Address 0x4af55c0 is 0 bytes inside a block of size 136 free'd
+==27235==    at 0x484B27F: free (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
+==27235==    by 0x10BCBB: destruir_pcb (manejo_pcb.c:10)
+==27235==    by 0x10BEA5: atender_syscall (manejo_syscalls.c:50)
+==27235==    by 0x4909AC2: start_thread (pthread_create.c:442)
+==27235==    by 0x499AA03: clone (clone.S:100)
+==27235==  Block was alloc'd at
+==27235==    at 0x4848899: malloc (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
+==27235==    by 0x10D402: crear_pcb (gestion_procesos.c:19)
+==27235==    by 0x10BD1D: atender_syscall (manejo_syscalls.c:16)
+==27235==    by 0x4909AC2: start_thread (pthread_create.c:442)
+==27235==    by 0x499AA03: clone (clone.S:100)
+==27235== 
+==27235== Thread 5:
+==27235== Invalid read of size 4
+==27235==    at 0x10C373: buscar_en_lista (manejo_syscalls.c:191)
+==27235==    by 0x10C43D: buscar_pcb_por_pid (manejo_syscalls.c:207)
+==27235==    by 0x10C528: finalizar_proceso_por_io (manejo_syscalls.c:218)
+==27235==    by 0x10D1DD: manejo_io (manejo_syscalls.c:596)
+==27235==    by 0x4909AC2: start_thread (pthread_create.c:442)
+==27235==    by 0x499AA03: clone (clone.S:100)
+==27235==  Address 0x4af55c0 is 0 bytes inside a block of size 136 free'd
+==27235==    at 0x484B27F: free (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
+==27235==    by 0x10BCBB: destruir_pcb (manejo_pcb.c:10)
+==27235==    by 0x10BEA5: atender_syscall (manejo_syscalls.c:50)
+==27235==    by 0x4909AC2: start_thread (pthread_create.c:442)
+==27235==    by 0x499AA03: clone (clone.S:100)
+==27235==  Block was alloc'd at
+==27235==    at 0x4848899: malloc (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
+==27235==    by 0x10D402: crear_pcb (gestion_procesos.c:19)
+==27235==    by 0x10BD1D: atender_syscall (manejo_syscalls.c:16)
+==27235==    by 0x4909AC2: start_thread (pthread_create.c:442)
+==27235==    by 0x499AA03: clone (clone.S:100)
+==27235== 
+==27235== Invalid read of size 4
+==27235==    at 0x486CA7F: list_size (list.c:159)
+==27235==    by 0x10D231: manejo_io (manejo_syscalls.c:603)
+==27235==    by 0x4909AC2: start_thread (pthread_create.c:442)
+==27235==    by 0x499AA03: clone (clone.S:100)
+==27235==  Address 0x4aa62b8 is 8 bytes inside a block of size 16 free'd
+==27235==    at 0x484B27F: free (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
+==27235==    by 0x486CB73: list_destroy (list.c:180)
+==27235==    by 0x10D222: manejo_io (manejo_syscalls.c:600)
+==27235==    by 0x4909AC2: start_thread (pthread_create.c:442)
+==27235==    by 0x499AA03: clone (clone.S:100)
+==27235==  Block was alloc'd at
+==27235==    at 0x4848899: malloc (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
+==27235==    by 0x486C395: list_create (list.c:37)
+==27235==    by 0x10B4A4: main (main.c:53)
+==27235== 
+==27235== 
+==27235== Process terminating with default action of signal 2 (SIGINT)
+==27235==    at 0x4906117: __futex_abstimed_wait_common64 (futex-internal.c:57)
+==27235==    by 0x4906117: __futex_abstimed_wait_common (futex-internal.c:87)
+==27235==    by 0x4906117: __futex_abstimed_wait_cancelable64 (futex-internal.c:139)
+==27235==    by 0x490B623: __pthread_clockjoin_ex (pthread_join_common.c:105)
+==27235==    by 0x10B71A: main (main.c:130)
+==27235== 
+==27235== HEAP SUMMARY:
+==27235==     in use at exit: 35,497 bytes in 182 blocks
+==27235==   total heap usage: 55,632 allocs, 55,453 frees, 1,947,288 bytes allocated
+==27235== 
+==27235== Thread 1:
+==27235== 272 bytes in 1 blocks are possibly lost in loss record 29 of 46
+==27235==    at 0x484DA83: calloc (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
+==27235==    by 0x40147D9: calloc (rtld-malloc.h:44)
+==27235==    by 0x40147D9: allocate_dtv (dl-tls.c:375)
+==27235==    by 0x40147D9: _dl_allocate_tls (dl-tls.c:634)
+==27235==    by 0x490A7B4: allocate_stack (allocatestack.c:430)
+==27235==    by 0x490A7B4: pthread_create@@GLIBC_2.34 (pthread_create.c:647)
+==27235==    by 0x10B613: main (main.c:103)
+==27235== 
+==27235== 272 bytes in 1 blocks are possibly lost in loss record 30 of 46
+==27235==    at 0x484DA83: calloc (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
+==27235==    by 0x40147D9: calloc (rtld-malloc.h:44)
+==27235==    by 0x40147D9: allocate_dtv (dl-tls.c:375)
+==27235==    by 0x40147D9: _dl_allocate_tls (dl-tls.c:634)
+==27235==    by 0x490A7B4: allocate_stack (allocatestack.c:430)
+==27235==    by 0x490A7B4: pthread_create@@GLIBC_2.34 (pthread_create.c:647)
+==27235==    by 0x10B692: main (main.c:118)
+==27235== 
+==27235== 272 bytes in 1 blocks are possibly lost in loss record 31 of 46
+==27235==    at 0x484DA83: calloc (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
+==27235==    by 0x40147D9: calloc (rtld-malloc.h:44)
+==27235==    by 0x40147D9: allocate_dtv (dl-tls.c:375)
+==27235==    by 0x40147D9: _dl_allocate_tls (dl-tls.c:634)
+==27235==    by 0x490A7B4: allocate_stack (allocatestack.c:430)
+==27235==    by 0x490A7B4: pthread_create@@GLIBC_2.34 (pthread_create.c:647)
+==27235==    by 0x10B6EE: main (main.c:123)
+==27235== 
+==27235== 544 bytes in 2 blocks are possibly lost in loss record 36 of 46
+==27235==    at 0x484DA83: calloc (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
+==27235==    by 0x40147D9: calloc (rtld-malloc.h:44)
+==27235==    by 0x40147D9: allocate_dtv (dl-tls.c:375)
+==27235==    by 0x40147D9: _dl_allocate_tls (dl-tls.c:634)
+==27235==    by 0x490A7B4: allocate_stack (allocatestack.c:430)
+==27235==    by 0x490A7B4: pthread_create@@GLIBC_2.34 (pthread_create.c:647)
+==27235==    by 0x10AAC8: esperar_inicio_planificacion (planificador_largo_plazo.c:47)
+==27235==    by 0x10AEAE: planificador_largo_plazo (planificador_largo_plazo.c:122)
+==27235==    by 0x4909AC2: start_thread (pthread_create.c:442)
+==27235==    by 0x499AA03: clone (clone.S:100)
+==27235== 
+==27235== 544 bytes in 2 blocks are possibly lost in loss record 37 of 46
+==27235==    at 0x484DA83: calloc (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
+==27235==    by 0x40147D9: calloc (rtld-malloc.h:44)
+==27235==    by 0x40147D9: allocate_dtv (dl-tls.c:375)
+==27235==    by 0x40147D9: _dl_allocate_tls (dl-tls.c:634)
+==27235==    by 0x490A7B4: allocate_stack (allocatestack.c:430)
+==27235==    by 0x490A7B4: pthread_create@@GLIBC_2.34 (pthread_create.c:647)
+==27235==    by 0x10D8C0: cambiar_estado (gestion_procesos.c:115)
+==27235==    by 0x10CE81: syscall_dump_memory (manejo_syscalls.c:529)
+==27235==    by 0x10BFBA: atender_syscall (manejo_syscalls.c:75)
+==27235==    by 0x4909AC2: start_thread (pthread_create.c:442)
+==27235==    by 0x499AA03: clone (clone.S:100)
+==27235== 
+==27235== 1,088 bytes in 4 blocks are possibly lost in loss record 40 of 46
+==27235==    at 0x484DA83: calloc (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
+==27235==    by 0x40147D9: calloc (rtld-malloc.h:44)
+==27235==    by 0x40147D9: allocate_dtv (dl-tls.c:375)
+==27235==    by 0x40147D9: _dl_allocate_tls (dl-tls.c:634)
+==27235==    by 0x490A7B4: allocate_stack (allocatestack.c:430)
+==27235==    by 0x490A7B4: pthread_create@@GLIBC_2.34 (pthread_create.c:647)
+==27235==    by 0x10B94B: crear_hilo_modulo_io (main.c:187)
+==27235==    by 0x4909AC2: start_thread (pthread_create.c:442)
+==27235==    by 0x499AA03: clone (clone.S:100)
+==27235== 
+==27235== 8,976 bytes in 33 blocks are possibly lost in loss record 45 of 46
+==27235==    at 0x484DA83: calloc (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
+==27235==    by 0x40147D9: calloc (rtld-malloc.h:44)
+==27235==    by 0x40147D9: allocate_dtv (dl-tls.c:375)
+==27235==    by 0x40147D9: _dl_allocate_tls (dl-tls.c:634)
+==27235==    by 0x490A7B4: allocate_stack (allocatestack.c:430)
+==27235==    by 0x490A7B4: pthread_create@@GLIBC_2.34 (pthread_create.c:647)
+==27235==    by 0x10D8C0: cambiar_estado (gestion_procesos.c:115)
+==27235==    by 0x10C861: manejar_solicitud_io (manejo_syscalls.c:304)
+==27235==    by 0x10BF9F: atender_syscall (manejo_syscalls.c:71)
+==27235==    by 0x4909AC2: start_thread (pthread_create.c:442)
+==27235==    by 0x499AA03: clone (clone.S:100)
+==27235== 
+==27235== 9,520 bytes in 35 blocks are possibly lost in loss record 46 of 46
+==27235==    at 0x484DA83: calloc (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
+==27235==    by 0x40147D9: calloc (rtld-malloc.h:44)
+==27235==    by 0x40147D9: allocate_dtv (dl-tls.c:375)
+==27235==    by 0x40147D9: _dl_allocate_tls (dl-tls.c:634)
+==27235==    by 0x490A7B4: allocate_stack (allocatestack.c:430)
+==27235==    by 0x490A7B4: pthread_create@@GLIBC_2.34 (pthread_create.c:647)
+==27235==    by 0x10E7C7: planificador_corto_plazo (planificador_corto_plazo.c:102)
+==27235==    by 0x4909AC2: start_thread (pthread_create.c:442)
+==27235==    by 0x499AA03: clone (clone.S:100)
+==27235== 
+==27235== LEAK SUMMARY:
+==27235==    definitely lost: 0 bytes in 0 blocks
+==27235==    indirectly lost: 0 bytes in 0 blocks
+==27235==      possibly lost: 21,488 bytes in 79 blocks
+==27235==    still reachable: 14,009 bytes in 103 blocks
+==27235==         suppressed: 0 bytes in 0 blocks
+==27235== Reachable blocks (those to which a pointer was found) are not shown.
+==27235== To see them, rerun with: --leak-check=full --show-leak-kinds=all
+==27235== 
+==27235== For lists of detected and suppressed errors, rerun with: -s
+==27235== ERROR SUMMARY: 679 errors from 18 contexts (suppressed: 0 from 0)

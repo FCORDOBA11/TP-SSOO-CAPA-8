@@ -36,11 +36,8 @@ int main(int argc, char* argv[]){
     config_destroy(cpu_config->config_mem);
     config_destroy(cpu_config->configuracion);
     //if(cpu_config->reemplazo_cache) free(cpu_config->reemplazo_cache);
-    if(cpu_config->log_level) free(cpu_config->log_level);
+    //if(cpu_config->log_level) free(cpu_config->log_level);
     if(cpu_config) free(cpu_config);
-    //if(identificador_cpu) free(identificador_cpu);
-    if(path_config) free(path_config);
-    if(path_config_memoria) free(path_config_memoria);
     log_destroy(cpu_log);
 
     return 0;
