@@ -53,6 +53,7 @@ void* planificador_corto_plazo(void* args) {
 
         //Enviar PCB a la CPU 
         pthread_mutex_lock(&mutex_lista_cpus);
+        log_warning(kernel_log, "-------------------------------CPU AGARRA %d", list_size(lista_cpus));
         cpu_t* cpu = list_get(lista_cpus,cpu_ident->id_cpu-1);
         pthread_mutex_unlock(&mutex_lista_cpus);
 

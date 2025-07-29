@@ -215,7 +215,6 @@ int id=1;
     int socket_serv_disp = iniciar_servidor(kernel_log, PUERTO_ESCUCHA_DISPATCH);
     int socket_interrupt_server = iniciar_servidor(kernel_log, PUERTO_ESCUCHA_INTERRUPT);
     while(1){
-
         int socket_dispatch = esperar_cliente(kernel_log, socket_serv_disp);
         cpu_t* cpu_a_cargar =malloc(sizeof(cpu_t));
         cpu_a_cargar->sock_disp = socket_dispatch;
