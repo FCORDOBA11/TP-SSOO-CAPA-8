@@ -26,7 +26,7 @@ void* atender_syscall(t_syscall* syscall) {
         case EXIT_SYS:
             //pthread_mutex_lock(&mutex_cola_exit);
             pcb =buscar_pcb_por_pid(syscall->pid);
-            pcb->pc = syscall->pc;
+            //pcb->pc = syscall->pc;
             cambiar_estado(pcb, EXIT);
             
             //pthread_mutex_unlock(&mutex_cola_exit);
@@ -227,7 +227,8 @@ void finalizar_proceso_por_io(int pid) {
     sem_post(&sem_corto_plazo); // Despertar al planificador de corto plazo
     remover_pcb_de_colas(pcb);
     // Avisar a Memoria (conexión efímera)
-    finalizar_proceso(pid);
+    int resp_fin = finalizar_proceso(pid);
+    log_warning(kernel_log, "PID (%d) FINALIZO PROCESOS RESPUESTA %d", pid, resp_fin);
 
     // Realizar limpieza de recursos asociados al proceso
     //liberar_recursos_proceso(pcb);
@@ -584,6 +585,7 @@ void* manejo_io(int socket_io){
         t_paquete* paquete_recibido = recibir_paquete_generico(socket_io);
         if (!paquete_recibido){
             finalizar_proceso_por_io(req->pcb->pid);
+            destruir_io_request(req);
             dispositivo_io_t* dispositivo_io = buscar_dispositivo_por_socket(socket_io);
             pthread_mutex_lock(&mutex_dispositivos_io);
             list_remove_element(dispositivos_io , dispositivo_io);
@@ -631,15 +633,13 @@ void* manejo_io(int socket_io){
             cambiar_estado(pcb, READY);
             //sem_post(&sem_corto_plazo); // Despertar al planificador de corto plazo
             log_info(kernel_log, "## (%d) finalizó IO y pasa a READY", pcb->pid);
-            log_info(kernel_log, " (%d) Proceso desbloqueado por IO en %s", pid, req->dispositivo);
+            //log_info(kernel_log, " (%d) Proceso desbloqueado por IO en %s", pid, req->dispositivo);
             destruir_io_request(req);
-
             }else if (pcb->estado==SUSP_BLOKED){
                 cambiar_estado(pcb, SUSP_READY);
                 sem_post(&sem_largo_plazo);
-                log_info(kernel_log, " (%d) Proceso desbloqueado por IO en %s", pid, req->dispositivo);
+               // log_info(kernel_log, " (%d) Proceso desbloqueado por IO en %s", pid, req->dispositivo);
                 destruir_io_request(req);
-
 
             }
 
@@ -657,5 +657,5 @@ void destruir_dispositivo_io(dispositivo_io_t* disp) {
 }
 
 void destruir_io_request(t_io_request* req) {
-    free(req);
+    if(req) free(req);
 }

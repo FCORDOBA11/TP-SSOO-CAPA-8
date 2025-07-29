@@ -154,7 +154,7 @@ void* crear_hilo_modulo_io(void* arg){
         //if (socket_modulo == 0 )sleep(100);
         /*int socket_dispatch_server = iniciar_servidor(args->logger, args->puerto);
         int socket_dispatch_cliente = esperar_cliente(args->logger, socket_dispatch_server);*/
-    t_paquete* paquete = recibir_paquete(cocket_psota);
+    t_paquete* paquete = recibir_paquete_generico(cocket_psota);
     
     
     // === NUEVA LÓGICA IO V2 ===
@@ -169,6 +169,7 @@ void* crear_hilo_modulo_io(void* arg){
     memcpy(dispositivo_io->nombre, paquete->buffer->stream + offset, size_nombre);
     offset += size_nombre;
     dispositivo_io->nombre[size_nombre - 1] = '\0';
+    eliminar_paquete(paquete);
         
     //log_info(kernel_log,"se cargo %d discpositivo %s y  %d",size_nombre,dispositivo_io->nombre,dispositivo_io->socket_io);
         

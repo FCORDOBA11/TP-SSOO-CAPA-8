@@ -62,10 +62,17 @@ void cambiar_estado(pcb_t* pcb, estado_proceso nuevo_estado) {
             pcb->pid,
             estado_proceso_a_string(pcb->estado),
             estado_proceso_a_string(nuevo_estado));
+
+     if(nuevo_estado == pcb->estado) {
+        return;
+     }
     pcb->estado = nuevo_estado;
     pcb->me[nuevo_estado]++;
     temporal_stop(pcb->mt[pcb->estado]);
     temporal_resume(pcb->mt[nuevo_estado]);
+    // if(nuevo_estado == pcb->estado) {
+    //     return;
+    // }
     /*if(!buscar_en_listas(pcb)){
         log_info(kernel_log, "no esta en nungun lado %d",);
     } */

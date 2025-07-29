@@ -1,0 +1,129 @@
+==226081== Memcheck, a memory error detector
+==226081== Copyright (C) 2002-2017, and GNU GPL'd, by Julian Seward et al.
+==226081== Using Valgrind-3.18.1 and LibVEX; rerun with -h for copyright info
+==226081== Command: ./bin/cpu 2 ./config/estabilidad_general_2.config ../memoria/config/estabilidad_general.config
+==226081== Parent PID: 200597
+==226081== 
+==226081== Thread 2:
+==226081== Conditional jump or move depends on uninitialised value(s)
+==226081==    at 0x484ED88: __strlen_sse2 (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
+==226081==    by 0x49D2D30: __vfprintf_internal (vfprintf-internal.c:1517)
+==226081==    by 0x49E4499: __vsnprintf_internal (vsnprintf.c:114)
+==226081==    by 0x486F6BF: _string_append_with_format_list (string.c:305)
+==226081==    by 0x486EB04: string_from_vformat (string.c:74)
+==226081==    by 0x486E70D: _log_write_in_level (log.c:145)
+==226081==    by 0x486E456: log_info (log.c:102)
+==226081==    by 0x10C65C: ejecutar_read (cpu.c:604)
+==226081==    by 0x10B1C7: ejecutar_instruccion (cpu.c:223)
+==226081==    by 0x10AE93: conectar_kernel_dispatch (cpu.c:130)
+==226081==    by 0x49F0AC2: start_thread (pthread_create.c:442)
+==226081==    by 0x4A81A03: clone (clone.S:100)
+==226081==  Uninitialised value was created by a heap allocation
+==226081==    at 0x4848899: malloc (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
+==226081==    by 0x10C5F1: ejecutar_read (cpu.c:601)
+==226081==    by 0x10B1C7: ejecutar_instruccion (cpu.c:223)
+==226081==    by 0x10AE93: conectar_kernel_dispatch (cpu.c:130)
+==226081==    by 0x49F0AC2: start_thread (pthread_create.c:442)
+==226081==    by 0x4A81A03: clone (clone.S:100)
+==226081== 
+==226081== Conditional jump or move depends on uninitialised value(s)
+==226081==    at 0x484ED88: __strlen_sse2 (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
+==226081==    by 0x49D2D30: __vfprintf_internal (vfprintf-internal.c:1517)
+==226081==    by 0x49E4499: __vsnprintf_internal (vsnprintf.c:114)
+==226081==    by 0x486F70E: _string_append_with_format_list (string.c:310)
+==226081==    by 0x486EB04: string_from_vformat (string.c:74)
+==226081==    by 0x486E70D: _log_write_in_level (log.c:145)
+==226081==    by 0x486E456: log_info (log.c:102)
+==226081==    by 0x10C65C: ejecutar_read (cpu.c:604)
+==226081==    by 0x10B1C7: ejecutar_instruccion (cpu.c:223)
+==226081==    by 0x10AE93: conectar_kernel_dispatch (cpu.c:130)
+==226081==    by 0x49F0AC2: start_thread (pthread_create.c:442)
+==226081==    by 0x4A81A03: clone (clone.S:100)
+==226081==  Uninitialised value was created by a heap allocation
+==226081==    at 0x4848899: malloc (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
+==226081==    by 0x10C5F1: ejecutar_read (cpu.c:601)
+==226081==    by 0x10B1C7: ejecutar_instruccion (cpu.c:223)
+==226081==    by 0x10AE93: conectar_kernel_dispatch (cpu.c:130)
+==226081==    by 0x49F0AC2: start_thread (pthread_create.c:442)
+==226081==    by 0x4A81A03: clone (clone.S:100)
+==226081== 
+==226081== Invalid read of size 8
+==226081==    at 0x484FEC7: memcpy@GLIBC_2.2.5 (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
+==226081==    by 0x10E2E4: actualizar_cache (cpu.c:1154)
+==226081==    by 0x10C6B6: ejecutar_read (cpu.c:608)
+==226081==    by 0x10B1C7: ejecutar_instruccion (cpu.c:223)
+==226081==    by 0x10AE93: conectar_kernel_dispatch (cpu.c:130)
+==226081==    by 0x49F0AC2: start_thread (pthread_create.c:442)
+==226081==    by 0x4A81A03: clone (clone.S:100)
+==226081==  Address 0x4bff8c0 is 3 bytes after a block of size 13 alloc'd
+==226081==    at 0x4848899: malloc (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
+==226081==    by 0x10C5F1: ejecutar_read (cpu.c:601)
+==226081==    by 0x10B1C7: ejecutar_instruccion (cpu.c:223)
+==226081==    by 0x10AE93: conectar_kernel_dispatch (cpu.c:130)
+==226081==    by 0x49F0AC2: start_thread (pthread_create.c:442)
+==226081==    by 0x4A81A03: clone (clone.S:100)
+==226081== 
+==226081== Invalid read of size 8
+==226081==    at 0x484FECF: memcpy@GLIBC_2.2.5 (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
+==226081==    by 0x10E2E4: actualizar_cache (cpu.c:1154)
+==226081==    by 0x10C6B6: ejecutar_read (cpu.c:608)
+==226081==    by 0x10B1C7: ejecutar_instruccion (cpu.c:223)
+==226081==    by 0x10AE93: conectar_kernel_dispatch (cpu.c:130)
+==226081==    by 0x49F0AC2: start_thread (pthread_create.c:442)
+==226081==    by 0x4A81A03: clone (clone.S:100)
+==226081==  Address 0x4bff8c8 is 11 bytes after a block of size 13 alloc'd
+==226081==    at 0x4848899: malloc (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
+==226081==    by 0x10C5F1: ejecutar_read (cpu.c:601)
+==226081==    by 0x10B1C7: ejecutar_instruccion (cpu.c:223)
+==226081==    by 0x10AE93: conectar_kernel_dispatch (cpu.c:130)
+==226081==    by 0x49F0AC2: start_thread (pthread_create.c:442)
+==226081==    by 0x4A81A03: clone (clone.S:100)
+==226081== 
+==226081== Invalid read of size 8
+==226081==    at 0x484FEBF: memcpy@GLIBC_2.2.5 (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
+==226081==    by 0x10E2E4: actualizar_cache (cpu.c:1154)
+==226081==    by 0x10C6B6: ejecutar_read (cpu.c:608)
+==226081==    by 0x10B1C7: ejecutar_instruccion (cpu.c:223)
+==226081==    by 0x10AE93: conectar_kernel_dispatch (cpu.c:130)
+==226081==    by 0x49F0AC2: start_thread (pthread_create.c:442)
+==226081==    by 0x4A81A03: clone (clone.S:100)
+==226081==  Address 0x4c0f378 is 0 bytes after a block of size 8 alloc'd
+==226081==    at 0x4848899: malloc (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
+==226081==    by 0x10C5F1: ejecutar_read (cpu.c:601)
+==226081==    by 0x10B1C7: ejecutar_instruccion (cpu.c:223)
+==226081==    by 0x10AE93: conectar_kernel_dispatch (cpu.c:130)
+==226081==    by 0x49F0AC2: start_thread (pthread_create.c:442)
+==226081==    by 0x4A81A03: clone (clone.S:100)
+==226081== 
+==226081== 
+==226081== HEAP SUMMARY:
+==226081==     in use at exit: 12,392 bytes in 513 blocks
+==226081==   total heap usage: 18,368 allocs, 17,855 frees, 567,721 bytes allocated
+==226081== 
+==226081== Thread 1:
+==226081== 104 bytes in 1 blocks are definitely lost in loss record 1 of 3
+==226081==    at 0x4848899: malloc (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
+==226081==    by 0x10AA54: inicializar_cpu_config (cpu.c:45)
+==226081==    by 0x10A81F: main (main.c:19)
+==226081== 
+==226081== 6,144 bytes in 256 blocks are definitely lost in loss record 2 of 3
+==226081==    at 0x4848899: malloc (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
+==226081==    by 0x10DB99: inicializar_tlb (cpu.c:987)
+==226081==    by 0x10A831: main (main.c:20)
+==226081== 
+==226081== 6,144 bytes in 256 blocks are definitely lost in loss record 3 of 3
+==226081==    at 0x4848899: malloc (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
+==226081==    by 0x10DF21: limpiar_tlb (cpu.c:1075)
+==226081==    by 0x10AF1D: conectar_kernel_dispatch (cpu.c:141)
+==226081==    by 0x49F0AC2: start_thread (pthread_create.c:442)
+==226081==    by 0x4A81A03: clone (clone.S:100)
+==226081== 
+==226081== LEAK SUMMARY:
+==226081==    definitely lost: 12,392 bytes in 513 blocks
+==226081==    indirectly lost: 0 bytes in 0 blocks
+==226081==      possibly lost: 0 bytes in 0 blocks
+==226081==    still reachable: 0 bytes in 0 blocks
+==226081==         suppressed: 0 bytes in 0 blocks
+==226081== 
+==226081== For lists of detected and suppressed errors, rerun with: -s
+==226081== ERROR SUMMARY: 53 errors from 8 contexts (suppressed: 0 from 0)
