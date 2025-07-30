@@ -217,7 +217,7 @@ void* conectarconmemoria(void* arg){
 }
 
 void* crear_conexiones_cpu(void*){
-int id=0;
+int id=1;
     int socket_serv_disp = iniciar_servidor(kernel_log, PUERTO_ESCUCHA_DISPATCH);
     int socket_interrupt_server = iniciar_servidor(kernel_log, PUERTO_ESCUCHA_INTERRUPT);
     while(1){
