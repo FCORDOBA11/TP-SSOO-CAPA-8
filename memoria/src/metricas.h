@@ -2,6 +2,8 @@
 #define METRICAS_H
 
 #include <commons/log.h>
+#include <pthread.h>
+
 typedef struct {
     int pid;
     int accesos_tablas_paginas;

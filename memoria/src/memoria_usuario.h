@@ -3,6 +3,7 @@
 
 #include <stdint.h>
 #include <string.h>
+#include <pthread.h>
 #include "memoria.h"
 
 typedef struct{

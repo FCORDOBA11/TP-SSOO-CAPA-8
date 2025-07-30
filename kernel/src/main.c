@@ -24,7 +24,6 @@ void* crear_hilo_modulo_io(void* arg);
 extern pthread_mutex_t mutex_pid_actual;
 void* crear_conexiones_cpu(void*);
 
-pthread_mutex_t mutex_conexions_cpus;
 int main(int argc, char* argv[]) {
     if(argc != 4){
         printf("Uso: %s <archivo_pseudocodigo> <tamanio_proceso>\n", argv[0]);

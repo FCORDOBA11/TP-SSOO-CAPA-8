@@ -312,6 +312,7 @@ void ejecutar_write(instruccion_t* inst_dec, int socket_memoria, pc_pid_proceso_
   // DATOS DE INSTRUCCION
   int dir_logica = atoi(inst_dec->argumentos[0]);
   char* valor_a_escribir = inst_dec->argumentos[1];
+  int tamanioValor;
   if (strlen(valor_a_escribir) == 1) {
     // Caso en que la cadena es un solo carácter (ejemplo: "B")
     tamanioValor = 1;  // Solo escribo el carácter, sin incluir el '\0'
