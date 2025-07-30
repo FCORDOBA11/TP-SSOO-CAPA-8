@@ -72,9 +72,9 @@ void cambiar_estado(pcb_t* pcb, estado_proceso nuevo_estado) {
             estado_proceso_a_string(pcb->estado),
             estado_proceso_a_string(nuevo_estado));
 
-            if(nuevo_estado == SUSP_BLOKED) {
-                pthread_mutex_unlock(&pcb->mutex);
-            }
+            // if(nuevo_estado == SUSP_BLOKED) {
+            //     pthread_mutex_unlock(&pcb->mutex);
+            // }
 
             pthread_mutex_lock(&pcb->mutex);
             if(nuevo_estado == pcb->estado) {
@@ -161,9 +161,11 @@ void cambiar_estado(pcb_t* pcb, estado_proceso nuevo_estado) {
             break;
 
         case EXEC:
+            pthread_mutex_lock(&pcb->mutex);
             temporal_stop(pcb->temporizador_rafaga_actual);
             temporal_destroy(pcb->temporizador_rafaga_actual);
             pcb->temporizador_rafaga_actual = temporal_create();
+            pthread_mutex_unlock(&pcb->mutex);
 
 
             pthread_mutex_lock(&mutex_cola_exec);
