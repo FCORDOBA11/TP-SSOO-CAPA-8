@@ -18,6 +18,7 @@ extern pthread_mutex_t mutex_cola_io;
 extern pthread_mutex_t mutex_cola_susp_ready;
 extern pthread_mutex_t mutex_creacion_de_p;
 extern pthread_mutex_t mutex_fin_conexiones_cpu;
+extern pthread_mutex_t mutex_cola_susp_blocked;
 extern pthread_t conexions_cpus;
 
 extern t_list* cola_susp_ready;
@@ -197,41 +198,6 @@ void* planificador_largo_plazo(void* _) {
     return NULL;
 }
 
-void* mediano_plazo(pcb_t* pcb){
-    usleep(TIEMPO_SUSPENSION*1000);
-    if(pcb!=NULL){
-    log_info(kernel_log, "pid es %d del que se va a bloquear", pcb->pid);
-    pcb_t* pcb_actualizado=buscar_pcb_por_pid(pcb->pid);
-    if(pcb_actualizado!=NULL){ 
-
-        pthread_mutex_lock(&pcb_actualizado->mutex);
-        
-        if(pcb_actualizado->estado!=EXIT&&pcb_actualizado->estado==BLOCKED&&pcb_actualizado->me[EXEC]==pcb->me[EXEC]&&pcb_actualizado->me[BLOCKED]==pcb->me[BLOCKED]){
-            
-            if(solicitar_suspencion_proceso_memoria(pcb->pid)){ 
-
-            pthread_mutex_lock(&mutex_cola_blocked);
-            int indice = buscar_indice(pcb_actualizado, cola_blocked);
-            pcb_actualizado = list_remove(cola_blocked, indice);
-            pthread_mutex_unlock(&mutex_cola_blocked);
-
-
-            cambiar_estado(pcb_actualizado,SUSP_BLOKED);
-            sem_post(&sem_largo_plazo);
-            }else{
-                //pthread_mutex_unlock(&pcb_actualizado->mutex);
-                log_info(kernel_log,"no se pudo suspender el proceso");
-            }
-        } else {
-            log_info(kernel_log, "No se bloquea");
-        }
-        pthread_mutex_unlock(&pcb_actualizado->mutex);
-    }
-   
-    }
-    return NULL;
-}
-
 int buscar_indice(pcb_t* pcb_buscado, t_list* lista){
     
     for(int i=0;i<list_size(lista);i++){
@@ -241,4 +207,55 @@ int buscar_indice(pcb_t* pcb_buscado, t_list* lista){
         }
     }
 
+}
+
+void* mediano_plazo(pcb_t* pcb){
+
+    if(pcb!=NULL){
+
+        pthread_mutex_lock(&pcb->mutex);
+        int estado_anterior = pcb->estado;
+        int veces_estado_blocked_anterior = pcb->me[2];
+        pthread_mutex_unlock(&pcb->mutex);
+
+        usleep(TIEMPO_SUSPENSION*1000);
+
+        pthread_mutex_lock(&pcb->mutex);
+        int estado_actual = pcb->estado;
+        int veces_estado_blocked_posterior = pcb->me[2];
+        pthread_mutex_unlock(&pcb->mutex);
+    
+
+        log_info(kernel_log, "pid es %d del que se va a bloquear", pcb->pid);
+ 
+
+        pthread_mutex_lock(&pcb->mutex);
+        
+        if(estado_actual == BLOCKED && estado_anterior == estado_actual && veces_estado_blocked_anterior == veces_estado_blocked_posterior){
+            
+            if(solicitar_suspencion_proceso_memoria(pcb->pid)){ 
+
+            pthread_mutex_lock(&mutex_cola_blocked);
+            int indice = buscar_indice(pcb, cola_blocked);
+            pcb = list_remove(cola_blocked, indice);
+            pthread_mutex_unlock(&mutex_cola_blocked);
+
+
+            cambiar_estado(pcb, SUSP_BLOKED);
+
+            sem_post(&sem_largo_plazo);
+            
+            }else{
+                //pthread_mutex_unlock(&pcb_actualizado->mutex);
+                log_info(kernel_log,"no se pudo suspender el proceso");
+            }
+        } else {
+            log_info(kernel_log, "No se bloquea, salio de blocked antes del tiempo de suspencion");
+        }
+
+        pthread_mutex_unlock(&pcb->mutex);
+    }
+   
+    
+    return NULL;
 }

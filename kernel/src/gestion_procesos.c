@@ -132,6 +132,8 @@ void cambiar_estado(pcb_t* pcb, estado_proceso nuevo_estado) {
             pthread_mutex_lock(&mutex_cola_blocked);
             list_add(cola_blocked, pcb);
             pthread_mutex_unlock(&mutex_cola_blocked);
+
+
             pthread_t hilo_mediano;
             pthread_create(&hilo_mediano, NULL, mediano_plazo, pcb);
             pthread_detach(&hilo_mediano);

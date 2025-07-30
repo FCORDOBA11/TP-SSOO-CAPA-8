@@ -555,6 +555,7 @@ void* manejo_io(int socket_io){
         if (!paquete_recibido){
 
             finalizar_proceso_por_io(req->pcb->pid);
+
             destruir_io_request(req);
 
             dispositivo_io_t* dispositivo_io = buscar_dispositivo_por_socket(socket_io);
@@ -578,9 +579,10 @@ void* manejo_io(int socket_io){
             list_destroy(dispositivos_io);
             }
 
-            if(list_size(dispositivos_io)!=0) {
-                destruir_io_request(req);
-            }
+            // if(list_size(dispositivos_io)!=0) {
+            //     destruir_io_request(req);
+            // }
+
             pthread_mutex_unlock(&mutex_dispositivos_io);
             //dispositivo_io_t* dispostivo =buscar_dispositivo_por_socket(socket_io);
             break;
