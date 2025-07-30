@@ -17,13 +17,13 @@ extern int ESTIMACION_INICIAL;
 pcb_t* crear_pcb(int tamanio,char* nombre_archivo) {
     
     pcb_t* nuevo_proceso = malloc(sizeof(pcb_t));
-
+    nuevo_proceso->nombre_archivo = malloc(strlen(nombre_archivo)+1);
 
     pthread_mutex_lock(&mutex_pid_actual);
     nuevo_proceso->pid = pid_actual++;
     pthread_mutex_unlock(&mutex_pid_actual);
+
     nuevo_proceso->estado = NEW;
-    nuevo_proceso->nombre_archivo = malloc(strlen(nombre_archivo)+1);
     strcpy(nuevo_proceso->nombre_archivo, nombre_archivo);
     nuevo_proceso->pc =0;
     memset(nuevo_proceso->me, 0, sizeof(nuevo_proceso->me));
@@ -39,7 +39,9 @@ pcb_t* crear_pcb(int tamanio,char* nombre_archivo) {
     nuevo_proceso->estimacion_anterior = 0;
     nuevo_proceso->temporizador_rafaga_actual = temporal_create();
     temporal_stop(nuevo_proceso->temporizador_rafaga_actual);
+
     pthread_mutex_init(&nuevo_proceso->mutex,NULL);
+
     pthread_mutex_lock(&mutex_cola_new);
     list_add(cola_new, nuevo_proceso);
     pthread_mutex_unlock(&mutex_cola_new);
@@ -75,12 +77,10 @@ void cambiar_estado(pcb_t* pcb, estado_proceso nuevo_estado) {
             }
 
             pthread_mutex_lock(&pcb->mutex);
-
             if(nuevo_estado == pcb->estado) {
                 pthread_mutex_unlock(&pcb->mutex);
                 return;
             }
-
             pthread_mutex_unlock(&pcb->mutex);
 
 
@@ -100,9 +100,11 @@ void cambiar_estado(pcb_t* pcb, estado_proceso nuevo_estado) {
             break;
 
         case READY:
+
             pthread_mutex_lock(&mutex_cola_ready);
             list_add(cola_ready, pcb);
             pthread_mutex_unlock(&mutex_cola_ready);
+
             int cant_procesos_en_ejecucion = 0;
             log_info(kernel_log, " (%d) - Cantidad de procesos en ejecución: %d", pcb->pid, cant_procesos_en_ejecucion);
 
@@ -227,8 +229,10 @@ void evaluar_posible_desalojo(pcb_t* nuevo_pcb) {
     pthread_mutex_lock(&mutex_lista_cpus);
     for (int i = 0; i < list_size(lista_cpus); i++) {
         pthread_mutex_lock(&mutex_exec[i]);
-        ejecutando = procesos_en_ejecucion[i];
-        if(!ejecutando){
+
+            ejecutando = procesos_en_ejecucion[i];
+            if(!ejecutando){
+
             pthread_mutex_unlock(&mutex_exec[i]);
             pthread_mutex_unlock(&mutex_lista_cpus);
             return;
@@ -266,8 +270,14 @@ void evaluar_posible_desalojo(pcb_t* nuevo_pcb) {
     
     log_info(kernel_log, "CPU ELEGIDA %d, ESTIMACION ACTUAL PCB NUEVO %d, ESTUIMACION MAYOR %d", cpu_elegida, nuevo_pcb->estimacion, estimacion_mayor);
 //2) su el nuevo tieen menor estimacion que el mayor, interrumpe
+
+
     pthread_mutex_lock(&nuevo_pcb->mutex);
-    if (cpu_elegida != -1 && nuevo_pcb->estimacion < estimacion_mayor) {
+    bool estimacion_menor_a_la_mayor = nuevo_pcb->estimacion < estimacion_mayor;
+    pthread_mutex_unlock(&nuevo_pcb->mutex);
+
+
+    if (cpu_elegida != -1 && estimacion_menor_a_la_mayor) {
         // Obtener el PID del proceso que está ejecutando en la CPU elegida
         pthread_mutex_lock(&mutex_exec[cpu_elegida]);
         int pid_a_desalojar = (procesos_en_ejecucion[cpu_elegida] != NULL) ? 
@@ -285,7 +295,7 @@ void evaluar_posible_desalojo(pcb_t* nuevo_pcb) {
             
         }
     }
-    pthread_mutex_unlock(&nuevo_pcb->mutex);
+    
 }
 
 

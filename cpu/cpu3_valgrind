@@ -1,47 +1,47 @@
-==72989== Memcheck, a memory error detector
-==72989== Copyright (C) 2002-2017, and GNU GPL'd, by Julian Seward et al.
-==72989== Using Valgrind-3.18.1 and LibVEX; rerun with -h for copyright info
-==72989== Command: ./bin/cpu 3 ./config/estabilidad_general_3.config ../memoria/config/estabilidad_general.config
-==72989== Parent PID: 10251
-==72989== 
-==72989== 
-==72989== Process terminating with default action of signal 2 (SIGINT)
-==72989==    at 0x49ED117: __futex_abstimed_wait_common64 (futex-internal.c:57)
-==72989==    by 0x49ED117: __futex_abstimed_wait_common (futex-internal.c:87)
-==72989==    by 0x49ED117: __futex_abstimed_wait_cancelable64 (futex-internal.c:139)
-==72989==    by 0x49F2623: __pthread_clockjoin_ex (pthread_join_common.c:105)
-==72989==    by 0x10A8E5: main (main.c:32)
-==72989== 
-==72989== HEAP SUMMARY:
-==72989==     in use at exit: 8,059 bytes in 89 blocks
-==72989==   total heap usage: 14,535 allocs, 14,446 frees, 466,695 bytes allocated
-==72989== 
-==72989== 272 bytes in 1 blocks are possibly lost in loss record 23 of 29
-==72989==    at 0x484DA83: calloc (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
-==72989==    by 0x40147D9: calloc (rtld-malloc.h:44)
-==72989==    by 0x40147D9: allocate_dtv (dl-tls.c:375)
-==72989==    by 0x40147D9: _dl_allocate_tls (dl-tls.c:634)
-==72989==    by 0x49F17B4: allocate_stack (allocatestack.c:430)
-==72989==    by 0x49F17B4: pthread_create@@GLIBC_2.34 (pthread_create.c:647)
-==72989==    by 0x10A896: main (main.c:26)
-==72989== 
-==72989== 272 bytes in 1 blocks are possibly lost in loss record 24 of 29
-==72989==    at 0x484DA83: calloc (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
-==72989==    by 0x40147D9: calloc (rtld-malloc.h:44)
-==72989==    by 0x40147D9: allocate_dtv (dl-tls.c:375)
-==72989==    by 0x40147D9: _dl_allocate_tls (dl-tls.c:634)
-==72989==    by 0x49F17B4: allocate_stack (allocatestack.c:430)
-==72989==    by 0x49F17B4: pthread_create@@GLIBC_2.34 (pthread_create.c:647)
-==72989==    by 0x10A8D4: main (main.c:30)
-==72989== 
-==72989== LEAK SUMMARY:
-==72989==    definitely lost: 0 bytes in 0 blocks
-==72989==    indirectly lost: 0 bytes in 0 blocks
-==72989==      possibly lost: 544 bytes in 2 blocks
-==72989==    still reachable: 7,515 bytes in 87 blocks
-==72989==         suppressed: 0 bytes in 0 blocks
-==72989== Reachable blocks (those to which a pointer was found) are not shown.
-==72989== To see them, rerun with: --leak-check=full --show-leak-kinds=all
-==72989== 
-==72989== For lists of detected and suppressed errors, rerun with: -s
-==72989== ERROR SUMMARY: 2 errors from 2 contexts (suppressed: 0 from 0)
+==8691== Memcheck, a memory error detector
+==8691== Copyright (C) 2002-2017, and GNU GPL'd, by Julian Seward et al.
+==8691== Using Valgrind-3.18.1 and LibVEX; rerun with -h for copyright info
+==8691== Command: ./bin/cpu 3 ./config/estabilidad_general_3.config ../memoria/config/estabilidad_general.config
+==8691== Parent PID: 2671
+==8691== 
+==8691== 
+==8691== Process terminating with default action of signal 2 (SIGINT)
+==8691==    at 0x49ED117: __futex_abstimed_wait_common64 (futex-internal.c:57)
+==8691==    by 0x49ED117: __futex_abstimed_wait_common (futex-internal.c:87)
+==8691==    by 0x49ED117: __futex_abstimed_wait_cancelable64 (futex-internal.c:139)
+==8691==    by 0x49F2623: __pthread_clockjoin_ex (pthread_join_common.c:105)
+==8691==    by 0x10A8E5: main (main.c:32)
+==8691== 
+==8691== HEAP SUMMARY:
+==8691==     in use at exit: 8,059 bytes in 89 blocks
+==8691==   total heap usage: 15,062 allocs, 14,973 frees, 474,670 bytes allocated
+==8691== 
+==8691== 272 bytes in 1 blocks are possibly lost in loss record 23 of 29
+==8691==    at 0x484DA83: calloc (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
+==8691==    by 0x40147D9: calloc (rtld-malloc.h:44)
+==8691==    by 0x40147D9: allocate_dtv (dl-tls.c:375)
+==8691==    by 0x40147D9: _dl_allocate_tls (dl-tls.c:634)
+==8691==    by 0x49F17B4: allocate_stack (allocatestack.c:430)
+==8691==    by 0x49F17B4: pthread_create@@GLIBC_2.34 (pthread_create.c:647)
+==8691==    by 0x10A896: main (main.c:26)
+==8691== 
+==8691== 272 bytes in 1 blocks are possibly lost in loss record 24 of 29
+==8691==    at 0x484DA83: calloc (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
+==8691==    by 0x40147D9: calloc (rtld-malloc.h:44)
+==8691==    by 0x40147D9: allocate_dtv (dl-tls.c:375)
+==8691==    by 0x40147D9: _dl_allocate_tls (dl-tls.c:634)
+==8691==    by 0x49F17B4: allocate_stack (allocatestack.c:430)
+==8691==    by 0x49F17B4: pthread_create@@GLIBC_2.34 (pthread_create.c:647)
+==8691==    by 0x10A8D4: main (main.c:30)
+==8691== 
+==8691== LEAK SUMMARY:
+==8691==    definitely lost: 0 bytes in 0 blocks
+==8691==    indirectly lost: 0 bytes in 0 blocks
+==8691==      possibly lost: 544 bytes in 2 blocks
+==8691==    still reachable: 7,515 bytes in 87 blocks
+==8691==         suppressed: 0 bytes in 0 blocks
+==8691== Reachable blocks (those to which a pointer was found) are not shown.
+==8691== To see them, rerun with: --leak-check=full --show-leak-kinds=all
+==8691== 
+==8691== For lists of detected and suppressed errors, rerun with: -s
+==8691== ERROR SUMMARY: 2 errors from 2 contexts (suppressed: 0 from 0)

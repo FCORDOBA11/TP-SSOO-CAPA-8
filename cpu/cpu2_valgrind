@@ -1,91 +1,91 @@
-==72886== Memcheck, a memory error detector
-==72886== Copyright (C) 2002-2017, and GNU GPL'd, by Julian Seward et al.
-==72886== Using Valgrind-3.18.1 and LibVEX; rerun with -h for copyright info
-==72886== Command: ./bin/cpu 2 ./config/estabilidad_general_2.config ../memoria/config/estabilidad_general.config
-==72886== Parent PID: 10209
-==72886== 
-==72886== Thread 2:
-==72886== Conditional jump or move depends on uninitialised value(s)
-==72886==    at 0x484ED88: __strlen_sse2 (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
-==72886==    by 0x49D2D30: __vfprintf_internal (vfprintf-internal.c:1517)
-==72886==    by 0x49E4499: __vsnprintf_internal (vsnprintf.c:114)
-==72886==    by 0x486F6BF: _string_append_with_format_list (string.c:305)
-==72886==    by 0x486EB04: string_from_vformat (string.c:74)
-==72886==    by 0x486E70D: _log_write_in_level (log.c:145)
-==72886==    by 0x486E456: log_info (log.c:102)
-==72886==    by 0x10C69D: ejecutar_read (cpu.c:606)
-==72886==    by 0x10B1EA: ejecutar_instruccion (cpu.c:223)
-==72886==    by 0x10AEB6: conectar_kernel_dispatch (cpu.c:130)
-==72886==    by 0x49F0AC2: start_thread (pthread_create.c:442)
-==72886==    by 0x4A81A03: clone (clone.S:100)
-==72886==  Uninitialised value was created by a heap allocation
-==72886==    at 0x4848899: malloc (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
-==72886==    by 0x10C618: ejecutar_read (cpu.c:602)
-==72886==    by 0x10B1EA: ejecutar_instruccion (cpu.c:223)
-==72886==    by 0x10AEB6: conectar_kernel_dispatch (cpu.c:130)
-==72886==    by 0x49F0AC2: start_thread (pthread_create.c:442)
-==72886==    by 0x4A81A03: clone (clone.S:100)
-==72886== 
-==72886== Conditional jump or move depends on uninitialised value(s)
-==72886==    at 0x484ED88: __strlen_sse2 (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
-==72886==    by 0x49D2D30: __vfprintf_internal (vfprintf-internal.c:1517)
-==72886==    by 0x49E4499: __vsnprintf_internal (vsnprintf.c:114)
-==72886==    by 0x486F70E: _string_append_with_format_list (string.c:310)
-==72886==    by 0x486EB04: string_from_vformat (string.c:74)
-==72886==    by 0x486E70D: _log_write_in_level (log.c:145)
-==72886==    by 0x486E456: log_info (log.c:102)
-==72886==    by 0x10C69D: ejecutar_read (cpu.c:606)
-==72886==    by 0x10B1EA: ejecutar_instruccion (cpu.c:223)
-==72886==    by 0x10AEB6: conectar_kernel_dispatch (cpu.c:130)
-==72886==    by 0x49F0AC2: start_thread (pthread_create.c:442)
-==72886==    by 0x4A81A03: clone (clone.S:100)
-==72886==  Uninitialised value was created by a heap allocation
-==72886==    at 0x4848899: malloc (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
-==72886==    by 0x10C618: ejecutar_read (cpu.c:602)
-==72886==    by 0x10B1EA: ejecutar_instruccion (cpu.c:223)
-==72886==    by 0x10AEB6: conectar_kernel_dispatch (cpu.c:130)
-==72886==    by 0x49F0AC2: start_thread (pthread_create.c:442)
-==72886==    by 0x4A81A03: clone (clone.S:100)
-==72886== 
-==72886== 
-==72886== Process terminating with default action of signal 2 (SIGINT)
-==72886==    at 0x49ED117: __futex_abstimed_wait_common64 (futex-internal.c:57)
-==72886==    by 0x49ED117: __futex_abstimed_wait_common (futex-internal.c:87)
-==72886==    by 0x49ED117: __futex_abstimed_wait_cancelable64 (futex-internal.c:139)
-==72886==    by 0x49F2623: __pthread_clockjoin_ex (pthread_join_common.c:105)
-==72886==    by 0x10A8E5: main (main.c:32)
-==72886== 
-==72886== HEAP SUMMARY:
-==72886==     in use at exit: 36,735 bytes in 1,369 blocks
-==72886==   total heap usage: 17,972 allocs, 16,603 frees, 539,697 bytes allocated
-==72886== 
-==72886== Thread 1:
-==72886== 272 bytes in 1 blocks are possibly lost in loss record 24 of 35
-==72886==    at 0x484DA83: calloc (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
-==72886==    by 0x40147D9: calloc (rtld-malloc.h:44)
-==72886==    by 0x40147D9: allocate_dtv (dl-tls.c:375)
-==72886==    by 0x40147D9: _dl_allocate_tls (dl-tls.c:634)
-==72886==    by 0x49F17B4: allocate_stack (allocatestack.c:430)
-==72886==    by 0x49F17B4: pthread_create@@GLIBC_2.34 (pthread_create.c:647)
-==72886==    by 0x10A896: main (main.c:26)
-==72886== 
-==72886== 272 bytes in 1 blocks are possibly lost in loss record 25 of 35
-==72886==    at 0x484DA83: calloc (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
-==72886==    by 0x40147D9: calloc (rtld-malloc.h:44)
-==72886==    by 0x40147D9: allocate_dtv (dl-tls.c:375)
-==72886==    by 0x40147D9: _dl_allocate_tls (dl-tls.c:634)
-==72886==    by 0x49F17B4: allocate_stack (allocatestack.c:430)
-==72886==    by 0x49F17B4: pthread_create@@GLIBC_2.34 (pthread_create.c:647)
-==72886==    by 0x10A8D4: main (main.c:30)
-==72886== 
-==72886== LEAK SUMMARY:
-==72886==    definitely lost: 0 bytes in 0 blocks
-==72886==    indirectly lost: 0 bytes in 0 blocks
-==72886==      possibly lost: 544 bytes in 2 blocks
-==72886==    still reachable: 36,191 bytes in 1,367 blocks
-==72886==         suppressed: 0 bytes in 0 blocks
-==72886== Reachable blocks (those to which a pointer was found) are not shown.
-==72886== To see them, rerun with: --leak-check=full --show-leak-kinds=all
-==72886== 
-==72886== For lists of detected and suppressed errors, rerun with: -s
-==72886== ERROR SUMMARY: 14 errors from 4 contexts (suppressed: 0 from 0)
+==8641== Memcheck, a memory error detector
+==8641== Copyright (C) 2002-2017, and GNU GPL'd, by Julian Seward et al.
+==8641== Using Valgrind-3.18.1 and LibVEX; rerun with -h for copyright info
+==8641== Command: ./bin/cpu 2 ./config/estabilidad_general_2.config ../memoria/config/estabilidad_general.config
+==8641== Parent PID: 2629
+==8641== 
+==8641== Thread 2:
+==8641== Conditional jump or move depends on uninitialised value(s)
+==8641==    at 0x484ED88: __strlen_sse2 (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
+==8641==    by 0x49D2D30: __vfprintf_internal (vfprintf-internal.c:1517)
+==8641==    by 0x49E4499: __vsnprintf_internal (vsnprintf.c:114)
+==8641==    by 0x486F6BF: _string_append_with_format_list (string.c:305)
+==8641==    by 0x486EB04: string_from_vformat (string.c:74)
+==8641==    by 0x486E70D: _log_write_in_level (log.c:145)
+==8641==    by 0x486E456: log_info (log.c:102)
+==8641==    by 0x10C69D: ejecutar_read (cpu.c:606)
+==8641==    by 0x10B1EA: ejecutar_instruccion (cpu.c:223)
+==8641==    by 0x10AEB6: conectar_kernel_dispatch (cpu.c:130)
+==8641==    by 0x49F0AC2: start_thread (pthread_create.c:442)
+==8641==    by 0x4A81A03: clone (clone.S:100)
+==8641==  Uninitialised value was created by a heap allocation
+==8641==    at 0x4848899: malloc (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
+==8641==    by 0x10C618: ejecutar_read (cpu.c:602)
+==8641==    by 0x10B1EA: ejecutar_instruccion (cpu.c:223)
+==8641==    by 0x10AEB6: conectar_kernel_dispatch (cpu.c:130)
+==8641==    by 0x49F0AC2: start_thread (pthread_create.c:442)
+==8641==    by 0x4A81A03: clone (clone.S:100)
+==8641== 
+==8641== Conditional jump or move depends on uninitialised value(s)
+==8641==    at 0x484ED88: __strlen_sse2 (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
+==8641==    by 0x49D2D30: __vfprintf_internal (vfprintf-internal.c:1517)
+==8641==    by 0x49E4499: __vsnprintf_internal (vsnprintf.c:114)
+==8641==    by 0x486F70E: _string_append_with_format_list (string.c:310)
+==8641==    by 0x486EB04: string_from_vformat (string.c:74)
+==8641==    by 0x486E70D: _log_write_in_level (log.c:145)
+==8641==    by 0x486E456: log_info (log.c:102)
+==8641==    by 0x10C69D: ejecutar_read (cpu.c:606)
+==8641==    by 0x10B1EA: ejecutar_instruccion (cpu.c:223)
+==8641==    by 0x10AEB6: conectar_kernel_dispatch (cpu.c:130)
+==8641==    by 0x49F0AC2: start_thread (pthread_create.c:442)
+==8641==    by 0x4A81A03: clone (clone.S:100)
+==8641==  Uninitialised value was created by a heap allocation
+==8641==    at 0x4848899: malloc (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
+==8641==    by 0x10C618: ejecutar_read (cpu.c:602)
+==8641==    by 0x10B1EA: ejecutar_instruccion (cpu.c:223)
+==8641==    by 0x10AEB6: conectar_kernel_dispatch (cpu.c:130)
+==8641==    by 0x49F0AC2: start_thread (pthread_create.c:442)
+==8641==    by 0x4A81A03: clone (clone.S:100)
+==8641== 
+==8641== 
+==8641== Process terminating with default action of signal 2 (SIGINT)
+==8641==    at 0x49ED117: __futex_abstimed_wait_common64 (futex-internal.c:57)
+==8641==    by 0x49ED117: __futex_abstimed_wait_common (futex-internal.c:87)
+==8641==    by 0x49ED117: __futex_abstimed_wait_cancelable64 (futex-internal.c:139)
+==8641==    by 0x49F2623: __pthread_clockjoin_ex (pthread_join_common.c:105)
+==8641==    by 0x10A8E5: main (main.c:32)
+==8641== 
+==8641== HEAP SUMMARY:
+==8641==     in use at exit: 36,735 bytes in 1,369 blocks
+==8641==   total heap usage: 17,563 allocs, 16,194 frees, 542,776 bytes allocated
+==8641== 
+==8641== Thread 1:
+==8641== 272 bytes in 1 blocks are possibly lost in loss record 25 of 36
+==8641==    at 0x484DA83: calloc (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
+==8641==    by 0x40147D9: calloc (rtld-malloc.h:44)
+==8641==    by 0x40147D9: allocate_dtv (dl-tls.c:375)
+==8641==    by 0x40147D9: _dl_allocate_tls (dl-tls.c:634)
+==8641==    by 0x49F17B4: allocate_stack (allocatestack.c:430)
+==8641==    by 0x49F17B4: pthread_create@@GLIBC_2.34 (pthread_create.c:647)
+==8641==    by 0x10A896: main (main.c:26)
+==8641== 
+==8641== 272 bytes in 1 blocks are possibly lost in loss record 26 of 36
+==8641==    at 0x484DA83: calloc (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
+==8641==    by 0x40147D9: calloc (rtld-malloc.h:44)
+==8641==    by 0x40147D9: allocate_dtv (dl-tls.c:375)
+==8641==    by 0x40147D9: _dl_allocate_tls (dl-tls.c:634)
+==8641==    by 0x49F17B4: allocate_stack (allocatestack.c:430)
+==8641==    by 0x49F17B4: pthread_create@@GLIBC_2.34 (pthread_create.c:647)
+==8641==    by 0x10A8D4: main (main.c:30)
+==8641== 
+==8641== LEAK SUMMARY:
+==8641==    definitely lost: 0 bytes in 0 blocks
+==8641==    indirectly lost: 0 bytes in 0 blocks
+==8641==      possibly lost: 544 bytes in 2 blocks
+==8641==    still reachable: 36,191 bytes in 1,367 blocks
+==8641==         suppressed: 0 bytes in 0 blocks
+==8641== Reachable blocks (those to which a pointer was found) are not shown.
+==8641== To see them, rerun with: --leak-check=full --show-leak-kinds=all
+==8641== 
+==8641== For lists of detected and suppressed errors, rerun with: -s
+==8641== ERROR SUMMARY: 36 errors from 4 contexts (suppressed: 0 from 0)

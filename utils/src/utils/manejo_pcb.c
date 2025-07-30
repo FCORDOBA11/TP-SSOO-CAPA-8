@@ -8,6 +8,5 @@ void destruir_pcb(pcb_t* proceso){
   for(int i=0;i<7;i++) {
     if(proceso->mt[i]) free(proceso->mt[i]);
   }
-  //if(proceso) pthread_mutex_destroy(&proceso->mutex);
   if(proceso) free(proceso);
 }
