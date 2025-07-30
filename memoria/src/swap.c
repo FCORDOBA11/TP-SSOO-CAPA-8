@@ -7,6 +7,8 @@
 t_list* tabla_swap = NULL;
 static char* swap_path = NULL;
 static size_t swap_size = 0;
+pthread_mutex_t mutex_tabla_swap = PTHREAD_MUTEX_INITIALIZER;
+pthread_mutex_t mutex_archivo_swap = PTHREAD_MUTEX_INITIALIZER;
 
 //Inicializa el archivo de swap y la tabla de swap
 bool inicializar_swap (const char* path, int tamanio){
@@ -31,30 +33,38 @@ void finalizar_swap(void) {
 
 //Busca el primer offset libre en el archivo de swap
 uint32_t buscar_offset_libre (size_t tamanio_pagina){
+    pthread_mutex_lock(&mutex_tabla_swap);
     uint32_t offset = 0;
     while (offset + tamanio_pagina <= swap_size) {
         bool ocupado = false;
         for (int i = 0; i < list_size(tabla_swap); i++) {
-            entrada_swap_t* entrada = list_get(tabla_swap, i);//AVERIGUAR SEMAFORO
+            entrada_swap_t* entrada = list_get(tabla_swap, i);
             if (entrada->offset == offset) {
                 ocupado = true;
                 break;
             }
         }
-        if (!ocupado) return offset; // Retorna el primer offset libre
+        if (!ocupado){
+            pthread_mutex_unlock(&mutex_tabla_swap);
+            return offset; // Retorna el primer offset libre
+        }
         offset += tamanio_pagina; // Incrementa el offset por el tamaño de la página
     }
+    pthread_mutex_unlock(&mutex_tabla_swap);
     return (uint32_t)-1; // No hay espacio libre
 }
 
 //Busca el offset de una pagina especifica de un proceso en swap
 uint32_t buscar_offset_de_pagina(uint32_t pid, uint32_t pagina){
+    pthread_mutex_lock(&mutex_tabla_swap);
     for (int i = 0; i < list_size(tabla_swap); i++){
         entrada_swap_t* entrada = list_get(tabla_swap, i);//AVERIGUAR SEMAFORO
         if (entrada->pid == pid && entrada->pagina == pagina) {
+            pthread_mutex_unlock(&mutex_tabla_swap);
             return entrada->offset; // Retorna el offset de la página
         }
     }
+    pthread_mutex_unlock(&mutex_tabla_swap);
     return (uint32_t) -1;
 }
 
@@ -63,18 +73,27 @@ bool escribir_pagina_en_swap (uint32_t pid, uint32_t pagina, void* buffer, size_
     uint32_t offset = buscar_offset_libre(tamanio_pagina);
     if (offset == (uint32_t)-1) return false;     //tear down
 
+    pthread_mutex_lock(&mutex_archivo_swap);
     FILE* swapfile = fopen(swap_path, "rb+"); 
-    if (!swapfile) return false;
+    if (!swapfile){ //tear doown
+        pthread_mutex_unlock(&mutex_archivo_swap);
+        return false;
+    } //tear down
+
     fseek(swapfile, offset, SEEK_SET);
     fwrite(buffer, tamanio_pagina, 1, swapfile);
     fclose(swapfile);
+    pthread_mutex_unlock(&mutex_archivo_swap);
 
+    pthread_mutex_lock(&mutex_tabla_swap);
     entrada_swap_t* entrada = malloc(sizeof(entrada_swap_t)); 
     entrada->pid = pid;
     entrada->pagina = pagina;
     entrada->offset = offset;
 
-    list_add(tabla_swap, entrada); //AVERIGUAR SEMAFORO
+    list_add(tabla_swap, entrada);
+
+    pthread_mutex_unlock(&mutex_tabla_swap);
 
     return true;
 }
@@ -83,11 +102,16 @@ bool escribir_pagina_en_swap (uint32_t pid, uint32_t pagina, void* buffer, size_
 bool leer_pagina_de_swap (uint32_t pid, uint32_t pagina, void* buffer, size_t tamanio_pagina) {
     uint32_t offset = buscar_offset_de_pagina(pid, pagina);
     if (offset == (uint32_t)-1) return false;     //tear down
+    pthread_mutex_lock(&mutex_archivo_swap);
     FILE* swapfile = fopen(swap_path, "rb+");
-    if (!swapfile) return false;     //tear down
+    if (!swapfile) {
+        pthread_mutex_unlock(&mutex_archivo_swap);
+        return false;     //tear down
+    }
     fseek(swapfile, offset, SEEK_SET);
     fread(buffer, tamanio_pagina, 1, swapfile);
     fclose(swapfile);
+    pthread_mutex_unlock(&mutex_archivo_swap);
 
     return true;
 }

@@ -3,7 +3,7 @@
 #include <stdlib.h>
 #include <commons/log.h>
 
-
+pthread_mutex_t mutex_tablas_paginas = PTHREAD_MUTEX_INITIALIZER;
 
 //crea tabla de paginas en un nivel x
 tabla_paginas* crear_tabla_paginas(int nivel, int entradas_por_tabla) {
@@ -110,8 +110,10 @@ int crear_estructura_multinivel(tabla_paginas* tabla_raiz, int cantidad_paginas,
 
 //obteniene el marco fisico de una pagina
 int obtener_marco_de_pagina(tabla_paginas* tabla_raiz, int numero_pagina, t_log* logger) {
+    pthread_mutex_lock(&mutex_tablas_paginas);
     if (!tabla_raiz) {      //tear down
         log_error(logger, "Tabla raíz es NULL");
+        pthread_mutex_unlock(&mutex_tablas_paginas);
         return -1;
     }
     
@@ -134,13 +136,15 @@ int obtener_marco_de_pagina(tabla_paginas* tabla_raiz, int numero_pagina, t_log*
         //validacion de indice en rango
         if (indice < 0 || indice >= ENTRADAS_POR_TABLA) {
             log_error(logger, "Índice fuera de rango en nivel %d: %d", nivel, indice);
-            return -1;
+            pthread_mutex_unlock(&mutex_tablas_paginas);
+            return -2;
         }
         
         //validacion de existencia
         if (!tabla_actual->entradas[indice]) {
             log_error(logger, "Entrada NULL en nivel %d, índice %d", nivel, indice);
-            return -1;
+            pthread_mutex_unlock(&mutex_tablas_paginas);
+            return -3;
         }
         
         //nivel final, la entrada es entrada_tabla_pag*
@@ -148,8 +152,10 @@ int obtener_marco_de_pagina(tabla_paginas* tabla_raiz, int numero_pagina, t_log*
             entrada_tabla_pag* entrada = (entrada_tabla_pag*)tabla_actual->entradas[indice];
             if (!entrada->presente) {
                 log_error(logger, "Página %d no presente en memoria", numero_pagina);
-                return -1;
+                pthread_mutex_unlock(&mutex_tablas_paginas);
+                return -4;
             }
+            pthread_mutex_unlock(&mutex_tablas_paginas);
             return entrada->frame;
         } else {
             // no es nivel final, la entrada es tabla_paginas*
@@ -159,5 +165,6 @@ int obtener_marco_de_pagina(tabla_paginas* tabla_raiz, int numero_pagina, t_log*
     
     //error navegando la estructura multinivel
     log_error(logger, "Error navegando estructura multinivel para página %d", numero_pagina);
-    return -1;
+    pthread_mutex_unlock(&mutex_tablas_paginas);
+    return -5;
 }

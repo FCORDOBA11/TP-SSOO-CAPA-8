@@ -27,6 +27,11 @@ void destruir_tabla_paginas_recursivo(tabla_paginas* tabla);
 int crear_estructura_multinivel(tabla_paginas* tabla_raiz, int cantidad_paginas, int* marcos_asignados, t_log* logger);
 int obtener_marco_de_pagina(tabla_paginas* tabla_raiz, int numero_pagina, t_log* logger);
 
+/*
+MUTEX
+*/
+extern pthread_mutex_t mutex_tablas_paginas;
+
 #endif
 
 /*

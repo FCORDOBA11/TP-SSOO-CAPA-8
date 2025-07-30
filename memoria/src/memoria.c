@@ -25,7 +25,6 @@ void* espacio_usuario;
 pthread_mutex_t acc_lista_proc = PTHREAD_MUTEX_INITIALIZER;
 pthread_mutex_t mutex_bitmap_marcos = PTHREAD_MUTEX_INITIALIZER;
 pthread_mutex_t mutex_espacio_usuario = PTHREAD_MUTEX_INITIALIZER;
-pthread_mutex_t mutex_swap = PTHREAD_MUTEX_INITIALIZER;
 pthread_mutex_t mutex_metricas = PTHREAD_MUTEX_INITIALIZER;
 
 //Inicializa el logger de memoria
@@ -245,6 +244,7 @@ char** cargar_instrucciones(char* nombreProc, int* cantidad, t_log* logger){
 
 //Reserva marcos libres para un proceso y los guarda
 int reservar_marcos_para_proceso(int cantidad_paginas, int* marcos_asignados){
+  pthread_mutex_lock(&mutex_bitmap_marcos);
   int marcos_libres = 0;
   int total_marcos = TAM_MEMORIA / TAM_PAGINA;
 
@@ -255,7 +255,8 @@ int reservar_marcos_para_proceso(int cantidad_paginas, int* marcos_asignados){
     }
   }
 
-  if(marcos_libres < cantidad_paginas){ //nop
+  if(marcos_libres < cantidad_paginas){ //tear down
+    pthread_mutex_unlock(&mutex_bitmap_marcos);
     return 0;
   }
 
@@ -263,14 +264,17 @@ int reservar_marcos_para_proceso(int cantidad_paginas, int* marcos_asignados){
     bitarray_set_bit(bitmap_marcos, marcos_asignados[i]);
   }
 
+  pthread_mutex_unlock(&mutex_bitmap_marcos);
   return 1;
 }
 
 //Libera marcos asignados
 void liberar_marcos_de_proceso(int* marcos_asignados, int cantidad_paginas){
+  pthread_mutex_lock(&mutex_bitmap_marcos);
   for(int i = 0; i < cantidad_paginas; i++){
     bitarray_clean_bit(bitmap_marcos, marcos_asignados[i]);
   }
+  pthread_mutex_unlock(&mutex_bitmap_marcos);
 }
 
 //Obtiene el puntero al inicio de una pagina

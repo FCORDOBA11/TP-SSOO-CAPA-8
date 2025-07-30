@@ -27,6 +27,11 @@ void eliminar_paginas_de_proceso_en_swap(uint32_t pid);
 uint32_t buscar_offset_libre (size_t tamanio_pagina);
 uint32_t buscar_offset_de_pagina(uint32_t pid, uint32_t pagina);
 
+/*
+MUTEX
+*/
 
+extern pthread_mutex_t mutex_tabla_swap;
+extern pthread_mutex_t mutex_archivo_swap;
 
 #endif

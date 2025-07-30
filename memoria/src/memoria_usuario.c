@@ -54,9 +54,10 @@ void manejo_leer_memoria(int socket_cliente, t_log* logger, t_paquete* paquete){
         return; 
     }
     char* buffer = malloc(tamanio);
-    //char buffer[tamanio];
+    pthread_mutex_lock(&mutex_espacio_usuario);
     void* origen = espacio_usuario + direccion_fisica;
     memcpy(buffer, origen, tamanio);
+    pthread_mutex_unlock(&mutex_espacio_usuario);
     usleep(RETARDO_MEMORIA * 1000);
 
     t_paquete* paqueteEnviado = crear_paquete(READ);
@@ -110,8 +111,10 @@ void manejo_escribir_memoria(int socket_cliente, t_log* logger, t_paquete* paque
     char* buffer = malloc(tamanio);
     memcpy(buffer, paquete->buffer->stream + offset, tamanio);
 
+    pthread_mutex_lock(&mutex_espacio_usuario);
     void* destino = espacio_usuario + direccion_fisica;
     memcpy(destino, buffer, tamanio);
+    pthread_mutex_unlock(&mutex_espacio_usuario);
     usleep(RETARDO_MEMORIA * 1000);
 
     int ok = 0;
