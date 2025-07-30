@@ -23,6 +23,10 @@ t_bitarray* bitmap_marcos;
 char* bitmap_bits;
 void* espacio_usuario;
 pthread_mutex_t acc_lista_proc = PTHREAD_MUTEX_INITIALIZER;
+pthread_mutex_t mutex_bitmap_marcos = PTHREAD_MUTEX_INITIALIZER;
+pthread_mutex_t mutex_espacio_usuario = PTHREAD_MUTEX_INITIALIZER;
+pthread_mutex_t mutex_swap = PTHREAD_MUTEX_INITIALIZER;
+pthread_mutex_t mutex_metricas = PTHREAD_MUTEX_INITIALIZER;
 
 //Inicializa el logger de memoria
 t_log* inicializar_log(void) {

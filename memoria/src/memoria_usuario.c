@@ -8,10 +8,16 @@
 
 //Buscar un proceso en la lista global por su PID
 proceso_mem* buscar_proceso_por_pid(int pid) {
+    pthread_mutex_lock(&acc_lista_proc);
+    proceso_mem* p = NULL;
     for (int i = 0; i < list_size(lista_procesos); i++) {
-        proceso_mem* p = list_get(lista_procesos, i);
-        if (p->pid == pid) return p;
+        p = list_get(lista_procesos, i);
+        if (p->pid == pid){
+            pthread_mutex_unlock(&acc_lista_proc);
+            return p;
+        }
     }
+    pthread_mutex_unlock(&acc_lista_proc);
     return NULL;
 }
 
