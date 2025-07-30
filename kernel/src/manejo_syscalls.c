@@ -25,33 +25,44 @@ void* atender_syscall(t_syscall* syscall) {
             break;
 
         case EXIT_SYS:
-            //pthread_mutex_lock(&mutex_cola_exit);
-            pcb =buscar_pcb_por_pid(syscall->pid);
-            //pcb->pc = syscall->pc;
+            pcb = buscar_pcb_por_pid(syscall->pid);
+
+            pthread_mutex_lock(&pcb->mutex);
+            pcb->pc = syscall->pc;
+            pthread_mutex_unlock(&pcb->mutex);
+            
             cambiar_estado(pcb, EXIT);
             
-            //pthread_mutex_unlock(&mutex_cola_exit);
             
             // Limpiar procesos_en_ejecucion para este proceso
             pthread_mutex_lock(&mutex_lista_cpus);
+
             for(int i = 0; i < list_size(lista_cpus); i++) {
+
                 pthread_mutex_lock(&mutex_exec[i]);
+
                 if(procesos_en_ejecucion[i] != NULL && procesos_en_ejecucion[i]->pid == syscall->pid) {
+
                     procesos_en_ejecucion[i] = NULL;
                     pthread_mutex_unlock(&mutex_exec[i]);
                     break;
+
                 }
+
                 pthread_mutex_unlock(&mutex_exec[i]);
             }
+
             pthread_mutex_unlock(&mutex_lista_cpus);
 
+
+            log_info(kernel_log, "## Proceso %d finalizado por syscall EXIT", syscall->pid);
+            
+            finalizar_proceso(syscall->pid);
+
+            destruir_pcb(pcb);
             
             sem_post(&sem_corto_plazo);
             sem_post(&sem_largo_plazo); // Despertar al planificador de largo plazo
-
-            log_info(kernel_log, "## Proceso %d finalizado por syscall EXIT", syscall->pid);
-            finalizar_proceso(syscall->pid);
-            destruir_pcb(pcb);
             //loguear_metricas_estado(buscar_pcb_por_pid(syscall->pid));
             break;
 
@@ -232,14 +243,15 @@ void finalizar_proceso_por_io(int pid) {
 
     // Cambiar el estado del proceso a EXIT o FINALIZADO
     cambiar_estado(pcb, EXIT);
-    sem_post(&sem_largo_plazo); // Despertar al planificador de largo plazo
-    sem_post(&sem_corto_plazo); // Despertar al planificador de corto plazo
-    remover_pcb_de_colas(pcb);
-    // Avisar a Memoria (conexión efímera)
+    destruir_pcb(pcb);
     int resp_fin = finalizar_proceso(pid);
     log_warning(kernel_log, "PID (%d) FINALIZO PROCESOS RESPUESTA %d", pid, resp_fin);
+    
+    sem_post(&sem_largo_plazo); // Despertar al planificador de largo plazo
+    sem_post(&sem_corto_plazo); // Despertar al planificador de corto plazo
+    //remover_pcb_de_colas(pcb);
+    // Avisar a Memoria (conexión efímera)
 
-    destruir_pcb(pcb);
 }
 
 
@@ -265,31 +277,32 @@ void remover_pcb_de_colas(pcb_t* pcb) {
     };
     int num_listas = sizeof(listas) / sizeof(listas[0]);
 
-    pthread_mutex_lock(&pcb->mutex);
     for (int l = 0; l < num_listas; l++) {
-
+        
         t_list* lista = listas[l];
-
+        
         pthread_mutex_t* mutex = mutexes[l];
-
+        
         int index = -1;
-
+        
         pthread_mutex_lock(mutex);
+
         for (int i = 0; i < list_size(lista); i++) {
-            if (list_get(lista, i) == pcb) {
+            pcb_t* pcb_de_lista = list_get(lista,i);
+            if (pcb_de_lista->pid == pcb->pid) {
                 index = i;
                 break;
             }
 
         }
-        pthread_mutex_unlock(mutex);
+        //pthread_mutex_unlock(mutex);
+        //pthread_mutex_lock(mutex);
         if (index != -1) {
-            
             list_remove(lista, index);
             // No break: si el PCB está en más de una lista, lo elimina de todas
         }
+        pthread_mutex_unlock(mutex);
     }
-    pthread_mutex_unlock(&pcb->mutex);
 }
 
 void manejar_solicitud_io(int pid,int pc, char* dispositivo, int duracion, int socket_io) {
@@ -523,10 +536,13 @@ dispositivo_io_t* buscar_dispositivo_io_por_nombre(t_list* dispositivos_io, char
 void* manejo_io(int socket_io){
     while(1){
         sem_wait(&nuevo_io);
+
         t_io_request* req; //= malloc(sizeof(t_io_request));
+
         pthread_mutex_lock(&mutex_cola_bloqueados);
         req = list_remove(lista_io_en_espera,0);
         pthread_mutex_unlock(&mutex_cola_bloqueados);
+
         t_paquete* paquete = crear_paquete(IO_SYS);
         agregar_a_paquete(paquete, &req->pcb->pid, sizeof(int));
         agregar_a_paquete(paquete, &req->duracion, sizeof(int));
@@ -535,21 +551,29 @@ void* manejo_io(int socket_io){
 
 
         t_paquete* paquete_recibido = recibir_paquete_generico(socket_io);
+
         if (!paquete_recibido){
+
             finalizar_proceso_por_io(req->pcb->pid);
             destruir_io_request(req);
+
             dispositivo_io_t* dispositivo_io = buscar_dispositivo_por_socket(socket_io);
+
             pthread_mutex_lock(&mutex_dispositivos_io);
             list_remove_element(dispositivos_io , dispositivo_io);
             destruir_dispositivo_io(dispositivo_io);
+
             if(list_size(dispositivos_io)==0){
+
                 pthread_mutex_lock(&mutex_cola_bloqueados);
+
             while(!list_is_empty(lista_io_en_espera)){
                     t_io_request* req=list_remove(lista_io_en_espera,0);
                     finalizar_proceso_por_io(req->pcb->pid);
                     destruir_io_request(req);
             }
             list_destroy(lista_io_en_espera);
+            
             pthread_mutex_unlock(&mutex_cola_bloqueados);
             list_destroy(dispositivos_io);
             }
@@ -594,6 +618,7 @@ void* manejo_io(int socket_io){
             //log_info(kernel_log, " (%d) Proceso desbloqueado por IO en %s", pid, req->dispositivo);
             destruir_io_request(req);
             }else if (pcb->estado==SUSP_BLOKED){
+                
                 pthread_mutex_unlock(&pcb->mutex);
                 cambiar_estado(pcb, SUSP_READY);
                 sem_post(&sem_largo_plazo);

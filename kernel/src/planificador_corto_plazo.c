@@ -46,6 +46,7 @@ void* planificador_corto_plazo(void* args) {
         
 
         cambiar_estado(pcb, EXEC);
+
         pthread_mutex_lock(&mutex_exec[cpu_ident->id_cpu-1]);
         procesos_en_ejecucion[cpu_ident->id_cpu-1] = pcb;
         pthread_mutex_unlock(&mutex_exec[cpu_ident->id_cpu-1]);
@@ -85,11 +86,14 @@ void* planificador_corto_plazo(void* args) {
     
         //Actualizar estimacion
         pthread_mutex_lock(&pcb->mutex);
+        
         pcb->estimacion_anterior = pcb->estimacion;
         log_info(kernel_log, "ESTIMACION ANTES DE SER ACTUALIZADAAAAA ---------------%d", pcb->estimacion);
 
         pcb->estimacion = ALFA * rafaga_real + (1 - ALFA) * pcb->estimacion_anterior;
+
         log_info(kernel_log, "ESTIMACION ACTUALIZADAAAAA ---------------%d", pcb->estimacion);
+
         pthread_mutex_unlock(&pcb->mutex);
         }
         

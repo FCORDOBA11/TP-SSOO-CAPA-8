@@ -15,7 +15,10 @@ extern int ESTIMACION_INICIAL;
 
 
 pcb_t* crear_pcb(int tamanio,char* nombre_archivo) {
+    
     pcb_t* nuevo_proceso = malloc(sizeof(pcb_t));
+
+
     pthread_mutex_lock(&mutex_pid_actual);
     nuevo_proceso->pid = pid_actual++;
     pthread_mutex_unlock(&mutex_pid_actual);
@@ -33,15 +36,16 @@ pcb_t* crear_pcb(int tamanio,char* nombre_archivo) {
     nuevo_proceso->tamanio = tamanio;
     nuevo_proceso->estimacion = ESTIMACION_INICIAL;
     nuevo_proceso->me[NEW]++;
-    pthread_mutex_init(&nuevo_proceso->mutex,NULL);
     nuevo_proceso->estimacion_anterior = 0;
     nuevo_proceso->temporizador_rafaga_actual = temporal_create();
     temporal_stop(nuevo_proceso->temporizador_rafaga_actual);
+    pthread_mutex_init(&nuevo_proceso->mutex,NULL);
     pthread_mutex_lock(&mutex_cola_new);
     list_add(cola_new, nuevo_proceso);
     pthread_mutex_unlock(&mutex_cola_new);
 
     log_info(kernel_log, "## (%d) Se crea el proceso - Estado: NEW", nuevo_proceso->pid);
+
 
     return nuevo_proceso;
 }
@@ -147,7 +151,9 @@ void cambiar_estado(pcb_t* pcb, estado_proceso nuevo_estado) {
             pthread_mutex_lock(&mutex_cola_exit);
             list_add(cola_exit, pcb);
             pthread_mutex_unlock(&mutex_cola_exit);
+
             loguear_metricas_estado(pcb);
+
             break;
 
         case EXEC:

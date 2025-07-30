@@ -206,6 +206,7 @@ void* mediano_plazo(pcb_t* pcb){
         pthread_mutex_lock(&pcb_actualizado->mutex);
         
         if(pcb_actualizado->estado!=EXIT&&pcb_actualizado->estado==BLOCKED&&pcb_actualizado->me[EXEC]==pcb->me[EXEC]&&pcb_actualizado->me[BLOCKED]==pcb->me[BLOCKED]){
+            
             if(solicitar_suspencion_proceso_memoria(pcb->pid)){ 
 
             pthread_mutex_lock(&mutex_cola_blocked);
@@ -217,13 +218,13 @@ void* mediano_plazo(pcb_t* pcb){
             cambiar_estado(pcb_actualizado,SUSP_BLOKED);
             sem_post(&sem_largo_plazo);
             }else{
-                pthread_mutex_unlock(&pcb_actualizado->mutex);
+                //pthread_mutex_unlock(&pcb_actualizado->mutex);
                 log_info(kernel_log,"no se pudo suspender el proceso");
             }
         } else {
             log_info(kernel_log, "No se bloquea");
         }
-            pthread_mutex_unlock(&pcb_actualizado->mutex);
+        pthread_mutex_unlock(&pcb_actualizado->mutex);
     }
    
     }
