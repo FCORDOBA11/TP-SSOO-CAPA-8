@@ -312,11 +312,13 @@ void ejecutar_write(instruccion_t* inst_dec, int socket_memoria, pc_pid_proceso_
   // DATOS DE INSTRUCCION
   int dir_logica = atoi(inst_dec->argumentos[0]);
   char* valor_a_escribir = inst_dec->argumentos[1];
-  int tamanioValor;
   if (strlen(valor_a_escribir) == 1) {
-    tamanioValor = 1;
-  } else {
-    tamanioValor = strlen(valor_a_escribir) + 1;
+    // Caso en que la cadena es un solo carácter (ejemplo: "B")
+    tamanioValor = 1;  // Solo escribo el carácter, sin incluir el '\0'
+  }
+  else {
+    // Caso en que la cadena es más larga (ejemplo: "PRUEVA_DE_MEMORIA")
+    tamanioValor = strlen(valor_a_escribir) + 1; // Incluyo '\0'
   }
 
   int nro_pagina = floor(dir_logica / data->config->tam_pagina);
@@ -399,7 +401,9 @@ void ejecutar_write(instruccion_t* inst_dec, int socket_memoria, pc_pid_proceso_
 
       // ACTUALIZAR CACHE
       bool row = true;
-      actualizar_cache(entrada_tlb->marco, data, valor_a_escribir, socket_memoria, pc_pid_proceso->pid, dir_fisica-desplazamiento, entrada_tlb->marco, row);
+      if(data->config->entradas_cache > 0){
+        actualizar_cache(entrada_tlb->marco, data, valor_a_escribir, socket_memoria, pc_pid_proceso->pid, dir_fisica-desplazamiento, entrada_tlb->marco, row);
+      }
 
       return;
     }
@@ -607,7 +611,9 @@ void ejecutar_read(instruccion_t* inst_dec, int socket_memoria, pc_pid_proceso_t
 
       // ACTUALIZAR CACHE
       bool row = false; // no es write
-      actualizar_cache(entrada_tlb->marco, data, valor_leido, socket_memoria, pc_pid_proceso->pid, dir_fisica-desplazamiento, entrada_tlb->marco, row);
+      if(data->config->entradas_cache > 0){
+        actualizar_cache(entrada_tlb->marco, data, valor_leido, socket_memoria, pc_pid_proceso->pid, dir_fisica-desplazamiento, entrada_tlb->marco, row);
+      }
 
       free(valor_leido);
       eliminar_paquete(paquete_recibido);
@@ -732,7 +738,9 @@ void ejecutar_read(instruccion_t* inst_dec, int socket_memoria, pc_pid_proceso_t
     memcpy(&tamanio_recibido, paquete_recibido->buffer->stream + offset, sizeof(int));
     offset += sizeof(int);
 
-    char* valor_leido = malloc(tamanio_recibido + 1);
+    // char* valor_leido = malloc(tamanio_recibido + 1);
+    char* valor_leido = malloc(data->config->tam_pagina);
+    memset(valor_leido, 0, tamanio);  //---------------------
     memcpy(valor_leido, paquete_recibido->buffer->stream + offset, tamanio_recibido);
     printf("DEBUG - LECTURA DE MEMORIA - PAGINA: %d - VALOR: %s \n", nro_pagina, valor_leido);
 
@@ -787,7 +795,6 @@ void ejecutar_read(instruccion_t* inst_dec, int socket_memoria, pc_pid_proceso_t
 
 // FUNCION DECODE
 instruccion_t* decodificar_instruccion(char* instruccion_recibida) {
-
   char instruccion_a_decodificar[MAX_LINEA];
   strncpy(instruccion_a_decodificar, instruccion_recibida, MAX_LINEA - 1);
   instruccion_a_decodificar[strcspn(instruccion_a_decodificar, "\r\n")] = '\0';
