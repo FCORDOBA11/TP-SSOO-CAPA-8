@@ -23,9 +23,11 @@ void destruir_metricas(metricas_proceso* m){
 
 //Loguea las metricas de un proceso
 void mostrar_metricas_log(metricas_proceso* m, t_log* logger){
+    pthread_mutex_lock(&mutex_metricas);
     log_info(logger, "## PID: %d - Proceso Destruido - Métricas - Acc.T.Pag: %d; Inst.Sol.: %d; SWAP: %d; Mem.Prin.: %d; Lec.Mem.: %d; Esc.Mem.: %d",
     m->pid, m->accesos_tablas_paginas, m->instrucciones_solicitadas, m->bajadas_swap, 
     m->subidas_memoria, m->lecturas_memoria, m->escrituras_memoria);               
+    pthread_mutex_unlock(&mutex_metricas);
 }
 
 void inc_accesos_tablas(metricas_proceso* m) { 

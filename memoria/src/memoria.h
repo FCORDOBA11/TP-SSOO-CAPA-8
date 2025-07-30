@@ -28,6 +28,7 @@ typedef struct{
   int cantidad_instrucciones;
   int* marcos_asignados;
   int cantidad_paginas;
+  pthread_mutex_t mutex_proc;
 } proceso_mem;
 
 extern int PUERTO_MEMORIA;

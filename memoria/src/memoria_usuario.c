@@ -148,13 +148,14 @@ void manejo_memory_dump(int socket_cliente, t_log* logger, t_paquete* paquete){
     }
 
     int paginas_a_dumpear;
+    
+    pthread_mutex_lock(&proc->mutex_proc);
     if (proc->cantidad_paginas < cantidad_paginas){
         paginas_a_dumpear = proc->cantidad_paginas;
     } else {
         paginas_a_dumpear = cantidad_paginas;
     }
-
-
+    pthread_mutex_unlock(&proc->mutex_proc);
 
     time_t now = time(NULL);
     char timestamp[32];
@@ -171,8 +172,16 @@ void manejo_memory_dump(int socket_cliente, t_log* logger, t_paquete* paquete){
         return;
     }
 
+    pthread_mutex_lock(&mutex_archivo_swap);
     for (int i = 0; i < paginas_a_dumpear; i++){
-        int marco = proc->marcos_asignados[i];
+
+        pthread_mutex_lock(&proc->mutex_proc);
+        int marcos_asignados = proc->marcos_asignados[i];
+        pthread_mutex_unlock(&proc->mutex_proc);
+
+        pthread_mutex_lock(&mutex_espacio_usuario);
+        int marco = marcos_asignados;
+
         if(marco >=0){
             void* origen = espacio_usuario + (marco * TAM_PAGINA);
             fwrite(origen, 1, TAM_PAGINA, dump);
@@ -181,8 +190,10 @@ void manejo_memory_dump(int socket_cliente, t_log* logger, t_paquete* paquete){
             memset(vacio, 0, TAM_PAGINA);
             fwrite(vacio, 1, TAM_PAGINA, dump);
         }
+        pthread_mutex_unlock(&mutex_espacio_usuario);
     }
-
+    pthread_mutex_unlock(&mutex_archivo_swap);
+    
     fclose(dump);
     int ok = 0;
     send(socket_cliente, &ok, sizeof(int), 0);

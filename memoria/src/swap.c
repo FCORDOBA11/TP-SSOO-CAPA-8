@@ -119,14 +119,14 @@ bool leer_pagina_de_swap (uint32_t pid, uint32_t pagina, void* buffer, size_t ta
 //Elimina las paginas de un proceso en swap
 void eliminar_paginas_de_proceso_en_swap (uint32_t pid){
     if(tabla_swap!=NULL){ 
+        pthread_mutex_lock(&mutex_tabla_swap);
         for (int i = list_size(tabla_swap) - 1;  0 <= i ; i--) {
             entrada_swap_t* entrada = list_get(tabla_swap, i);
             if (entrada->pid == pid) {
                 list_remove(tabla_swap, i);
                 free (entrada);
             }
-
         }
-
+        pthread_mutex_unlock(&mutex_tabla_swap);
     }
 }

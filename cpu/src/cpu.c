@@ -291,6 +291,7 @@ void ejecutar_instruccion(instruccion_t* inst_dec, int socket_memoria, int socke
   break;
 
   case EXIT_SYS:
+  limpiar_cache(pc_pid_proceso->pid, socket_memoria, data);
   codigo_operacion = EXIT_SYS;
   pc_pid_proceso->pc++;
   paquete = crear_paquete(codigo_operacion);
@@ -298,7 +299,6 @@ void ejecutar_instruccion(instruccion_t* inst_dec, int socket_memoria, int socke
   agregar_a_paquete(paquete, &(pc_pid_proceso->pc), sizeof(int));
   enviar_paquete(paquete, socket_dispatch);
   eliminar_paquete(paquete);
-  limpiar_cache(pc_pid_proceso->pid, socket_memoria, data);
 
   break;
 

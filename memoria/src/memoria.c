@@ -311,6 +311,8 @@ void  manejo_init_proc (int socket_cliente, t_log* logger, t_paquete* paquete){
   proc->pid = pid;
   proc->metricas = crear_metricas(pid);
   proc->instrucciones = cargar_instrucciones (nombreProc, &proc->cantidad_instrucciones, logger);
+  pthread_mutex_init(&proc->mutex_proc, NULL);
+  
  
   if (!proc->instrucciones){    //Tear down
     int fail = -1;
@@ -468,7 +470,11 @@ void manejo_suspender_proc (int socket_cliente, t_log* logger, t_paquete* paquet
     inc_bajadas_swap(proc->metricas);
   }
   
+  pthread_mutex_lock(&proc->mutex_proc);
   liberar_marcos_de_proceso(proc->marcos_asignados, cantidad_paginas);
+  pthread_mutex_unlock(&proc->mutex_proc);
+  
+
   usleep(RETARDO_SWAP * 1000);
   int ok = 0;
   send(socket_cliente, &ok, sizeof(int), 0);
@@ -503,24 +509,34 @@ void manejo_desuspender_proc(int socket_cliente, t_log* logger, t_paquete* paque
   }
 
   int cantidad_paginas = proc->cantidad_paginas;
+
+  pthread_mutex_lock(&proc->mutex_proc);
+
   if(proc->marcos_asignados){
     free (proc->marcos_asignados);
   }
   proc->marcos_asignados = malloc(sizeof(int) * cantidad_paginas);
+  
+  pthread_mutex_unlock(&proc->mutex_proc);
 
   //Reserva en MP
+  pthread_mutex_lock(&proc->mutex_proc);
   if(!reservar_marcos_para_proceso(cantidad_paginas, proc->marcos_asignados)){     //tear down
     int fail = -2;
     send(socket_cliente, &fail, sizeof(int), 0);
     log_error(logger, "No hay espacio suficiente para des-suspender PID %d", pid);
     free (proc->marcos_asignados);
+  
     proc->marcos_asignados = NULL;
+    pthread_mutex_unlock(&proc->mutex_proc);
     return;
   }
+  pthread_mutex_unlock(&proc->mutex_proc);
 
   //Trae cada pagina de swap a MP
   for (int i = 0; i < cantidad_paginas; i++){
     void* buffer_pagina = obtener_pagina_de_memoria(proc, i, logger);
+    
     if (!buffer_pagina) { //tear down
       int fail = -3;
       send(socket_cliente, &fail, sizeof(int), 0);
