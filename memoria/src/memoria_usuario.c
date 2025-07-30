@@ -54,10 +54,14 @@ void manejo_leer_memoria(int socket_cliente, t_log* logger, t_paquete* paquete){
         return; 
     }
     char* buffer = malloc(tamanio);
+    
     pthread_mutex_lock(&mutex_espacio_usuario);
     void* origen = espacio_usuario + direccion_fisica;
-    memcpy(buffer, origen, tamanio);
     pthread_mutex_unlock(&mutex_espacio_usuario);
+    
+    memcpy(buffer, origen, tamanio);
+
+
     usleep(RETARDO_MEMORIA * 1000);
 
     t_paquete* paqueteEnviado = crear_paquete(READ);
@@ -161,7 +165,7 @@ void manejo_memory_dump(int socket_cliente, t_log* logger, t_paquete* paquete){
     char timestamp[32];
     strftime(timestamp, sizeof(timestamp), "%Y%m%d%H%M%S", localtime(&now));
     char filename [256];
-    snprintf(filename, sizeof(filename), "%s/memory_dump_%d_%s.bin", DUMP_PATH, pid, timestamp);
+    snprintf(filename, sizeof(filename), "%s/%d_%s.dmp", DUMP_PATH, pid, timestamp);
 
     mkdir(DUMP_PATH, 0777);
     FILE * dump = fopen(filename, "wb");
@@ -205,6 +209,9 @@ void manejo_memory_dump(int socket_cliente, t_log* logger, t_paquete* paquete){
 void manejo_solicitud_marco(int socket_cliente, t_log* logger, t_paquete* paquete){
     solicitud_marco_memoria_t solicitud; //tiene el pid del proceso y donde se encuentra el indice de cada pagina
     int offset = 0;
+
+    pthread_mutex_lock(&mutex_bitmap_marcos);
+
     memcpy(&solicitud.pid, paquete->buffer->stream+offset, sizeof(int));
     offset +=sizeof(int);
 
@@ -230,6 +237,8 @@ void manejo_solicitud_marco(int socket_cliente, t_log* logger, t_paquete* paquet
         log_info(logger, "## Inicio traducción de dirección - PID: %d - Índices: [%d,%d,%d]", 
              solicitud.pid, solicitud.pagina_nivel_1, solicitud.pagina_nivel_2, solicitud.pagina_nivel_3);
     }
+
+    pthread_mutex_unlock(&mutex_bitmap_marcos);
     
     //busca el proceso que se pide (por pid)
     proceso_mem* proc = buscar_proceso_por_pid(solicitud.pid);
@@ -241,7 +250,11 @@ void manejo_solicitud_marco(int socket_cliente, t_log* logger, t_paquete* paquet
     }
     
     //agarra la tabla raiz del proceso
+
+    pthread_mutex_lock(&proc->mutex_proc);
     tabla_paginas* tabla_actual = proc->tabla_principal;
+    pthread_mutex_unlock(&proc->mutex_proc);
+
     if (!tabla_actual) { //tear down
         int fail = -2;
         send(socket_cliente, &fail, sizeof(int), 0);
@@ -251,9 +264,12 @@ void manejo_solicitud_marco(int socket_cliente, t_log* logger, t_paquete* paquet
     
     //vector de indices ordenado
     int indices[CANTIDAD_NIVELES];
+
+    pthread_mutex_lock(&mutex_bitmap_marcos);
     indices[0] = solicitud.pagina_nivel_1;
     if(CANTIDAD_NIVELES > 1) indices[1] = solicitud.pagina_nivel_2;
     if(CANTIDAD_NIVELES > 2) indices[2] = solicitud.pagina_nivel_3;
+    pthread_mutex_unlock(&mutex_bitmap_marcos);
     
     //por cada nivel de la estructura...
     for (int nivel = 0; nivel < CANTIDAD_NIVELES; nivel++) {
@@ -268,16 +284,21 @@ void manejo_solicitud_marco(int socket_cliente, t_log* logger, t_paquete* paquet
         }
         
         //que la entrada no sea null
+        
+        pthread_mutex_lock(&mutex_tablas_paginas);
         if (!tabla_actual->entradas[indice]) { //tear down
             int fail = -4;
             send(socket_cliente, &fail, sizeof(int), 0);
             log_error(logger, "Entrada NULL en nivel %d, índice %d para PID %d", nivel, indice, solicitud.pid);
             return;
         }
+        pthread_mutex_unlock(&mutex_tablas_paginas);
         
         usleep(RETARDO_MEMORIA * 1000);
         
+        pthread_mutex_lock(&proc->mutex_proc);
         inc_lecturas_memoria(proc->metricas);
+        pthread_mutex_unlock(&proc->mutex_proc);
         
         log_info(logger, "## Acceso Tabla Nivel %d - PID: %d - Índice: %d - Retardo: %dms", 
                  nivel, solicitud.pid, indice, RETARDO_MEMORIA);
@@ -303,7 +324,9 @@ void manejo_solicitud_marco(int socket_cliente, t_log* logger, t_paquete* paquet
             }
             
             //calcula la DF con los datos hallados
+            pthread_mutex_lock(&mutex_tablas_paginas);
             uint32_t direccion_fisica = entrada->frame * TAM_PAGINA;
+            pthread_mutex_unlock(&mutex_tablas_paginas);
             
             t_paquete* paqueteEnviado = crear_paquete(SOLICITUD_MARCO_MEMORIA);
             agregar_a_paquete(paqueteEnviado, &entrada->frame, sizeof(uint32_t));
@@ -315,7 +338,9 @@ void manejo_solicitud_marco(int socket_cliente, t_log* logger, t_paquete* paquet
             return;
         } else {
             //no es nivel final, la entrada es tabla_paginas* (hay que avanzar un nivel)
+            pthread_mutex_lock(&mutex_tablas_paginas);
             tabla_actual = (tabla_paginas*)tabla_actual->entradas[indice];
+            pthread_mutex_unlock(&mutex_tablas_paginas);
         }
     }
     

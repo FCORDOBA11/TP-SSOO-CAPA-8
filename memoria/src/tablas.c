@@ -27,20 +27,52 @@ tabla_paginas* crear_tabla_paginas(int nivel, int entradas_por_tabla) {
 }
 
 //destruye toda la estructura (es recursivo, por lo que se llama hasta tener la tabla final destruida)
+// void destruir_tabla_paginas_recursivo(tabla_paginas* tabla) {
+//     int i;
+//     if (tabla == NULL) return;        //tear down
+//     if (tabla->entradas == NULL) return; //tera down
+//     for (i = 0; i < ENTRADAS_POR_TABLA; i++) {
+//         if (tabla->entradas[i] != NULL) {
+//             printf("\n \n TABLA NIVEL FINAL %d \n \n", tabla->es_nivel_final);
+//             if (tabla->es_nivel_final) { //si es ultima...
+//                 free(tabla->entradas[i]);
+//             } else { //si no se vuelve a llamar
+//                 printf("\n \nLlmaada recursiva en nivel %d \n \n", tabla->nivel);
+//                 destruir_tabla_paginas_recursivo((tabla_paginas*) tabla->entradas[i]);
+//             }
+//         }
+//     }
+//     free(tabla->entradas);
+//     free(tabla);
+// }
+
 void destruir_tabla_paginas_recursivo(tabla_paginas* tabla) {
-    if (tabla == NULL) return;        //tear down
+    if (tabla == NULL) return;
+
     for (int i = 0; i < ENTRADAS_POR_TABLA; i++) {
         if (tabla->entradas[i] != NULL) {
-            if (tabla->es_nivel_final) { //si es ultima...
-                free(tabla->entradas[i]);
-            } else { //si no se vuelve a llamar
-                destruir_tabla_paginas_recursivo((tabla_paginas*)tabla->entradas[i]);
+            if (tabla->es_nivel_final) {
+                // Entrada de tipo entrada_tabla_pag*
+                entrada_tabla_pag* entrada = (entrada_tabla_pag*)tabla->entradas[i];
+                // Opcional: poner logs si estás debuggeando
+                // printf("[DEBUG] Liberando entrada final %p en nivel %d, indice %d\n", entrada, tabla->nivel, i);
+                free(entrada);
+            } else {
+                // Entrada de tipo tabla_paginas*
+                tabla_paginas* subtabla = (tabla_paginas*)tabla->entradas[i];
+                // printf("[DEBUG] Llamada recursiva en nivel %d, indice %d\n", tabla->nivel, i);
+                destruir_tabla_paginas_recursivo(subtabla);
             }
+            tabla->entradas[i] = NULL; // Evita punteros colgantes
         }
     }
+
+    // Liberar array de entradas y la propia tabla
     free(tabla->entradas);
+    tabla->entradas = NULL;
     free(tabla);
 }
+
 
 //crea estructura multinivel
 int crear_estructura_multinivel(tabla_paginas* tabla_raiz, int cantidad_paginas, int* marcos_asignados, t_log* logger) {
@@ -62,6 +94,7 @@ int crear_estructura_multinivel(tabla_paginas* tabla_raiz, int cantidad_paginas,
         for (int nivel = 0; nivel < CANTIDAD_NIVELES - 1; nivel++) {
             int indice = indices[nivel];
             //chequeo (existe, si no, crear)
+            pthread_mutex_lock(&mutex_tablas_paginas);
             if (tabla_actual->entradas[indice] == NULL) {
                 tabla_paginas* nueva_tabla = crear_tabla_paginas(nivel + 1, ENTRADAS_POR_TABLA);
                 if (!nueva_tabla) {        //tear down
@@ -72,14 +105,18 @@ int crear_estructura_multinivel(tabla_paginas* tabla_raiz, int cantidad_paginas,
                 //esu ltimo nivel?
                 nueva_tabla->es_nivel_final = (nivel + 1 == CANTIDAD_NIVELES - 1);
                 
+
+
                 //asigna tabla a indice (nivel)
                 tabla_actual->entradas[indice] = nueva_tabla;
+                
                 
                 log_info(logger, "Creada tabla nivel %d en índice %d", nivel + 1, indice);
             }
             
             //avanza al sgte nivel
             tabla_actual = (tabla_paginas*)tabla_actual->entradas[indice];
+            pthread_mutex_unlock(&mutex_tablas_paginas);
         }
         
         //ultimo nivel == crea ENTRADAS
@@ -93,6 +130,7 @@ int crear_estructura_multinivel(tabla_paginas* tabla_raiz, int cantidad_paginas,
             return -1;
         }
         
+        pthread_mutex_lock(&mutex_tablas_paginas);
         entrada->frame = marcos_asignados[pagina];  //marco asignado
         entrada->presente = true;                   //bit p = 1
         entrada->modificado = false;                //bit m = 0
@@ -100,7 +138,8 @@ int crear_estructura_multinivel(tabla_paginas* tabla_raiz, int cantidad_paginas,
         
         //asigna entrada al ultimo indice (donde va la data)
         tabla_actual->entradas[indice_final] = entrada;
-        
+        pthread_mutex_unlock(&mutex_tablas_paginas);
+
         log_info(logger, "Página %d -> Marco %d (índices: %d,%d)", 
                 pagina, marcos_asignados[pagina], indices[0], indices[1]);
     }

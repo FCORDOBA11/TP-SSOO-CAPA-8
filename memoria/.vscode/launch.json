@@ -6,7 +6,7 @@
       "type": "cppdbg",
       "request": "launch",
       "program": "${workspaceFolder}/bin/${workspaceFolderBasename}",
-      "args": ["./config/memoria_tlb.config"],
+      "args": ["./config/memoria_swap.config"],
       "stopAtEntry": false,
       "cwd": "${workspaceFolder}",
       "environment": [],

@@ -102,12 +102,24 @@ void inicializar_estructuras (t_log* logger){
 void destruir_proceso_completo(void* proceso_ptr) {
     proceso_mem* proc = (proceso_mem*)proceso_ptr;
     //liberar instrucciones
+    pthread_mutex_lock(&proc->mutex_proc);    
     for (int i = 0; i < proc->cantidad_instrucciones; i++) {
         free(proc->instrucciones[i]);
     }
     free(proc->instrucciones);
     //liberar estructura multinivel
-    destruir_tabla_paginas_recursivo(proc->tabla_principal);
+
+
+    pthread_mutex_lock(&mutex_tablas_paginas);
+    //destruir_tabla_paginas_recursivo(proc->tabla_principal);
+  if(proc->tabla_principal != NULL){
+   destruir_tabla_paginas_recursivo(proc->tabla_principal);
+   proc->tabla_principal = NULL;
+}
+    pthread_mutex_unlock(&mutex_tablas_paginas);
+    
+    pthread_mutex_unlock(&proc->mutex_proc);
+    
     //liberar marcos y métricas
     free(proc->marcos_asignados);
     destruir_metricas(proc->metricas);
@@ -279,7 +291,11 @@ void liberar_marcos_de_proceso(int* marcos_asignados, int cantidad_paginas){
 
 //Obtiene el puntero al inicio de una pagina
 void* obtener_pagina_de_memoria(proceso_mem* proc, int pagina, t_log* logger) {
+
+  pthread_mutex_lock(&proc->mutex_proc);
   int marco = obtener_marco_de_pagina(proc->tabla_principal, pagina, logger);
+  pthread_mutex_unlock(&proc->mutex_proc);
+  
   if (marco == -1) {     //tear down
     log_error(logger, "Error obteniendo marco para página %d del proceso PID %d", pagina, proc->pid);
     return NULL;
@@ -375,7 +391,9 @@ void  manejo_init_proc (int socket_cliente, t_log* logger, t_paquete* paquete){
     log_error(logger, "Error al crear tabla raíz para PID %d", pid);
     int fail = -1;
     send(socket_cliente, &fail, sizeof(int), 0);
+    pthread_mutex_lock(&proc->mutex_proc);
     liberar_marcos_de_proceso(proc->marcos_asignados, cantidad_paginas);
+    pthread_mutex_unlock(&proc->mutex_proc);
     for(int i = 0; i < proc->cantidad_instrucciones; i++){
       free(proc->instrucciones[i]);
     }
@@ -384,6 +402,7 @@ void  manejo_init_proc (int socket_cliente, t_log* logger, t_paquete* paquete){
     free(proc->marcos_asignados);
     free(nombreProc);
     free(proc);
+    
     return;
   }
   
@@ -398,8 +417,22 @@ void  manejo_init_proc (int socket_cliente, t_log* logger, t_paquete* paquete){
     int fail = -1;
     send(socket_cliente, &fail, sizeof(int), 0);
 
-    destruir_tabla_paginas_recursivo(tabla_raiz);
+    pthread_mutex_lock(&proc->mutex_proc);
+
+    pthread_mutex_lock(&mutex_tablas_paginas);
+    //destruir_tabla_paginas_recursivo(tabla_raiz);
+    if(proc->tabla_principal != NULL){
+   destruir_tabla_paginas_recursivo(proc->tabla_principal);
+   proc->tabla_principal = NULL;
+}
+    pthread_mutex_unlock(&mutex_tablas_paginas);
+    
+    pthread_mutex_unlock(&proc->mutex_proc);
+
+    pthread_mutex_lock(&proc->mutex_proc);
     liberar_marcos_de_proceso(proc->marcos_asignados, cantidad_paginas);
+    pthread_mutex_unlock(&proc->mutex_proc);
+    
     for(int i = 0; i < proc->cantidad_instrucciones; i++){
       free(proc->instrucciones[i]);
     }
@@ -541,33 +574,64 @@ void manejo_desuspender_proc(int socket_cliente, t_log* logger, t_paquete* paque
       int fail = -3;
       send(socket_cliente, &fail, sizeof(int), 0);
       log_error(logger, "Error al obtener página %d de PID %d", i, pid);
+      pthread_mutex_lock(&proc->mutex_proc);
       liberar_marcos_de_proceso(proc->marcos_asignados, cantidad_paginas);
+      pthread_mutex_unlock(&proc->mutex_proc);
       free(proc->marcos_asignados);
+
+      pthread_mutex_lock(&proc->mutex_proc);
       proc->marcos_asignados = NULL;
+      pthread_mutex_unlock(&proc->mutex_proc);
+      
       return;
     }
     if(!leer_pagina_de_swap(pid, i, buffer_pagina, TAM_PAGINA)){     //tear down
       int fail = -4;
       send (socket_cliente, &fail, sizeof(int), 0);
       log_error(logger, "Error al leer pagina %d de PID %d desde swap", i, pid);
+      
+      pthread_mutex_lock(&proc->mutex_proc);
       liberar_marcos_de_proceso(proc->marcos_asignados, cantidad_paginas);
+      pthread_mutex_unlock(&proc->mutex_proc);
+      
       free(proc->marcos_asignados);
+      
+      pthread_mutex_lock(&proc->mutex_proc);
       proc->marcos_asignados = NULL;
+      pthread_mutex_unlock(&proc->mutex_proc);
+      
       return;
     }
     inc_subidas_memoria(proc->metricas);
   }
 
   // Limpiar estructura multinivel anterior y crear nueva
-  destruir_tabla_paginas_recursivo(proc->tabla_principal);
+  
+  pthread_mutex_lock(&proc->mutex_proc);
+
+  pthread_mutex_lock(&mutex_tablas_paginas);
+  //destruir_tabla_paginas_recursivo(proc->tabla_principal);
+  if(proc->tabla_principal != NULL){
+   destruir_tabla_paginas_recursivo(proc->tabla_principal);
+   proc->tabla_principal = NULL;
+  }
+  pthread_mutex_unlock(&mutex_tablas_paginas);  
+
   proc->tabla_principal = crear_tabla_paginas(0, ENTRADAS_POR_TABLA);
+
+  pthread_mutex_unlock(&proc->mutex_proc);
+  
   if (!proc->tabla_principal) {     //tear down
     int fail = -5;
     send(socket_cliente, &fail, sizeof(int), 0);
     log_error(logger, "Error al crear tabla raíz para PID %d", pid);
+    pthread_mutex_lock(&proc->mutex_proc);
     liberar_marcos_de_proceso(proc->marcos_asignados, cantidad_paginas);
+    pthread_mutex_unlock(&proc->mutex_proc);
     free(proc->marcos_asignados);
+    pthread_mutex_lock(&proc->mutex_proc);
     proc->marcos_asignados = NULL;
+     pthread_mutex_unlock(&proc->mutex_proc);
     return;
   }
 
@@ -576,10 +640,25 @@ void manejo_desuspender_proc(int socket_cliente, t_log* logger, t_paquete* paque
     int fail = -6;
     send(socket_cliente, &fail, sizeof(int), 0);
     log_error(logger, "Error al recrear estructura multinivel para PID %d", pid);
-    destruir_tabla_paginas_recursivo(proc->tabla_principal);
+    pthread_mutex_lock(&proc->mutex_proc);
+
+    pthread_mutex_lock(&mutex_tablas_paginas);
+    //destruir_tabla_paginas_recursivo(proc->tabla_principal);
+    if(proc->tabla_principal != NULL){
+   destruir_tabla_paginas_recursivo(proc->tabla_principal);
+   proc->tabla_principal = NULL;
+}
+    pthread_mutex_unlock(&mutex_tablas_paginas);
+    
+    pthread_mutex_unlock(&proc->mutex_proc);
+
+    pthread_mutex_lock(&proc->mutex_proc);
     liberar_marcos_de_proceso(proc->marcos_asignados, cantidad_paginas);
+    pthread_mutex_unlock(&proc->mutex_proc);
     free(proc->marcos_asignados);
+     pthread_mutex_lock(&proc->mutex_proc);
     proc->marcos_asignados = NULL;
+     pthread_mutex_unlock(&proc->mutex_proc);
     return;
   }
 
@@ -616,8 +695,9 @@ void manejo_pedir_instruccion(int socket_cliente, t_log* logger, t_paquete* paqu
     log_error(logger, "PC %d fuera de rango para PID %d", pc, pid);
     return;
   }
-
+  pthread_mutex_lock(&proc->mutex_proc);
   char* instruccion = proc->instrucciones[pc];
+  pthread_mutex_unlock(&proc->mutex_proc);
   int tamInstruccion = strlen(instruccion) + 1;
   usleep(RETARDO_MEMORIA * 1000);
 
@@ -664,9 +744,13 @@ void manejo_finalizar_proc (int socket_cliente, t_log* logger, t_paquete* paquet
   }
 
   // Liberar marcos
+  pthread_mutex_lock(&proc->mutex_proc);
   liberar_marcos_de_proceso(proc->marcos_asignados, proc->cantidad_paginas);
+  pthread_mutex_unlock(&proc->mutex_proc);
+
   eliminar_paginas_de_proceso_en_swap(pid);
   // Liberar instrucciones
+  pthread_mutex_lock(&proc->mutex_proc);
   for (int i = 0; i < proc->cantidad_instrucciones; i++)
     free(proc->instrucciones[i]);
   free(proc->instrucciones);
@@ -674,10 +758,21 @@ void manejo_finalizar_proc (int socket_cliente, t_log* logger, t_paquete* paquet
   // Liberar metricas y tabla
   mostrar_metricas_log(proc->metricas, logger);
   destruir_metricas(proc->metricas);
-  destruir_tabla_paginas_recursivo(proc->tabla_principal);
+
+  pthread_mutex_lock(&mutex_tablas_paginas);
+  //destruir_tabla_paginas_recursivo(proc->tabla_principal)
+  if(proc->tabla_principal != NULL){
+   destruir_tabla_paginas_recursivo(proc->tabla_principal);
+   proc->tabla_principal = NULL;
+}
+  pthread_mutex_unlock(&mutex_tablas_paginas);
+
+  pthread_mutex_unlock(&proc->mutex_proc);
 
   free(proc->marcos_asignados);
   free(proc);
+
+  
 
   int resp = 0; // OK
   send(socket_cliente, &resp, sizeof(int), 0);

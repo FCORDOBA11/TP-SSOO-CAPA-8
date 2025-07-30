@@ -210,49 +210,48 @@ void ejecutar_instruccion(instruccion_t* inst_dec, int socket_memoria, int socke
     // --------- INSTRUCCIONES NORMALES ---------- // 
   case NOOP:
   // No hace nada
-  pc_pid_proceso->pc++;
-  break;
+    pc_pid_proceso->pc++;
+    break;
 
   case WRITE:
-  ejecutar_write(inst_dec, socket_memoria, pc_pid_proceso, data);
-  pc_pid_proceso->pc++;
+    ejecutar_write(inst_dec, socket_memoria, pc_pid_proceso, data);
+    pc_pid_proceso->pc++;
 
   break;
 
   case READ:
-  ejecutar_read(inst_dec, socket_memoria, pc_pid_proceso, data);
-  pc_pid_proceso->pc++;
+    ejecutar_read(inst_dec, socket_memoria, pc_pid_proceso, data);
+    pc_pid_proceso->pc++;
 
   break;
 
   case GOTO:
-  int nuevo_pc = atoi(inst_dec->argumentos[0]);
-  pc_pid_proceso->pc = nuevo_pc;
+    int nuevo_pc = atoi(inst_dec->argumentos[0]);
+    pc_pid_proceso->pc = nuevo_pc;
   //modificar_pc = false;
 
   break;
 
   // ---------------- INSTRUCCIONES PARA KERNEL ------------------------ // 
   case IO_SYS:
-  codigo_operacion = IO_SYS;
-  pc_pid_proceso->pc++;
-  paquete = crear_paquete(codigo_operacion);
-  // pid
+    codigo_operacion = IO_SYS;
+    pc_pid_proceso->pc++;
+    paquete = crear_paquete(codigo_operacion);
+    // pid y pc
+    agregar_a_paquete(paquete, &(pc_pid_proceso->pid), sizeof(int));
+    agregar_a_paquete(paquete, &(pc_pid_proceso->pc), sizeof(int));
+    // largo char
+    int largo = strlen(inst_dec->argumentos[0]) + 1;
+    agregar_a_paquete(paquete, &largo, sizeof(int));
+    // dispositivo
+    agregar_a_paquete(paquete, inst_dec->argumentos[0], largo);
+    // duracion
+    //log_info(data->logger,"sali en la tele %s", inst_dec->argumentos[1]);
+    int duracion = atoi(inst_dec->argumentos[1]);
+    agregar_a_paquete(paquete, &duracion, sizeof(int));
+    enviar_paquete(paquete, socket_dispatch);
 
-  agregar_a_paquete(paquete, &(pc_pid_proceso->pid), sizeof(int));
-  agregar_a_paquete(paquete, &(pc_pid_proceso->pc), sizeof(int));
-  // largo char
-  int largo = strlen(inst_dec->argumentos[0]) + 1;
-  agregar_a_paquete(paquete, &largo, sizeof(int));
-  // dispositivo
-  agregar_a_paquete(paquete, inst_dec->argumentos[0], largo);
-  // duracion
-  //log_info(data->logger,"sali en la tele %s", inst_dec->argumentos[1]);
-  int duracion = atoi(inst_dec->argumentos[1]);
-  agregar_a_paquete(paquete, &duracion, sizeof(int));
-  enviar_paquete(paquete, socket_dispatch);
-
-  eliminar_paquete(paquete);
+    eliminar_paquete(paquete);
 
   break;
 
