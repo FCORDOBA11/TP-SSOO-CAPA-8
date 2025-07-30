@@ -21,9 +21,10 @@ extern pcb_t** procesos_en_ejecucion;
 // int conectar(char* ip, int puerto);
 void* conectarconmemoria(void* args);
 void* crear_hilo_modulo_io(void* arg);
-void* crear_conexiones_cpu(void*);
 extern pthread_mutex_t mutex_pid_actual;
+void* crear_conexiones_cpu(void*);
 
+pthread_mutex_t mutex_conexions_cpus;
 int main(int argc, char* argv[]) {
     if(argc != 4){
         printf("Uso: %s <archivo_pseudocodigo> <tamanio_proceso>\n", argv[0]);
@@ -78,7 +79,7 @@ int main(int argc, char* argv[]) {
 
     //inicializar semaforos
     sem_init(&sem_corto_plazo, 0, 0);
-    sem_init(&sem_largo_plazo, 0,1);
+    sem_init(&sem_largo_plazo, 0,0);
     sem_init(&nuevo_io,0,0);
 
 
@@ -117,8 +118,10 @@ int main(int argc, char* argv[]) {
     argumentos_conexion* interrupt = cargar_argumentos("",kernel_log,PUERTO_ESCUCHA_INTERRUPT,"","conexion_interrupt_cpu");
     pthread_create(&hilo_interrupt,NULL, crear_hilo_modulo,interrupt);*/
 
+
     pthread_create(&conexions_cpus,NULL, crear_conexiones_cpu,NULL);
-    pthread_detach(&conexions_cpus);
+
+    //pthread_detach(&conexions_cpus);
     
     pthread_t hilo_IO;
     argumentos_conexion* IO = cargar_argumentos("",kernel_log,PUERTO_ESCUCHA_IO,"","conexion con ios");
@@ -214,12 +217,13 @@ void* conectarconmemoria(void* arg){
 }
 
 void* crear_conexiones_cpu(void*){
-int id=1;
+int id=0;
     int socket_serv_disp = iniciar_servidor(kernel_log, PUERTO_ESCUCHA_DISPATCH);
     int socket_interrupt_server = iniciar_servidor(kernel_log, PUERTO_ESCUCHA_INTERRUPT);
     while(1){
         int socket_dispatch = esperar_cliente(kernel_log, socket_serv_disp);
         cpu_t* cpu_a_cargar =malloc(sizeof(cpu_t));
+
         cpu_a_cargar->sock_disp = socket_dispatch;
         if (cpu_a_cargar->sock_disp == -1) {
             log_error(kernel_log, "Fallo la conexión con el modulo.");
@@ -232,6 +236,7 @@ int id=1;
         }
         cpu_a_cargar->id = id;
         cpu_a_cargar->ocupado = false;
+
         pthread_mutex_lock(&mutex_lista_cpus);
         list_add(lista_cpus,cpu_a_cargar );
         pthread_mutex_unlock(&mutex_lista_cpus);

@@ -100,9 +100,9 @@ void* planificador_corto_plazo(void* args) {
         op_code tipo_de_respuesta = respuesta->tipo;
         int pc_respuesta = respuesta->pc;
 
-         pthread_t hilo_syscall;
-         pthread_create(&hilo_syscall,NULL,atender_syscall, respuesta);
-         pthread_detach(hilo_syscall);
+        pthread_t hilo_syscall;
+        pthread_create(&hilo_syscall,NULL,atender_syscall, respuesta);
+        pthread_detach(hilo_syscall);
 
 
         if(tipo_de_respuesta == INIT_PROC_SYS) {

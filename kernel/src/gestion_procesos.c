@@ -48,6 +48,8 @@ pcb_t* crear_pcb(int tamanio,char* nombre_archivo) {
 
     log_info(kernel_log, "## (%d) Se crea el proceso - Estado: NEW", nuevo_proceso->pid);
 
+    sem_post(&sem_largo_plazo);
+
 
     return nuevo_proceso;
 }
@@ -67,20 +69,18 @@ char* estado_proceso_a_string(estado_proceso estado) {
 }
 
 void cambiar_estado(pcb_t* pcb, estado_proceso nuevo_estado) {
-    log_info(kernel_log, "## (%d) Pasa del estado %s al estado %s",
-            pcb->pid,
-            estado_proceso_a_string(pcb->estado),
-            estado_proceso_a_string(nuevo_estado));
 
-            // if(nuevo_estado == SUSP_BLOKED) {
-            //     pthread_mutex_unlock(&pcb->mutex);
-            // }
+
 
             pthread_mutex_lock(&pcb->mutex);
+
+            log_info(kernel_log, "## (%d) Pasa del estado %s al estado %s", pcb->pid, estado_proceso_a_string(pcb->estado), estado_proceso_a_string(nuevo_estado));
+            
             if(nuevo_estado == pcb->estado) {
                 pthread_mutex_unlock(&pcb->mutex);
                 return;
             }
+
             pthread_mutex_unlock(&pcb->mutex);
 
 
@@ -109,11 +109,16 @@ void cambiar_estado(pcb_t* pcb, estado_proceso nuevo_estado) {
             log_info(kernel_log, " (%d) - Cantidad de procesos en ejecución: %d", pcb->pid, cant_procesos_en_ejecucion);
 
             log_warning(kernel_log, "LSITA CPUUUUUUUUUUUUUUUS EN READYUYYYYYYY, %d", list_size(lista_cpus));
+
             pthread_mutex_lock(&mutex_lista_cpus);
-            for(int i=0;i < list_size(lista_cpus);i++){
-                if(procesos_en_ejecucion[i] != NULL) cant_procesos_en_ejecucion++;
-            }
+            int tamanio_lista_cpus = list_size(lista_cpus);
             pthread_mutex_unlock(&mutex_lista_cpus);
+
+            for(int i=0;i < tamanio_lista_cpus;i++){
+                pthread_mutex_lock(&mutex_exec[i]);
+                if(procesos_en_ejecucion[i] != NULL) cant_procesos_en_ejecucion++;
+                pthread_mutex_unlock(&mutex_exec[i]);
+            }
 
              log_info(kernel_log, "----------cantidad procesos ----------------------%d", cant_procesos_en_ejecucion);
 

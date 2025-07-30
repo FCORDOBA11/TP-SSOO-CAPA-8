@@ -21,6 +21,7 @@ extern pthread_mutex_t mutex_fin_conexiones_cpu;
 extern pthread_mutex_t mutex_cola_susp_blocked;
 extern pthread_t conexions_cpus;
 
+
 extern t_list* cola_susp_ready;
 extern t_log* kernel_log;
 extern t_list* lista_cpus;
@@ -29,8 +30,11 @@ pcb_t** procesos_en_ejecucion = NULL;
 void esperar_inicio_planificacion() {
     log_info(kernel_log,"Planificador en STOP. Presione Enter para iniciar...\n");
     getchar();
+
+
     pthread_cancel(conexions_cpus);
     pthread_join(conexions_cpus, NULL);
+
 
     pthread_mutex_lock(&mutex_lista_cpus);
     int cantidad_cpus = list_size(lista_cpus);

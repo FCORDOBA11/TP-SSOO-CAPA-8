@@ -20,7 +20,7 @@ void* atender_syscall(t_syscall* syscall) {
 
             //cambiar_estado(pcb, READY);
             //sem_post(&sem_corto_plazo);
-            sem_post(&sem_largo_plazo);
+            //sem_post(&sem_largo_plazo);
             
             break;
 
@@ -30,6 +30,8 @@ void* atender_syscall(t_syscall* syscall) {
             pthread_mutex_lock(&pcb->mutex);
             pcb->pc = syscall->pc;
             pthread_mutex_unlock(&pcb->mutex);
+
+            
             
             cambiar_estado(pcb, EXIT);
             
@@ -204,19 +206,22 @@ t_syscall* recibir_syscall(int socket_cpu) {
 pcb_t* buscar_en_lista(t_list* lista, pthread_mutex_t* mutex, int pid) {
     pcb_t* resultado = NULL;
     pthread_mutex_lock(mutex);
+
     for (int i = 0; i < list_size(lista); i++) {
         pcb_t* pcb = list_get(lista, i);
+        
         if (pcb->pid == pid) {
             resultado = pcb;
             break;
         }
 
-
     }
+
     pthread_mutex_unlock(mutex);
     return resultado;
 
 }
+
 
 pcb_t* buscar_pcb_por_pid(int pid) {
     pcb_t* pcb = NULL;

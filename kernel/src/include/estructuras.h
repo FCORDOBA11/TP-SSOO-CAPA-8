@@ -113,6 +113,7 @@ extern pthread_mutex_t mutex_dispositivos_io;
 extern pthread_mutex_t mutex_cola_bloqueados;
 extern pthread_mutex_t mutex_exec[5];
 extern pthread_mutex_t mutex_lista_cpus;
+extern pthread_mutex_t mutex_conexions_cpus;
 
 extern sem_t sem_largo_plazo;
 extern sem_t sem_corto_plazo;

@@ -49,6 +49,7 @@ pthread_mutex_t mutex_lista_cpus;
 pthread_mutex_t mutex_pid_actual;
 
 
+
 sem_t sem_largo_plazo;
 sem_t sem_corto_plazo;
 sem_t nuevo_io;
