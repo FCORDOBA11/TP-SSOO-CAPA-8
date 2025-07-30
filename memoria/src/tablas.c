@@ -77,9 +77,12 @@ void destruir_tabla_paginas_recursivo(tabla_paginas* tabla) {
 //crea estructura multinivel
 int crear_estructura_multinivel(tabla_paginas* tabla_raiz, int cantidad_paginas, int* marcos_asignados, t_log* logger) {
     //para cada página del proceso...
+
+    tabla_raiz->es_nivel_final = (CANTIDAD_NIVELES == 1);
+
     for (int pagina = 0; pagina < cantidad_paginas; pagina++) {
         //calcula indice de cada nivel
-        int indices[CANTIDAD_NIVELES];
+        int indices[CANTIDAD_NIVELES]; 
         int resto = pagina;
         //dividir el número de página en índices para cada nivel
         for (int nivel = CANTIDAD_NIVELES - 1; nivel >= 0; nivel--) {
@@ -103,9 +106,8 @@ int crear_estructura_multinivel(tabla_paginas* tabla_raiz, int cantidad_paginas,
                 }
                 
                 //esu ltimo nivel?
-                nueva_tabla->es_nivel_final = (nivel + 1 == CANTIDAD_NIVELES - 1);
+                nueva_tabla->es_nivel_final = ((nivel + 1) == (CANTIDAD_NIVELES - 1));
                 
-
 
                 //asigna tabla a indice (nivel)
                 tabla_actual->entradas[indice] = nueva_tabla;
