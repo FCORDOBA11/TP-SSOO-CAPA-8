@@ -154,6 +154,7 @@ int crear_estructura_multinivel(tabla_paginas* tabla_raiz, int cantidad_paginas,
     
     return 0; //FUNCA !!!
 }
+}
 
 //obteniene el marco fisico de una pagina
 int obtener_marco_de_pagina(tabla_paginas* tabla_raiz, int numero_pagina, t_log* logger) {
