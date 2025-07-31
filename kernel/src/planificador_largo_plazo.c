@@ -179,7 +179,7 @@ void* planificador_largo_plazo(void* _) {
                 pthread_mutex_unlock(&mutex_cola_new);
                 continue;
             }
-            log_info(kernel_log, "pase el list sort");
+            //log_info(kernel_log, "pase el list sort");
             //int i = 0;
             while (!list_is_empty(cola_new)) {
                 pcb_t* pcb = list_get(cola_new,0);
