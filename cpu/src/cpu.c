@@ -85,7 +85,7 @@ void* conectar_kernel_dispatch(void* args) {
   send(socket_memoria, &codigo, sizeof(op_code), 0);
   // Recibir PCBs
   while (1) {
-    log_info(data->logger, "Esperando PCB desde Kernel...");
+    //log_info(data->logger, "Esperando PCB desde Kernel...");
 
     pc_pid_proceso_t* pc_pid_proceso = recibir_pc_pid(socket_dispatch, data);
     if (pc_pid_proceso == NULL) {
@@ -109,7 +109,7 @@ void* conectar_kernel_dispatch(void* args) {
       char* instruccion_recibida = recibir_instruccion_de_memoria(socket_memoria, pc_pid_proceso->pc, pc_pid_proceso->pid);
       // a modo debug
 
-      log_info(data->logger, "Instrucción recibida sin decodificar: '%s'", instruccion_recibida);
+      //log_info(data->logger, "Instrucción recibida sin decodificar: '%s'", instruccion_recibida);
 
       // FASE DECODE
       instruccion_t* instruccion_decodificada = decodificar_instruccion(instruccion_recibida);
@@ -123,7 +123,7 @@ void* conectar_kernel_dispatch(void* args) {
       }
 
       // a modo debug
-      log_info(data->logger, "Instrucción decodificada: %s", instruccion_a_string(instruccion_decodificada->tipo_instruccion));
+      //log_info(data->logger, "Instrucción decodificada: %s", instruccion_a_string(instruccion_decodificada->tipo_instruccion));
 
       // FASE EXECUTE
       ejecutar_instruccion(instruccion_decodificada, socket_memoria, socket_dispatch, pc_pid_proceso, data);
@@ -348,14 +348,14 @@ void ejecutar_write(instruccion_t* inst_dec, int socket_memoria, pc_pid_proceso_
       entrada_cache_t* entrada_cache = list_get(CACHE, resultado_cache);
 
       // ACTUALIZO VALORES
-      log_info(data->logger, "la pagina antes %s", entrada_cache->contenido);
+      //log_info(data->logger, "la pagina antes %s", entrada_cache->contenido);
       entrada_cache->modificado = true;
       entrada_cache->uso = true;
 
       // Escribir el valor en la posición específica (desplazamiento) de la página
       memcpy(entrada_cache->contenido + desplazamiento, valor_a_escribir, tamanioValor); // -1 para no incluir el '\0'
 
-      log_info(data->logger, "la pagina desp %s", entrada_cache->contenido);
+      //log_info(data->logger, "la pagina desp %s", entrada_cache->contenido);
       int dir_fisica = entrada_cache->pagina * tam_pagina + desplazamiento;
 
       log_info(data->logger, "PID: %d - Acción: WRITE - Dirección física: %d - Valor: %s", pc_pid_proceso->pid, dir_fisica, valor_a_escribir);
@@ -883,15 +883,15 @@ int conectar_y_hacer_handshake_con_kernel(argumentos_conexion_cpu* data) {
     pthread_exit(NULL);
   }
 
-  log_info(data->logger, "Conectado a %s en %s:%d", data->nombre_conexion, ip, puerto);
-  log_info(data->logger, "%s conectada. Esperando peticiones...", data->identificador);
+  //log_info(data->logger, "Conectado a %s en %s:%d", data->nombre_conexion, ip, puerto);
+  //log_info(data->logger, "%s conectada. Esperando peticiones...", data->identificador);
 
   // Handshake
   char* handshake = data->identificador;
   uint32_t size = strlen(handshake) + 1;
   send(socket, &size, sizeof(uint32_t), 0);
   send(socket, handshake, size, 0);
-  log_info(data->logger, "Handshake enviado con ID: %s", handshake);
+  //log_info(data->logger, "Handshake enviado con ID: %s", handshake);
 
   return socket;
 }
@@ -1007,7 +1007,7 @@ void actualizar_tlb(int nro_pagina, argumentos_conexion_cpu* data, int marco_mem
 
   // Reemplazo de TLB según el algoritmo
   if (strcmp(data->config->reemplazo_tlb, "FIFO") == 0) {
-    log_info(data->logger, "ACTUALIZANDO TLB CON %s \n", data->config->reemplazo_tlb);
+    //log_info(data->logger, "ACTUALIZANDO TLB CON %s \n", data->config->reemplazo_tlb);
 
     entrada_tlb_t* entrada_tlb = list_remove(TLB, 0);
 
@@ -1019,7 +1019,7 @@ void actualizar_tlb(int nro_pagina, argumentos_conexion_cpu* data, int marco_mem
   }
   else if (strcmp(data->config->reemplazo_tlb, "LRU") == 0) {
     // LRU: reemplazar la entrada menos recientemente usada
-    log_info(data->logger, "CARGANDO PAGINA TLB CON %s \n", data->config->reemplazo_tlb);
+    //log_info(data->logger, "CARGANDO PAGINA TLB CON %s \n", data->config->reemplazo_tlb);
 
     entrada_tlb_t* entrada_tlb = list_get(TLB, 0);
     int menor_tiempo = entrada_tlb->timestamp;
@@ -1098,7 +1098,7 @@ void actualizar_cache(int nro_pagina, argumentos_conexion_cpu* data, char* conte
 
     // Algoritmo CLOCK
     if (strcmp(data->config->reemplazo_cache, "CLOCK") == 0) {
-        log_info(data->logger, "CARGANDO PAGINA CACHE CON CLOCK");
+       // log_info(data->logger, "CARGANDO PAGINA CACHE CON CLOCK");
         int vueltas = 0;
         while (vueltas < 2 * cache_size) { // máximo dos vueltas
             entrada_cache_t* entrada_cache = list_get(CACHE, puntero_clock);
@@ -1128,7 +1128,7 @@ void actualizar_cache(int nro_pagina, argumentos_conexion_cpu* data, char* conte
 
     // Algoritmo CLOCK-M
     else if (strcmp(data->config->reemplazo_cache, "CLOCK-M") == 0) {
-        log_info(data->logger, "CARGANDO PAGINA CACHE CON CLOCK-M");
+       // log_info(data->logger, "CARGANDO PAGINA CACHE CON CLOCK-M");
         int reemplazado = 0;
         int vueltas = 0;
 
@@ -1234,7 +1234,7 @@ uint32_t MMU_traductor(int nro_pagina, int pid, argumentos_conexion_cpu* data, i
   for (i = 0; i < data->config->niveles; i++) {
     int divisor = pow(data->config->entradas_tabla, data->config->niveles - i - 1);
     paginas[i] = (nro_pagina / divisor) % data->config->entradas_tabla;
-    log_info(data->logger, "los paginas que manda cpu son %d", paginas[i]);
+   // log_info(data->logger, "los paginas que manda cpu son %d", paginas[i]);
   }
   t_paquete* paqueteEnviado = crear_paquete(SOLICITUD_MARCO_MEMORIA);
   agregar_a_paquete(paqueteEnviado, &pid, sizeof(int));
