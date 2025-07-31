@@ -616,8 +616,9 @@ void ejecutar_read(instruccion_t* inst_dec, int socket_memoria, pc_pid_proceso_t
 
       char* valor_leido = malloc(tamanio_recibido+1);
       //char* valor_leido = malloc(data->config->tam_pagina);
-      memset(valor_leido, 0, tamanio );  //---------------------
+      //memset(valor_leido, 0, tamanio );  //---------------------
       memcpy(valor_leido, paquete_recibido->buffer->stream + offset, tamanio_recibido);
+      valor_leido[tamanio_recibido] = '\0'; //asegurar que el string este terminado en nulo
 
       log_info(data->logger, "PID: %d - Acción: READ - Dirección física: %d - Valor: %s", pc_pid_proceso->pid, dir_fisica, valor_leido);
 
@@ -752,8 +753,9 @@ void ejecutar_read(instruccion_t* inst_dec, int socket_memoria, pc_pid_proceso_t
 
     char* valor_leido = malloc(tamanio_recibido + 1);
     //char* valor_leido = malloc(data->config->tam_pagina);
-    memset(valor_leido, 0, tamanio);  //---------------------
+    //memset(valor_leido, 0, tamanio);  //---------------------
     memcpy(valor_leido, paquete_recibido->buffer->stream + offset, tamanio_recibido);
+    valor_leido[tamanio_recibido] = '\0';
     printf("DEBUG - LECTURA DE MEMORIA - PAGINA: %d - VALOR: %s \n", nro_pagina, valor_leido);
 
     // char* valor_a_leer = malloc(tamanio + 1);
@@ -774,8 +776,9 @@ void ejecutar_read(instruccion_t* inst_dec, int socket_memoria, pc_pid_proceso_t
     eliminar_paquete(paquete);
     //free(valor_a_leer);
     free(valor_leido);
-  } else {
-    printf("ESTA ENTRANDO AL FINAL EN ELSE? \n");
+  } else if(data->config->entradas_cache == 0 && data->config->entradas_tlb == 0){
+    printf("NO HAY CAHCE NI TLB");
+    
     t_paquete* paquete = crear_paquete(READ);
     agregar_a_paquete(paquete, &(pc_pid_proceso->pid), sizeof(int));
     uint32_t dir_fisica = marco_memoria * tam_pagina;
@@ -803,6 +806,7 @@ void ejecutar_read(instruccion_t* inst_dec, int socket_memoria, pc_pid_proceso_t
     eliminar_paquete(paquete);
     free(valor_leido);
   }
+  
 }
 
 // FUNCION DECODE
