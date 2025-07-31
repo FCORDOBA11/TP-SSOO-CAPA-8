@@ -343,7 +343,7 @@ void manejar_solicitud_io(int pid,int pc, char* dispositivo, int duracion, int s
 
     io_encolar_proceso(dispositivo, pcb, duracion);
     //io_encolar_proceso_general(dispositivo, pcb, duracion);
-    log_info(kernel_log, " PID - (%d) - Proceso bloqueado por IO en %s durante %d ms", pid, dispositivo, duracion);
+    //log_info(kernel_log, " PID - (%d) - Proceso bloqueado por IO en %s durante %d ms", pid, dispositivo, duracion);
 
     // 3. Si el dispositivo está libre, enviar la petición al módulo IO
     if (io_libre(dispositivo)) {
