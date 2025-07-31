@@ -34,7 +34,7 @@ void* planificador_corto_plazo(void* args) {
                 }
                 pthread_mutex_unlock(&candidato->mutex);
             }
-            log_info(kernel_log, "MIN INDEX %d",min_idx);
+            //log_info(kernel_log, "MIN INDEX %d",min_idx);
             if (min_idx != -1){
                 pcb = list_remove(cola_ready, min_idx);
             }
@@ -56,19 +56,19 @@ void* planificador_corto_plazo(void* args) {
 
         //Enviar PCB a la CPU 
         pthread_mutex_lock(&mutex_lista_cpus);
-        log_warning(kernel_log, "-------------------------------CPU AGARRA %d", list_size(lista_cpus));
+        //log_warning(kernel_log, "-------------------------------CPU AGARRA %d", list_size(lista_cpus));
         cpu_t* cpu = list_get(lista_cpus,cpu_ident->id_cpu-1);
         pthread_mutex_unlock(&mutex_lista_cpus);
 
         enviar_pcb_a_cpu(pcb, cpu_ident->soket_dispch); //CAMBIAR A LISTA DE CPUS
-        log_info(kernel_log, "SE ENVIO PCB A CPU con esta estimacion %d",pcb->estimacion);
+        //log_info(kernel_log, "SE ENVIO PCB A CPU con esta estimacion %d",pcb->estimacion);
         
         t_syscall* respuesta = recibir_syscall(cpu_ident->soket_dispch);
 
         log_info(kernel_log, "## (%d) - Solicitó syscall: %s", respuesta->pid,  opCodeAString(respuesta->tipo));
 
-        log_info(kernel_log, "RECIBI RESPUESTA DE CPU");
-        log_info(kernel_log, "ESTIMACION DE PCB DESDE CORTO PLAZO %d", pcb->estimacion);
+        //log_info(kernel_log, "RECIBI RESPUESTA DE CPU");
+        //log_info(kernel_log, "ESTIMACION DE PCB DESDE CORTO PLAZO %d", pcb->estimacion);
       
 
         if(respuesta->tipo == EXIT_SYS) {
@@ -81,18 +81,18 @@ void* planificador_corto_plazo(void* args) {
         if(respuesta->tipo != INIT_PROC_SYS) {
 
         rafaga_real = temporal_gettime(tiempoEnExecute);
-        log_info(kernel_log, "TIEMPO EN EXECUTEEEEE %d", rafaga_real);
+        //log_info(kernel_log, "TIEMPO EN EXECUTEEEEE %d", rafaga_real);
         temporal_destroy(tiempoEnExecute);
     
         //Actualizar estimacion
         pthread_mutex_lock(&pcb->mutex);
         
         pcb->estimacion_anterior = pcb->estimacion;
-        log_info(kernel_log, "ESTIMACION ANTES DE SER ACTUALIZADAAAAA ---------------%d", pcb->estimacion);
+        //log_info(kernel_log, "ESTIMACION ANTES DE SER ACTUALIZADAAAAA ---------------%d", pcb->estimacion);
 
         pcb->estimacion = ALFA * rafaga_real + (1 - ALFA) * pcb->estimacion_anterior;
 
-        log_info(kernel_log, "ESTIMACION ACTUALIZADAAAAA ---------------%d", pcb->estimacion);
+        //log_info(kernel_log, "ESTIMACION ACTUALIZADAAAAA ---------------%d", pcb->estimacion);
 
         pthread_mutex_unlock(&pcb->mutex);
         }
