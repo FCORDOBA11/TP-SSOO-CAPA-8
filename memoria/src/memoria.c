@@ -161,7 +161,7 @@ void* hilo_cliente(void* arg){
 
 //Lanza el servidor multihilo, acepta conexiones y crea hilos para cada cliente
 void servidor_multihilo(int puerto, t_log* logger){
-  int server_fd = socket(AF_INET, SOCK_STREAM, 0);
+  /*int server_fd = socket(AF_INET, SOCK_STREAM, 0);
   struct sockaddr_in direccion = {0};
   direccion.sin_family = AF_INET;
   direccion.sin_addr.s_addr = INADDR_ANY;
@@ -170,7 +170,8 @@ void servidor_multihilo(int puerto, t_log* logger){
   bind (server_fd, (struct sockaddr*)&direccion, sizeof(direccion));
   listen (server_fd, SOMAXCONN);
 
-  log_info(logger, "Servidor escuchando en puerto %d", puerto);
+  log_info(logger, "Servidor escuchando en puerto %d", puerto);*/
+  iniciar_servidor(logger,puerto);
 
   while (1){
     int socket_cliente = accept(server_fd, NULL, NULL);
