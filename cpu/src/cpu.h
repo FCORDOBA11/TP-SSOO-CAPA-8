@@ -12,7 +12,7 @@
 typedef struct{
   //uint32_t dir_fisica;
   //int pid;
-  //int marco;
+  int marco;
   int pagina;
   char* contenido;
   bool modificado;

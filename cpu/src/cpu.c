@@ -414,7 +414,7 @@ void ejecutar_write(instruccion_t* inst_dec, int socket_memoria, pc_pid_proceso_
       // ACTUALIZAR CACHE
       bool row = true;
       if(data->config->entradas_cache > 0){
-        actualizar_cache(entrada_tlb->marco, data, valor_a_escribir, socket_memoria, pc_pid_proceso->pid, dir_fisica-desplazamiento, entrada_tlb->marco, row);
+        actualizar_cache(entrada_tlb->pagina, data, valor_a_escribir, socket_memoria, pc_pid_proceso->pid, dir_fisica-desplazamiento, entrada_tlb->marco, row);
       }
 
       return;
@@ -463,7 +463,8 @@ void ejecutar_write(instruccion_t* inst_dec, int socket_memoria, pc_pid_proceso_
     /// actualizar cahe
     // poner calor lido
     bool row = true;
-    actualizar_cache(marco_memoria, data, valor_leido, socket_memoria, pc_pid_proceso->pid, dir_fisica, marco_memoria, row);
+    //actualizar_cache(marco_memoria, data, valor_leido, socket_memoria, pc_pid_proceso->pid, dir_fisica, marco_memoria, row);
+    actualizar_cache(nro_pagina, data, valor_leido, socket_memoria, pc_pid_proceso->pid, dir_fisica, marco_memoria, row);
 
 
     // LIBERAR RECURSOS
@@ -519,7 +520,7 @@ void ejecutar_write(instruccion_t* inst_dec, int socket_memoria, pc_pid_proceso_
     /// actualizar cahe
     // poner calor lido
     bool row = true;
-    actualizar_cache(marco_memoria, data, valor_leido, socket_memoria, pc_pid_proceso->pid, dir_fisica, marco_memoria, row);
+    actualizar_cache(nro_pagina, data, valor_leido, socket_memoria, pc_pid_proceso->pid, dir_fisica, marco_memoria, row);
 
 
     // LIBERAR RECURSOS
@@ -625,7 +626,7 @@ void ejecutar_read(instruccion_t* inst_dec, int socket_memoria, pc_pid_proceso_t
       // ACTUALIZAR CACHE
       bool row = false; // no es write
       if(data->config->entradas_cache > 0){
-        actualizar_cache(entrada_tlb->marco, data, valor_leido, socket_memoria, pc_pid_proceso->pid, dir_fisica-desplazamiento, entrada_tlb->marco, row);
+        actualizar_cache(entrada_tlb->pagina, data, valor_leido, socket_memoria, pc_pid_proceso->pid, dir_fisica-desplazamiento, entrada_tlb->marco, row);
       }
 
       free(valor_leido);
@@ -669,7 +670,7 @@ void ejecutar_read(instruccion_t* inst_dec, int socket_memoria, pc_pid_proceso_t
     printf("DEBUG PAGINA LEIDA EN READ CUANDO NO ESTA EN CACHE: %s\n", valor_leido);
     // ACTUALIZAR CACHE - TLB
     bool row = false;
-    actualizar_cache(marco_memoria, data, valor_leido, socket_memoria, pc_pid_proceso->pid, dir_fisica, marco_memoria, row);
+    actualizar_cache(nro_pagina, data, valor_leido, socket_memoria, pc_pid_proceso->pid, dir_fisica, marco_memoria, row);
     actualizar_tlb(nro_pagina, data, marco_memoria);
 
     char* valor_a_leer = malloc(tamanio + 1);
@@ -714,7 +715,7 @@ void ejecutar_read(instruccion_t* inst_dec, int socket_memoria, pc_pid_proceso_t
     printf("DEBUG PAGINA LEIDA EN READ CUANDO NO ESTA EN CACHE: %s\n", valor_leido);
     // ACTUALIZAR CACHE - TLB
     bool row = false;
-    actualizar_cache(marco_memoria, data, valor_leido, socket_memoria, pc_pid_proceso->pid, dir_fisica, marco_memoria, row);
+    actualizar_cache(nro_pagina, data, valor_leido, socket_memoria, pc_pid_proceso->pid, dir_fisica, marco_memoria, row);
 
     char* valor_a_leer = malloc(tamanio + 1);
     memcpy(valor_a_leer, valor_leido + desplazamiento, tamanio);
@@ -1092,9 +1093,6 @@ void actualizar_tlb(int nro_pagina, argumentos_conexion_cpu* data, int marco_mem
   }
 }
 
-
-
-
 void limpiar_tlb(int entradas_tlb) {
   // Inicializar TLB con las configuraciones
   int i;
@@ -1137,6 +1135,7 @@ void actualizar_cache(int nro_pagina, argumentos_conexion_cpu* data, char* conte
     for (int i = 0; i < cache_size; i++) {
         entrada_cache_t* entrada_cache = list_get(CACHE, i);
         if (entrada_cache->pagina == -1) {
+            entrada_cache->marco = marco_memoria;
             entrada_cache->pagina = nro_pagina;
             memcpy(entrada_cache->contenido, contenido, data->config->tam_pagina);
             entrada_cache->uso = true;
@@ -1159,8 +1158,9 @@ void actualizar_cache(int nro_pagina, argumentos_conexion_cpu* data, char* conte
                 if (entrada_cache->modificado) {
                     uint32_t dir_fisica_vieja = entrada_cache->pagina * data->config->tam_pagina;
                     enviar_pagina_a_memoria(dir_fisica_vieja, entrada_cache->contenido, socket_memoria, pid, data);
-                    log_info(data->logger, "PID: %d - Memory Update - Página: %d - Frame: %d", pid, entrada_cache->pagina, marco_memoria);
+                    log_info(data->logger, "PID: %d - Memory Update - Página: %d - Frame: %d", pid, entrada_cache->pagina, entrada_cache->marco);
                 }
+                entrada_cache->marco = marco_memoria;
                 entrada_cache->pagina = nro_pagina;
                 entrada_cache->modificado = r_o_w;
                 entrada_cache->uso = true;
@@ -1188,6 +1188,7 @@ void actualizar_cache(int nro_pagina, argumentos_conexion_cpu* data, char* conte
         while (!reemplazado && vueltas < 2 * cache_size) {
             entrada_cache_t* entrada_cache = list_get(CACHE, puntero_clock);
             if (!entrada_cache->uso && !entrada_cache->modificado) {
+                entrada_cache->marco = marco_memoria;
                 entrada_cache->pagina = nro_pagina;
                 entrada_cache->modificado = r_o_w;
                 entrada_cache->uso = true;
@@ -1204,12 +1205,14 @@ void actualizar_cache(int nro_pagina, argumentos_conexion_cpu* data, char* conte
         }
         // Segunda vuelta: uso == 0 && modificado == 1
         vueltas = 0;
+        printf("NO HAY 0 0, AHORA SE BUSCA 0 1\n");
         while (!reemplazado && vueltas < 2 * cache_size) {
             entrada_cache_t* entrada_cache = list_get(CACHE, puntero_clock);
             if (!entrada_cache->uso && entrada_cache->modificado) {
                 uint32_t dir_fisica_vieja = entrada_cache->pagina * data->config->tam_pagina;
                 enviar_pagina_a_memoria(dir_fisica_vieja, entrada_cache->contenido, socket_memoria, pid, data);
-                log_info(data->logger, "PID: %d - Memory Update - Página: %d - Frame: %d", pid, entrada_cache->pagina, marco_memoria);
+                log_info(data->logger, "PID: %d - Memory Update - Página: %d - Frame: %d", pid, entrada_cache->pagina, entrada_cache->marco);
+                entrada_cache->marco = marco_memoria;
                 entrada_cache->pagina = nro_pagina;
                 entrada_cache->modificado = r_o_w;
                 entrada_cache->uso = true;
