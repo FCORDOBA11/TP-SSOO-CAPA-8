@@ -6,7 +6,7 @@
       "type": "cppdbg",
       "request": "launch",
       "program": "${workspaceFolder}/bin/${workspaceFolderBasename}",
-      "args": ["0","./config/memoria_swap.config", "../memoria/config/memoria_swap.config"],
+      "args": ["0","./config/plani_corto_plazo_0.config", "../memoria/config/plani_corto_plazo.config"],
       "stopAtEntry": false,
       "cwd": "${workspaceFolder}",
       "environment": [],

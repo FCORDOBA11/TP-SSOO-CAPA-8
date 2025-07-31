@@ -236,6 +236,10 @@ void ejecutar_instruccion(instruccion_t* inst_dec, int socket_memoria, int socke
   case IO_SYS:
     codigo_operacion = IO_SYS;
     pc_pid_proceso->pc++;
+
+    limpiar_cache(pc_pid_proceso->pid, socket_memoria, data);
+    limpiar_tlb(data->config->entradas_tlb);
+
     paquete = crear_paquete(codigo_operacion);
     // pid y pc
     agregar_a_paquete(paquete, &(pc_pid_proceso->pid), sizeof(int));
@@ -280,6 +284,10 @@ void ejecutar_instruccion(instruccion_t* inst_dec, int socket_memoria, int socke
   case DUMP_MEMORY_SYS:
   codigo_operacion = DUMP_MEMORY_SYS;
   pc_pid_proceso->pc++;
+
+  limpiar_cache(pc_pid_proceso->pid, socket_memoria, data);
+  limpiar_tlb(data->config->entradas_tlb);
+
   paquete = crear_paquete(codigo_operacion);
   agregar_a_paquete(paquete, &(pc_pid_proceso->pid), sizeof(int));
   agregar_a_paquete(paquete, &(pc_pid_proceso->pc), sizeof(int));
@@ -293,6 +301,10 @@ void ejecutar_instruccion(instruccion_t* inst_dec, int socket_memoria, int socke
   limpiar_cache(pc_pid_proceso->pid, socket_memoria, data);
   codigo_operacion = EXIT_SYS;
   pc_pid_proceso->pc++;
+
+  limpiar_cache(pc_pid_proceso->pid, socket_memoria, data);
+  limpiar_tlb(data->config->entradas_tlb);
+
   paquete = crear_paquete(codigo_operacion);
   agregar_a_paquete(paquete, &(pc_pid_proceso->pid), sizeof(int));
   agregar_a_paquete(paquete, &(pc_pid_proceso->pc), sizeof(int));
@@ -602,8 +614,8 @@ void ejecutar_read(instruccion_t* inst_dec, int socket_memoria, pc_pid_proceso_t
       memcpy(&tamanio_recibido, paquete_recibido->buffer->stream + offset, sizeof(int));
       offset += sizeof(int);
 
-      //char* valor_leido = malloc(tamanio_recibido+1);
-      char* valor_leido = malloc(data->config->tam_pagina);
+      char* valor_leido = malloc(tamanio_recibido+1);
+      //char* valor_leido = malloc(data->config->tam_pagina);
       memset(valor_leido, 0, tamanio );  //---------------------
       memcpy(valor_leido, paquete_recibido->buffer->stream + offset, tamanio_recibido);
 
@@ -738,8 +750,8 @@ void ejecutar_read(instruccion_t* inst_dec, int socket_memoria, pc_pid_proceso_t
     memcpy(&tamanio_recibido, paquete_recibido->buffer->stream + offset, sizeof(int));
     offset += sizeof(int);
 
-    // char* valor_leido = malloc(tamanio_recibido + 1);
-    char* valor_leido = malloc(data->config->tam_pagina);
+    char* valor_leido = malloc(tamanio_recibido + 1);
+    //char* valor_leido = malloc(data->config->tam_pagina);
     memset(valor_leido, 0, tamanio);  //---------------------
     memcpy(valor_leido, paquete_recibido->buffer->stream + offset, tamanio_recibido);
     printf("DEBUG - LECTURA DE MEMORIA - PAGINA: %d - VALOR: %s \n", nro_pagina, valor_leido);

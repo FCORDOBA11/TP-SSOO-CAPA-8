@@ -147,6 +147,7 @@ void manejo_memory_dump(int socket_cliente, t_log* logger, t_paquete* paquete){
     }
     
     int cantidad_paginas = 1;
+
     for (int i = 0; i < CANTIDAD_NIVELES; i++){
         cantidad_paginas *= ENTRADAS_POR_TABLA;
     }
@@ -204,6 +205,84 @@ void manejo_memory_dump(int socket_cliente, t_log* logger, t_paquete* paquete){
     log_info(logger, "## PID: %d - Memory Dump solicitado", pid);
 
 }
+
+// void manejo_memory_dump(int socket_cliente, t_log* logger, t_paquete* paquete){
+//     int pid;
+//     int offset = 0;
+//     memcpy(&pid, paquete->buffer->stream + offset, sizeof(int));
+
+//     proceso_mem* proc = buscar_proceso_por_pid(pid);
+//     if(!proc){
+//         int fail = -1;
+//         send(socket_cliente, &fail, sizeof(int), 0);
+//         log_error(logger, "No se encontro el proceso PID %d para realizar memory dump", pid);
+//         return;
+//     }
+
+//     int cantidad_paginas = 1;
+//     for (int i = 0; i < CANTIDAD_NIVELES; i++)
+//         cantidad_paginas *= ENTRADAS_POR_TABLA;
+
+//     pthread_mutex_lock(&proc->mutex_proc);
+//     int paginas_a_dumpear = (proc->cantidad_paginas < cantidad_paginas) ? proc->cantidad_paginas : cantidad_paginas;
+//     pthread_mutex_unlock(&proc->mutex_proc);
+
+//     time_t now = time(NULL);
+//     char timestamp[32];
+//     strftime(timestamp, sizeof(timestamp), "%Y%m%d%H%M%S", localtime(&now));
+//     char filename[256];
+//     snprintf(filename, sizeof(filename), "%s/%d-%s.dmp", DUMP_PATH, pid, timestamp); // <- guión medio
+
+//     mkdir(DUMP_PATH, 0777);
+//     FILE *dump = fopen(filename, "wb");
+//     if(!dump){
+//         int fail = -2;
+//         send(socket_cliente, &fail, sizeof(int), 0);
+//         log_error(logger, "No se pudo crear el archivo dump para PID %d", pid);
+//         return;
+//     }
+
+//     for (int i = 0; i < paginas_a_dumpear; i++){
+//         pthread_mutex_lock(&proc->mutex_proc);
+//         int marco = (i < proc->cantidad_paginas) ? proc->marcos_asignados[i] : -1;
+//         pthread_mutex_unlock(&proc->mutex_proc);
+
+//         pthread_mutex_lock(&mutex_espacio_usuario);
+
+//         if(marco >= 0){
+//             void* origen = espacio_usuario + (marco * TAM_PAGINA);
+//             size_t written = fwrite(origen, 1, TAM_PAGINA, dump);
+//             if(written != TAM_PAGINA){
+//                 log_error(logger, "Error al escribir página %d para PID %d", i, pid);
+//                 pthread_mutex_unlock(&mutex_espacio_usuario);
+//                 fclose(dump);
+//                 int fail = -3;
+//                 send(socket_cliente, &fail, sizeof(int), 0);
+//                 return;
+//             }
+//         } else {
+//             //char vacio[TAM_PAGINA] = {0};
+//             char vacio[TAM_PAGINA];
+//             memset(vacio, 0, TAM_PAGINA);
+//             fwrite(vacio, 1, TAM_PAGINA, dump);
+//             size_t written = fwrite(vacio, 1, TAM_PAGINA, dump);
+//             if(written != TAM_PAGINA){
+//                 log_error(logger, "Error al escribir página vacía %d para PID %d", i, pid);
+//                 pthread_mutex_unlock(&mutex_espacio_usuario);
+//                 fclose(dump);
+//                 int fail = -4;
+//                 send(socket_cliente, &fail, sizeof(int), 0);
+//                 return;
+//             }
+//         }
+//         pthread_mutex_unlock(&mutex_espacio_usuario);
+//     }
+
+//     fclose(dump);
+//     int ok = 0;
+//     send(socket_cliente, &ok, sizeof(int), 0);
+//     log_info(logger, "## PID: %d - Memory Dump solicitado", pid);
+// }
 
 //le pasa a cpu el marco que precisa
 void manejo_solicitud_marco(int socket_cliente, t_log* logger, t_paquete* paquete){

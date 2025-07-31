@@ -74,12 +74,15 @@ void* atender_syscall(t_syscall* syscall) {
             if(!dispositivo){
                 log_info(kernel_log,"no existe dipositivo io");
                 finalizar_proceso_por_io(syscall->pid);
+
                 pthread_mutex_lock(&mutex_cola_bloqueados);
+
                 while(!list_is_empty(lista_io_en_espera)){
-                    t_io_request* req=list_remove(lista_io_en_espera,0);
+                    t_io_request* req = list_remove(lista_io_en_espera,0);
                     finalizar_proceso_por_io(req->pcb->pid);
                     destruir_io_request(req);
                 }
+
                 pthread_mutex_unlock(&mutex_cola_bloqueados);
                 break;
             }
@@ -347,7 +350,6 @@ void manejar_solicitud_io(int pid,int pc, char* dispositivo, int duracion, int s
         //log_info(kernel_log, "pase el dispositivo %s", dispositivo);
         sem_post(&nuevo_io);
         log_info("## (%d) - Bloqueado por IO: <%s>", pid, dispositivo);
-        //io_enviar_peticion(dispositivo); // Implementa esta función para enviar PID y duración al módulo IO
     }
 
     //recibir_fin_io(socket_io,pid);
@@ -391,9 +393,11 @@ void io_encolar_proceso(char* nombre, pcb_t* pcb, int duracion) {
     strncpy(req->dispositivo, nombre, sizeof(req->dispositivo));
     req->dispositivo[sizeof(req->dispositivo) - 1] = '\0';
     req->duracion = duracion;
+
     pthread_mutex_lock(&mutex_cola_bloqueados);
     list_add(lista_io_en_espera, req);
     pthread_mutex_unlock(&mutex_cola_bloqueados);
+
     return;
 }
 
@@ -405,52 +409,7 @@ bool io_libre(char* nombre) {
     return !disp->ocupado;
 }
 
-// Envía la petición al módulo IO (debes implementar el protocolo real)
-void io_enviar_peticion(char* nombre) {
-    dispositivo_io_t* disp = obtener_dispositivo_io(nombre);
-    if (!disp) return;
-    pthread_mutex_lock(&mutex_cola_bloqueados);
-    if (list_is_empty(disp->cola_bloqueados)){
-        pthread_mutex_unlock(&mutex_cola_bloqueados);
-       return; 
-    } 
-     pthread_mutex_unlock(&mutex_cola_bloqueados);
-   
 
-    pthread_mutex_lock(&mutex_cola_bloqueados);
-    t_io_request* req = list_remove(disp->cola_bloqueados, 0);
-    pthread_mutex_unlock(&mutex_cola_bloqueados);
-    disp->ocupado = true;
-
-    pthread_mutex_lock(&req->pcb->mutex);
-    int pid = req->pcb->pid;
-    pthread_mutex_lock(&req->pcb->mutex);
-    int duracion = req->duracion;
-
-     // O como lo guardes
-    //log_info(kernel_log,"soket io %d", disp->socket_io);
-    // Usar paquete para enviar PID y duración
-    t_paquete* paquete = crear_paquete(IO_SYS);
-    agregar_a_paquete(paquete, &pid, sizeof(int));
-    agregar_a_paquete(paquete, &duracion, sizeof(int));
-    enviar_paquete(paquete, disp->socket_io);
-    eliminar_paquete(paquete);
-
-    // Si necesitás guardar el PCB actual
-    // disp->pcb_actual = pcb;
-}
-
-// Cuando recibas fin de IO, debes marcar el dispositivo como libre y despachar el siguiente proceso si hay
-void io_fin_operacion(char* nombre) {
-    dispositivo_io_t* disp = obtener_dispositivo_io(nombre);
-    if (!disp) return;
-    disp->ocupado = false;
-
-    // Si hay más procesos esperando, despacha el siguiente
-    if (!list_is_empty(disp->cola_bloqueados)) {
-        io_enviar_peticion(nombre);
-    }
-}
 
 // Busca el dispositivo IO por su socket
 dispositivo_io_t* buscar_dispositivo_por_socket(int socket_io) {
@@ -525,15 +484,20 @@ void syscall_dump_memory(int pid,int pc) {
 
 dispositivo_io_t* buscar_dispositivo_io_por_nombre(t_list* dispositivos_io, char* nombre_buscado) {
     pthread_mutex_lock(&mutex_dispositivos_io);
+
+    if(dispositivos_io == NULL) {
+        pthread_mutex_unlock(&mutex_dispositivos_io);
+        return;
+    }
+
     for (int i = 0; i < list_size(dispositivos_io); i++) {
         dispositivo_io_t* dispositivo = list_get(dispositivos_io, i);
+        if(!dispositivo) continue;
         if (strcmp(dispositivo->nombre, nombre_buscado) == 0) {
-            //log_info(kernel_log, "soket de miercole %d", dispositivo->socket_io);
             pthread_mutex_unlock(&mutex_dispositivos_io);
             return dispositivo;
         }
     }
-    log_error(kernel_log,"no se encuenta el io");
     pthread_mutex_unlock(&mutex_dispositivos_io);
     return NULL;
 }
@@ -571,17 +535,26 @@ void* manejo_io(int socket_io){
 
             if(list_size(dispositivos_io)==0){
 
-                pthread_mutex_lock(&mutex_cola_bloqueados);
+            pthread_mutex_lock(&mutex_cola_bloqueados);
 
             while(!list_is_empty(lista_io_en_espera)){
                     t_io_request* req=list_remove(lista_io_en_espera,0);
-                    finalizar_proceso_por_io(req->pcb->pid);
+                    if(!req) break;
+                    if(req->pcb){
+                        finalizar_proceso_por_io(req->pcb->pid);
+                    }
                     destruir_io_request(req);
             }
-            list_destroy(lista_io_en_espera);
+            
+            // if(lista_io_en_espera != NULL) {
+            //     list_destroy(lista_io_en_espera);
+            // }
             
             pthread_mutex_unlock(&mutex_cola_bloqueados);
-            list_destroy(dispositivos_io);
+
+            // pthread_mutex_lock(&mutex_dispositivos_io);
+            // list_destroy(dispositivos_io);
+            // pthread_mutex_unlpck(&mutex_dispositivos_io);
             }
 
             // if(list_size(dispositivos_io)!=0) {
