@@ -171,7 +171,7 @@ void servidor_multihilo(int puerto, t_log* logger){
   listen (server_fd, SOMAXCONN);
 
   log_info(logger, "Servidor escuchando en puerto %d", puerto);*/
-  server_fd = iniciar_servidor(logger,puerto);
+  int server_fd = iniciar_servidor(logger,puerto);
 
   while (1){
     int socket_cliente = accept(server_fd, NULL, NULL);
