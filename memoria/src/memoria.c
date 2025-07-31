@@ -775,8 +775,6 @@ void manejo_finalizar_proc (int socket_cliente, t_log* logger, t_paquete* paquet
 
   int resp = 0; // OK
   send(socket_cliente, &resp, sizeof(int), 0);
-
-  log_info(logger, "## PID: %d - Proceso Destruido", pid);
 }
 
 //Atiende una peticion recibida por el socket con el switch case dependiendo de lo que se pida
