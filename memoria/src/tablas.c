@@ -152,8 +152,8 @@ int crear_estructura_multinivel(tabla_paginas* tabla_raiz, int cantidad_paginas,
         log_info(logger, "Página %d -> Marco %d (índices: %s)", 
                 pagina, marcos_asignados[pagina], indices_str);
     
+    }
     return 0; //FUNCA !!!
-}
 }
 
 //obteniene el marco fisico de una pagina
