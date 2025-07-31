@@ -61,7 +61,9 @@ void* atender_syscall(t_syscall* syscall) {
             
             finalizar_proceso(syscall->pid);
 
+            pthread_mutex_lock(&mutex_cola_bloqueados);
             destruir_pcb(pcb);
+            pthread_mutex_unlock(&mutex_cola_bloqueados);
             
             sem_post(&sem_corto_plazo);
             sem_post(&sem_largo_plazo); // Despertar al planificador de largo plazo
@@ -251,7 +253,11 @@ void finalizar_proceso_por_io(int pid) {
 
     // Cambiar el estado del proceso a EXIT o FINALIZADO
     cambiar_estado(pcb, EXIT);
+    
+    pthread_mutex_lock(&mutex_cola_bloqueados);
     destruir_pcb(pcb);
+    pthread_mutex_unlock(&mutex_cola_bloqueados);
+    
     int resp_fin = finalizar_proceso(pid);
     log_warning(kernel_log, "PID (%d) FINALIZO PROCESOS RESPUESTA %d", pid, resp_fin);
     
