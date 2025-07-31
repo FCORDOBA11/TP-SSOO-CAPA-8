@@ -99,7 +99,6 @@ void* conectar_kernel_dispatch(void* args) {
       log_info(data->logger, "## PID: %d - FETCH - Program Counter: %d", pc_pid_proceso->pid, pc_pid_proceso->pc);
 
       // conexion con memoria abierta
-      //printf("DEBUG SOCKET MEMORIA PRIMERA CONEXION: %d\n", socket_memoria);
 
       if (socket_memoria == -1) {
         log_info(data->logger, "problemon ccon lo de el socket");
@@ -341,15 +340,8 @@ void ejecutar_write(instruccion_t* inst_dec, int socket_memoria, pc_pid_proceso_
 
   // 1 - CACHE
   if (data->config->entradas_cache > 0) {
-    printf("CACHE HABILITADA\n");
     usleep(data->config->retardo_cache * 1000); // retardo en ms
     int resultado_cache = consulta_cache(nro_pagina, data->config->entradas_cache);
-    if (resultado_cache == -1) {
-      printf("PAGINA NO ESTA EN CACHE\n");
-    }
-    else {
-      printf("PAGINA ESTA EN CACHE\n");
-    }
 
     if (resultado_cache >= 0) {
       log_info(data->logger, "PID: %d - Cache Hit - Página: %d", pc_pid_proceso->pid, nro_pagina);
@@ -378,14 +370,7 @@ void ejecutar_write(instruccion_t* inst_dec, int socket_memoria, pc_pid_proceso_
 
   // 2 - TLB
   if (data->config->entradas_tlb > 0) {
-    printf("TLB HABILITADA\n");
     int resultado_tlb = consulta_tlb(nro_pagina, data->config->entradas_tlb);
-    if (resultado_tlb == -1) {
-      printf("PAGINA NO ESTA EN TLB\n");
-    }
-    else {
-      printf("PAGINA ESTA EN TLB\n");
-    }
     if (resultado_tlb >= 0) {
       log_info(data->logger, "PID: %d - TLB Hit - Página: %d", pc_pid_proceso->pid, nro_pagina);
 
@@ -435,7 +420,6 @@ void ejecutar_write(instruccion_t* inst_dec, int socket_memoria, pc_pid_proceso_
   }
 
   if (data->config->entradas_tlb > 0 && data->config->entradas_cache > 0) {
-    printf("CACHE Y TLB NO LO TIENEN - SOLICITAR A MEMORIA \n");
     // traer pag de mem y ejecutar el write
     uint32_t dir_fisica = marco_memoria * tam_pagina;
 
@@ -455,10 +439,7 @@ void ejecutar_write(instruccion_t* inst_dec, int socket_memoria, pc_pid_proceso_
     valor_leido[tamanio_recibido] = '\0';
     offset += tamanio_recibido;
 
-    printf("DEBUG PAGINA LEIDA sin valor a escribir: %s\n", valor_leido);
     memcpy(valor_leido + desplazamiento, valor_a_escribir, tamanioValor);
-
-    printf("DEBUG PAGINA con valor a escribir: %s\n", valor_leido);
 
     /// actualizar cahe
     // poner calor lido
@@ -492,7 +473,6 @@ void ejecutar_write(instruccion_t* inst_dec, int socket_memoria, pc_pid_proceso_
     eliminar_paquete(paquete_write);
 
   } else if (data->config->entradas_cache > 0) {
-    printf("CACHE NO LO TIENE - SOLICITAR A MEMORIA\n");
     // traer pag de mem y ejecutar el write
     uint32_t dir_fisica = marco_memoria * tam_pagina;
 
@@ -512,10 +492,8 @@ void ejecutar_write(instruccion_t* inst_dec, int socket_memoria, pc_pid_proceso_
     valor_leido[tamanio_recibido] = '\0';
     offset += tamanio_recibido;
 
-    printf("DEBUG PAGINA LEIDA sin valor a escribir: %s\n", valor_leido);
     memcpy(valor_leido + desplazamiento, valor_a_escribir, tamanioValor);
 
-    printf("DEBUG PAGINA con valor a escribir: %s\n", valor_leido);
 
     /// actualizar cahe
     // poner calor lido
@@ -559,14 +537,7 @@ void ejecutar_read(instruccion_t* inst_dec, int socket_memoria, pc_pid_proceso_t
   // 1 - CACHE
   if (data->config->entradas_cache > 0) {
     usleep(data->config->retardo_cache * 1000); // retardo en ms
-    printf("PRIMER CONSULTA A CACHE\n");
     int resultado_cache = consulta_cache(nro_pagina, data->config->entradas_cache);
-    if (resultado_cache == -1)
-    {
-      printf("PAGINA NO ESTA EN CACHE\n");
-    }else{
-      printf("PAGINA ESTA EN CACHE\n");
-    }
     if (resultado_cache >= 0) {
       log_info(data->logger, "PID: %d - Cache Hit - Página: %d", pc_pid_proceso->pid, nro_pagina);
       // Leer desde la cache
@@ -587,14 +558,7 @@ void ejecutar_read(instruccion_t* inst_dec, int socket_memoria, pc_pid_proceso_t
 
   // 2 - TLB
   if (data->config->entradas_tlb > 0) {
-    printf("TLB HABILITADA\n");
     int resultado_tlb = consulta_tlb(dir_logica / data->config->tam_pagina, data->config->entradas_tlb);
-    if (resultado_tlb == -1) {
-      printf("PAGINA NO ESTA EN TLB\n");
-    }
-    else {
-      printf("PAGINA ESTA EN TLB\n");
-    }
     if (resultado_tlb >= 0) {
       log_info(data->logger, "PID: %d - TLB Hit - Página: %d", pc_pid_proceso->pid, dir_logica / data->config->tam_pagina);
 
@@ -647,7 +611,6 @@ void ejecutar_read(instruccion_t* inst_dec, int socket_memoria, pc_pid_proceso_t
     return;
   } else if (data->config->entradas_tlb > 0 && data->config->entradas_cache > 0) {
     // TODO: actualizar ambas
-    printf("CACHE Y TLB NO LO TIENEN - SOLICITAR A MEMORIA \n");
     uint32_t dir_fisica = marco_memoria * tam_pagina;
 
     t_paquete* paquete = crear_paquete(READ);
@@ -667,7 +630,6 @@ void ejecutar_read(instruccion_t* inst_dec, int socket_memoria, pc_pid_proceso_t
     offset += tamanio_recibido;
 
     // RESPUESTA DE MEMORIA CUANDO LLEGA LA PAGINA
-    printf("DEBUG PAGINA LEIDA EN READ CUANDO NO ESTA EN CACHE: %s\n", valor_leido);
     // ACTUALIZAR CACHE - TLB
     bool row = false;
     actualizar_cache(nro_pagina, data, valor_leido, socket_memoria, pc_pid_proceso->pid, dir_fisica, marco_memoria, row);
@@ -692,7 +654,6 @@ void ejecutar_read(instruccion_t* inst_dec, int socket_memoria, pc_pid_proceso_t
     free(valor_a_leer);
 
   } else if (data->config->entradas_cache > 0) {
-    printf("ACA TIENE QUE ENTRAR SI HAY CACHE Y TIENE QUE BUSCAR EN MEMORIA MARCO PARA ACTUALIZAR CACHE\n");
     uint32_t dir_fisica = marco_memoria * tam_pagina;
 
     t_paquete* paquete = crear_paquete(READ);
@@ -712,7 +673,6 @@ void ejecutar_read(instruccion_t* inst_dec, int socket_memoria, pc_pid_proceso_t
     offset += tamanio_recibido;
 
     // RESPUESTA DE MEMORIA CUANDO LLEGA LA PAGINA
-    printf("DEBUG PAGINA LEIDA EN READ CUANDO NO ESTA EN CACHE: %s\n", valor_leido);
     // ACTUALIZAR CACHE - TLB
     bool row = false;
     actualizar_cache(nro_pagina, data, valor_leido, socket_memoria, pc_pid_proceso->pid, dir_fisica, marco_memoria, row);
@@ -735,7 +695,6 @@ void ejecutar_read(instruccion_t* inst_dec, int socket_memoria, pc_pid_proceso_t
     free(valor_leido);
     free(valor_a_leer);
   } else if (data->config->entradas_tlb > 0) {
-    printf("TLB NO TIENE - SOLICITAR A MEMORIA\n");
 
     uint32_t dir_fisica = marco_memoria * tam_pagina + desplazamiento;
 
@@ -757,11 +716,10 @@ void ejecutar_read(instruccion_t* inst_dec, int socket_memoria, pc_pid_proceso_t
     //memset(valor_leido, 0, tamanio);  //---------------------
     memcpy(valor_leido, paquete_recibido->buffer->stream + offset, tamanio_recibido);
     valor_leido[tamanio_recibido] = '\0';
-    printf("DEBUG - LECTURA DE MEMORIA - PAGINA: %d - VALOR: %s \n", nro_pagina, valor_leido);
 
     // char* valor_a_leer = malloc(tamanio + 1);
     // memcpy(valor_a_leer, valor_leido + desplazamiento, tamanio);
-    // printf("DEBUG - VALOR A LEER: %s \n", valor_a_leer);
+
 
     actualizar_tlb(nro_pagina, data, marco_memoria);
 
@@ -778,7 +736,6 @@ void ejecutar_read(instruccion_t* inst_dec, int socket_memoria, pc_pid_proceso_t
     //free(valor_a_leer);
     free(valor_leido);
   } else if(data->config->entradas_cache == 0 && data->config->entradas_tlb == 0){
-    printf("NO HAY CAHCE NI TLB");
     
     t_paquete* paquete = crear_paquete(READ);
     agregar_a_paquete(paquete, &(pc_pid_proceso->pid), sizeof(int));
@@ -847,7 +804,6 @@ instruccion_t* decodificar_instruccion(char* instruccion_recibida) {
 }
 
 op_code instruccion_string_a_enum(char* instruccion_string) {
-  //printf("ACA HAY ERROR - OPCODE: %s\n", instruccion_string);
   if (strcmp(instruccion_string, "NOOP") == 0) return NOOP;
   if (strcmp(instruccion_string, "WRITE") == 0) return WRITE;
   if (strcmp(instruccion_string, "READ") == 0) return READ;
@@ -885,8 +841,6 @@ char* recibir_instruccion_de_memoria(int socket, int pc, int pid) {
   t_paquete* paquete_a_enviar = crear_paquete(OP_PEDIR_INSTRUCCION);
   agregar_a_paquete(paquete_a_enviar, &pc, sizeof(int));
   agregar_a_paquete(paquete_a_enviar, &pid, sizeof(int)); // Identificar el proceso
-  // printf("SE COMUNICA CON SOCKET: %d\n", socket);
-   //printf("pc: %d y pid: %d\n", pc, pid);
   enviar_paquete(paquete_a_enviar, socket);
   eliminar_paquete(paquete_a_enviar);
 
@@ -896,7 +850,6 @@ char* recibir_instruccion_de_memoria(int socket, int pc, int pid) {
 
   memcpy(&tamanioInst, paquete_a_recibir->buffer->stream + offset, sizeof(int));
   offset += sizeof(int);
-  //printf("TAMAÑO RECIBIDO: %d\n", tamanioInst);
   char* instruccion = malloc(tamanioInst);
   if (!instruccion)
     return NULL;
@@ -996,11 +949,9 @@ void inicializar_cache(int entradas, int tamanio_pagina) {
     entrada_cache->uso = false;
     entrada_cache->contenido = malloc(tamanio_pagina);
     if (entrada_cache->contenido == NULL) {
-      printf("Error al inicializar la cache, no se pudo asignar memoria.\n");
       exit(EXIT_FAILURE);
     }
     list_add(CACHE, entrada_cache);
-    printf("le agregue %d\n", i);
   }
 
 }
@@ -1036,7 +987,7 @@ int consulta_tlb(int nro_pagina, int entradas_tlb) {
 
 void actualizar_tlb(int nro_pagina, argumentos_conexion_cpu* data, int marco_memoria) {
   // Buscar entrada vacía primero
-  printf("CONSULTAR SI HAY ENTRADAS LIBRES \n");
+
   int resultado_tlb = consulta_tlb(nro_pagina, data->config->entradas_tlb);
 
   if (resultado_tlb == -1) {
@@ -1044,7 +995,6 @@ void actualizar_tlb(int nro_pagina, argumentos_conexion_cpu* data, int marco_mem
     for (i = 0; i < list_size(TLB); i++) {
       entrada_tlb_t* entrada_tlb = list_get(TLB, i);
       if (entrada_tlb->pagina == -1) {
-        printf("ENTRADA TLB LIBRE \n");
 
         entrada_tlb->pagina = nro_pagina;
         entrada_tlb->marco = marco_memoria;
@@ -1055,7 +1005,6 @@ void actualizar_tlb(int nro_pagina, argumentos_conexion_cpu* data, int marco_mem
     }
   }
 
-  printf("NO HAY ENTRADAS TLB LIBRES \n");
   // Reemplazo de TLB según el algoritmo
   if (strcmp(data->config->reemplazo_tlb, "FIFO") == 0) {
     log_info(data->logger, "ACTUALIZANDO TLB CON %s \n", data->config->reemplazo_tlb);
@@ -1114,7 +1063,6 @@ int consulta_cache(int nro_pagina, int entradas_cache) {
     entrada_cache_t* entrada_actual = list_get(CACHE, i);
     if (entrada_actual->pagina == nro_pagina) {
       // verificar contenido
-      printf("CONTENIDO de pagina %d: %s\n", nro_pagina, entrada_actual->contenido);
       // CACHE[i].uso = true; // Actualizar uso
       //return CACHE[i].marco; // CACHE HIT
       return i; // CACHE HIT
@@ -1205,7 +1153,6 @@ void actualizar_cache(int nro_pagina, argumentos_conexion_cpu* data, char* conte
         }
         // Segunda vuelta: uso == 0 && modificado == 1
         vueltas = 0;
-        printf("NO HAY 0 0, AHORA SE BUSCA 0 1\n");
         while (!reemplazado && vueltas < 2 * cache_size) {
             entrada_cache_t* entrada_cache = list_get(CACHE, puntero_clock);
             if (!entrada_cache->uso && entrada_cache->modificado) {
@@ -1256,7 +1203,6 @@ void limpiar_cache(int pid, int socket_memoria, argumentos_conexion_cpu* data) {
 
     if (entrada_cache->contenido == NULL)
     {
-      printf("Error al inicializar la cache, no se pudo asignar memoria.\n");
       exit(EXIT_FAILURE);
     }
 
