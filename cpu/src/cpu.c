@@ -1127,135 +1127,109 @@ int consulta_cache(int nro_pagina, int entradas_cache) {
 }
 
 void actualizar_cache(int nro_pagina, argumentos_conexion_cpu* data, char* contenido, int socket_memoria, int pid, uint32_t dir_fisica, int marco_memoria, bool r_o_w) {
-  // PRIMERO CHEQUEAR SI HAY ENTRADAS LIBRES
-  //uint32_t dir_fisica = marco_memoria * data->config->tam_pagina + (nro_pagina % data->config->tam_pagina);
-  printf("CONSULTAR SI HAY ENTRADAS LIBRES \n");
-  int resultado = consulta_cache(nro_pagina, data->config->entradas_cache);
-
-  if (resultado == -1) {
-    int i;
-    for (i = 0; i < list_size(CACHE); i++) {
-      entrada_cache_t* entrada_cache = list_get(CACHE, i);
-      if (entrada_cache->pagina == -1) {
-        printf("ENTRADA LIBRE \n");
-        entrada_cache = list_remove(CACHE, i);
-        entrada_cache->pagina = nro_pagina;
-        memcpy(entrada_cache->contenido, contenido, data->config->tam_pagina); // <---- ACA
-        // memset(entrada_cache->contenido, 0, data->config->tam_pagina);
-        // strncpy(entrada_cache->contenido, contenido, data->config->tam_pagina - 1);
-        entrada_cache->uso = true;
-        entrada_cache->modificado = r_o_w;
-
-        list_add(CACHE, entrada_cache);
-        log_info(data->logger, "PID: %d - Cache Add - Página: %d", pid, nro_pagina);
-
+    int cache_size = list_size(CACHE);
+    if (cache_size == 0) {
+        log_error(data->logger, "CACHE VACÍA. No se puede actualizar.");
         return;
-      }
-
     }
 
-  }
-
-  printf("NO HAY ENTRADAS LIBRES \n");
-  // SI NO HAY ENTRADAS LIBRES, USAR ALGORITMO DE REEMPLAZO
-  if (strcmp(data->config->reemplazo_cache, "CLOCK") == 0) {
-    log_info(data->logger, "CARGANDO PAGINA CACHE CON %s \n", data->config->reemplazo_cache);
-    while (1) {
-      entrada_cache_t* entrada_cache = list_remove(CACHE, 0);
-
-      if (!entrada_cache->uso) {
-        if (entrada_cache->modificado) {
-          // printf("DIRECCION FISICA QUE ESTA EN CACHE: %ld\n", entrada->dir_fisica);
-          uint32_t dir_fisica_vieja = entrada_cache->pagina * data->config->tam_pagina;
-          printf("PAGINA QUE SE MANDA A MEMORIA ANTES DE ACTUALIZAR CACHE: %s\n", entrada_cache->contenido);
-          enviar_pagina_a_memoria(dir_fisica_vieja, entrada_cache->contenido, socket_memoria, pid, data);
-
-          log_info(data->logger, "PID: %d - Memory Update - Página: %d - Frame: %d", pid, entrada_cache->pagina, marco_memoria);
+    // Buscar entrada libre
+    for (int i = 0; i < cache_size; i++) {
+        entrada_cache_t* entrada_cache = list_get(CACHE, i);
+        if (entrada_cache->pagina == -1) {
+            entrada_cache->pagina = nro_pagina;
+            memcpy(entrada_cache->contenido, contenido, data->config->tam_pagina);
+            entrada_cache->uso = true;
+            entrada_cache->modificado = r_o_w;
+            log_info(data->logger, "PID: %d - Cache Add - Página: %d", pid, nro_pagina);
+            return;
         }
+    }
 
-        entrada_cache->pagina = nro_pagina;
-        entrada_cache->modificado = r_o_w;
-        entrada_cache->uso = true;
-        //memset(entrada_cache->contenido, 0, data->config->tam_pagina);
-        memcpy(entrada_cache->contenido, contenido, data->config->tam_pagina); // <---- ACA
-        //memset(entrada_cache->contenido, 0, data->config->tam_pagina);
-        //strncpy(entrada_cache->contenido, contenido, data->config->tam_pagina - 1);
-        printf("ENTRADA USO: %d\n", entrada_cache->uso);
-        printf("ENTRADA MODIFICADO: %d\n", entrada_cache->modificado);
+    static int puntero_clock = 0;
+    if (puntero_clock >= cache_size) puntero_clock = 0;
 
-        log_info(data->logger, "PID: %d - Cache Add - Página: %d", pid, entrada_cache->pagina);
-        list_add(CACHE, entrada_cache);
+    // Algoritmo CLOCK
+    if (strcmp(data->config->reemplazo_cache, "CLOCK") == 0) {
+        log_info(data->logger, "CARGANDO PAGINA CACHE CON CLOCK");
+        int vueltas = 0;
+        while (vueltas < 2 * cache_size) { // máximo dos vueltas
+            entrada_cache_t* entrada_cache = list_get(CACHE, puntero_clock);
+            if (!entrada_cache->uso) {
+                if (entrada_cache->modificado) {
+                    uint32_t dir_fisica_vieja = entrada_cache->pagina * data->config->tam_pagina;
+                    enviar_pagina_a_memoria(dir_fisica_vieja, entrada_cache->contenido, socket_memoria, pid, data);
+                    log_info(data->logger, "PID: %d - Memory Update - Página: %d - Frame: %d", pid, entrada_cache->pagina, marco_memoria);
+                }
+                entrada_cache->pagina = nro_pagina;
+                entrada_cache->modificado = r_o_w;
+                entrada_cache->uso = true;
+                memcpy(entrada_cache->contenido, contenido, data->config->tam_pagina);
+                log_info(data->logger, "PID: %d - Cache Add - Página: %d", pid, entrada_cache->pagina);
+                puntero_clock = (puntero_clock + 1) % cache_size;
+                return;
+            } else {
+                entrada_cache->uso = false;
+                puntero_clock = (puntero_clock + 1) % cache_size;
+            }
+            vueltas++;
+        }
+        log_error(data->logger, "CLOCK: No se encontró página para reemplazo. Posible deadlock.");
         return;
-      }
-
-      entrada_cache->uso = false;
-      list_add(CACHE, entrada_cache);
-    }
-  }
-  else if (strcmp(data->config->reemplazo_cache, "CLOCK-M") == 0) {
-    // CLOCK-M: similar a CLOCK pero con manejo de modificaciones
-    log_info(data->logger, "Usando algoritmo %s para reemplazo de cache\n", data->config->reemplazo_cache);
-    int reemplazado = 0;
-  correr_el_algoritmo_de_nuevo:
-    // Primera vuelta: buscar uso == 0 y modificado == 0
-    for (int i = 0; i < list_size(CACHE); i++) {
-      entrada_cache_t* entrada_cache = list_remove(CACHE, 0);
-      if (!entrada_cache->uso && !entrada_cache->modificado && !reemplazado) {
-        entrada_cache->pagina = nro_pagina;
-        entrada_cache->modificado = r_o_w;
-        entrada_cache->uso = true;
-        //memcpy(entrada_cache->contenido, contenido, sizeof(entrada_cache->contenido) - 1);
-        //entrada_cache->contenido[sizeof(entrada_cache->contenido) - 1] = '\0';
-        memcpy(entrada_cache->contenido, contenido, data->config->tam_pagina); 
-
-        printf("ENTRADA USO: %d\n", entrada_cache->uso);
-        printf("ENTRADA MODIFICADO: %d\n", entrada_cache->modificado);
-
-        log_info(data->logger, "PID: %d - Cache Add - Página: %d", pid, entrada_cache->pagina);
-        list_add(CACHE, entrada_cache);
-        reemplazado = 1;
-
-        break;
-      }
-      entrada_cache->uso = false;
-      list_add(CACHE, entrada_cache);
     }
 
-    // Segunda vuelta: buscar uso == 0 y modificado == 1
-    if (!reemplazado) {
-      for (int i = 0; i < list_size(CACHE); i++) {
-        entrada_cache_t* entrada_cache = list_remove(CACHE, 0);
-        if (!entrada_cache->uso && entrada_cache->modificado && !reemplazado) {
-          uint32_t dir_fisica_vieja = entrada_cache->pagina * data->config->tam_pagina;
-          enviar_pagina_a_memoria(dir_fisica_vieja, entrada_cache->contenido, socket_memoria, pid, data);
-          log_info(data->logger, "PID: %d - Memory Update - Página: %d - Frame: %d", pid, entrada_cache->pagina, marco_memoria);
-          entrada_cache->pagina = nro_pagina;
-          entrada_cache->modificado = r_o_w;
-          entrada_cache->uso = true;
-          //strncpy(entrada_cache->contenido, contenido, sizeof(entrada_cache->contenido) - 1);
-          //entrada_cache->contenido[sizeof(entrada_cache->contenido) - 1] = '\0';
-          memcpy(entrada_cache->contenido, contenido, data->config->tam_pagina); // <------- REVISAR ESTO
-          log_info(data->logger, "PID: %d - Cache Add - Página: %d", pid, entrada_cache->pagina);
-          list_add(CACHE, entrada_cache);
-          reemplazado = 1;
+    // Algoritmo CLOCK-M
+    else if (strcmp(data->config->reemplazo_cache, "CLOCK-M") == 0) {
+        log_info(data->logger, "CARGANDO PAGINA CACHE CON CLOCK-M");
+        int reemplazado = 0;
+        int vueltas = 0;
 
-          break;
+        // Primera vuelta: uso == 0 && modificado == 0
+        while (!reemplazado && vueltas < 2 * cache_size) {
+            entrada_cache_t* entrada_cache = list_get(CACHE, puntero_clock);
+            if (!entrada_cache->uso && !entrada_cache->modificado) {
+                entrada_cache->pagina = nro_pagina;
+                entrada_cache->modificado = r_o_w;
+                entrada_cache->uso = true;
+                memcpy(entrada_cache->contenido, contenido, data->config->tam_pagina);
+                log_info(data->logger, "PID: %d - Cache Add - Página: %d", pid, entrada_cache->pagina);
+                puntero_clock = (puntero_clock + 1) % cache_size;
+                reemplazado = 1;
+                return;
+            } else {
+                entrada_cache->uso = false;
+                puntero_clock = (puntero_clock + 1) % cache_size;
+            }
+            vueltas++;
         }
-        entrada_cache->uso = false;
-        list_add(CACHE, entrada_cache);
-      }
+        // Segunda vuelta: uso == 0 && modificado == 1
+        vueltas = 0;
+        while (!reemplazado && vueltas < 2 * cache_size) {
+            entrada_cache_t* entrada_cache = list_get(CACHE, puntero_clock);
+            if (!entrada_cache->uso && entrada_cache->modificado) {
+                uint32_t dir_fisica_vieja = entrada_cache->pagina * data->config->tam_pagina;
+                enviar_pagina_a_memoria(dir_fisica_vieja, entrada_cache->contenido, socket_memoria, pid, data);
+                log_info(data->logger, "PID: %d - Memory Update - Página: %d - Frame: %d", pid, entrada_cache->pagina, marco_memoria);
+                entrada_cache->pagina = nro_pagina;
+                entrada_cache->modificado = r_o_w;
+                entrada_cache->uso = true;
+                memcpy(entrada_cache->contenido, contenido, data->config->tam_pagina);
+                log_info(data->logger, "PID: %d - Cache Add - Página: %d", pid, entrada_cache->pagina);
+                puntero_clock = (puntero_clock + 1) % cache_size;
+                reemplazado = 1;
+                return;
+            } else {
+                entrada_cache->uso = false;
+                puntero_clock = (puntero_clock + 1) % cache_size;
+            }
+            vueltas++;
+        }
+        log_error(data->logger, "CLOCK-M: No se encontró página para reemplazo. Posible deadlock.");
+        return;
     }
-    if (!reemplazado) {
-      goto correr_el_algoritmo_de_nuevo;
+    else {
+        log_error(data->logger, "Algoritmo de reemplazo de cache no soportado: %s", data->config->reemplazo_cache);
     }
-
-    // Si no se reemplazó, la próxima llamada lo hará (ciclo CLOCK-M)
-    return;
-  }
-  else {
-    log_error(data->logger, "Algoritmo de reemplazo de cache no soportado: %s", data->config->reemplazo_cache);
-  }
-
 }
 
 void limpiar_cache(int pid, int socket_memoria, argumentos_conexion_cpu* data) {
