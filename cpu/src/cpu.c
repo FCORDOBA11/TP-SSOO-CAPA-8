@@ -1092,6 +1092,9 @@ void actualizar_tlb(int nro_pagina, argumentos_conexion_cpu* data, int marco_mem
   }
 }
 
+
+
+
 void limpiar_tlb(int entradas_tlb) {
   // Inicializar TLB con las configuraciones
   int i;
@@ -1161,8 +1164,6 @@ void actualizar_cache(int nro_pagina, argumentos_conexion_cpu* data, char* conte
       entrada_cache_t* entrada_cache = list_remove(CACHE, 0);
 
       if (!entrada_cache->uso) {
-        printf("ENTRADA USO: %d\n", entrada_cache->uso);
-        printf("ENTRADA MODIFICADO: %d\n", entrada_cache->modificado);
         if (entrada_cache->modificado) {
           // printf("DIRECCION FISICA QUE ESTA EN CACHE: %ld\n", entrada->dir_fisica);
           uint32_t dir_fisica_vieja = entrada_cache->pagina * data->config->tam_pagina;
@@ -1179,6 +1180,8 @@ void actualizar_cache(int nro_pagina, argumentos_conexion_cpu* data, char* conte
         memcpy(entrada_cache->contenido, contenido, data->config->tam_pagina); // <---- ACA
         //memset(entrada_cache->contenido, 0, data->config->tam_pagina);
         //strncpy(entrada_cache->contenido, contenido, data->config->tam_pagina - 1);
+        printf("ENTRADA USO: %d\n", entrada_cache->uso);
+        printf("ENTRADA MODIFICADO: %d\n", entrada_cache->modificado);
 
         log_info(data->logger, "PID: %d - Cache Add - Página: %d", pid, entrada_cache->pagina);
         list_add(CACHE, entrada_cache);
@@ -1203,7 +1206,11 @@ void actualizar_cache(int nro_pagina, argumentos_conexion_cpu* data, char* conte
         entrada_cache->uso = true;
         //memcpy(entrada_cache->contenido, contenido, sizeof(entrada_cache->contenido) - 1);
         //entrada_cache->contenido[sizeof(entrada_cache->contenido) - 1] = '\0';
-        memcpy(entrada_cache->contenido, contenido, data->config->tam_pagina); // <------- REVISAR ESTO
+        memcpy(entrada_cache->contenido, contenido, data->config->tam_pagina); 
+
+        printf("ENTRADA USO: %d\n", entrada_cache->uso);
+        printf("ENTRADA MODIFICADO: %d\n", entrada_cache->modificado);
+
         log_info(data->logger, "PID: %d - Cache Add - Página: %d", pid, entrada_cache->pagina);
         list_add(CACHE, entrada_cache);
         reemplazado = 1;

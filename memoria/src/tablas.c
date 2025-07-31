@@ -142,9 +142,15 @@ int crear_estructura_multinivel(tabla_paginas* tabla_raiz, int cantidad_paginas,
         tabla_actual->entradas[indice_final] = entrada;
         pthread_mutex_unlock(&mutex_tablas_paginas);
 
-        log_info(logger, "Página %d -> Marco %d (índices: %d,%d)", 
-                pagina, marcos_asignados[pagina], indices[0], indices[1]);
-    }
+        //armar un string de indices para log
+        char indices_str[128] = "";
+        int offset = 0;
+        for (int i = 0; i < CANTIDAD_NIVELES; i++) {
+            offset += snprintf(indices_str + offset, sizeof(indices_str) - offset, "%d%s", indices[i], (i < CANTIDAD_NIVELES - 1) ? "," : "");
+        } //el sprintf convierte los indices a string para poder printearlos
+
+        log_info(logger, "Página %d -> Marco %d (índices: %s)", 
+                pagina, marcos_asignados[pagina], indices_str);
     
     return 0; //FUNCA !!!
 }
