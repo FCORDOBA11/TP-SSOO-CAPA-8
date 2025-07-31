@@ -610,7 +610,6 @@ void manejo_desuspender_proc(int socket_cliente, t_log* logger, t_paquete* paque
   pthread_mutex_lock(&proc->mutex_proc);
 
   pthread_mutex_lock(&mutex_tablas_paginas);
-  //destruir_tabla_paginas_recursivo(proc->tabla_principal);
   if(proc->tabla_principal != NULL){
    destruir_tabla_paginas_recursivo(proc->tabla_principal);
    proc->tabla_principal = NULL;
@@ -645,9 +644,9 @@ void manejo_desuspender_proc(int socket_cliente, t_log* logger, t_paquete* paque
     pthread_mutex_lock(&mutex_tablas_paginas);
     //destruir_tabla_paginas_recursivo(proc->tabla_principal);
     if(proc->tabla_principal != NULL){
-   destruir_tabla_paginas_recursivo(proc->tabla_principal);
-   proc->tabla_principal = NULL;
-}
+      destruir_tabla_paginas_recursivo(proc->tabla_principal);
+      proc->tabla_principal = NULL;
+    } 
     pthread_mutex_unlock(&mutex_tablas_paginas);
     
     pthread_mutex_unlock(&proc->mutex_proc);

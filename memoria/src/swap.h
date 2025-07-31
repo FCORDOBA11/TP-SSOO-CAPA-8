@@ -14,6 +14,7 @@ typedef struct {
 } entrada_swap_t;
 
 extern t_list* tabla_swap;
+extern int TAM_PAGINA;
 
 //Inicializacion
 bool inicializar_swap(const char* path, int tamanio);

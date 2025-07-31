@@ -7,6 +7,7 @@
 t_list* tabla_swap = NULL;
 static char* swap_path = NULL;
 static size_t swap_size = 0;
+
 pthread_mutex_t mutex_tabla_swap = PTHREAD_MUTEX_INITIALIZER;
 pthread_mutex_t mutex_archivo_swap = PTHREAD_MUTEX_INITIALIZER;
 
@@ -86,6 +87,14 @@ bool escribir_pagina_en_swap (uint32_t pid, uint32_t pagina, void* buffer, size_
     pthread_mutex_unlock(&mutex_archivo_swap);
 
     pthread_mutex_lock(&mutex_tabla_swap);
+    for (int i = list_size(tabla_swap) - 1; i >= 0; i--) {
+        entrada_swap_t* entrada = list_get(tabla_swap, i);
+        if (entrada->pid == pid && entrada->pagina == pagina) {
+            list_remove(tabla_swap, i);
+            free(entrada);
+        }
+    }
+
     entrada_swap_t* entrada = malloc(sizeof(entrada_swap_t)); 
     entrada->pid = pid;
     entrada->pagina = pagina;
@@ -123,6 +132,17 @@ void eliminar_paginas_de_proceso_en_swap (uint32_t pid){
         for (int i = list_size(tabla_swap) - 1;  0 <= i ; i--) {
             entrada_swap_t* entrada = list_get(tabla_swap, i);
             if (entrada->pid == pid) {
+                // Limpiar contenido en swap
+                pthread_mutex_lock(&mutex_archivo_swap);
+                FILE* swapfile = fopen(swap_path, "rb+");
+                if (swapfile) {
+                    fseek(swapfile, entrada->offset, SEEK_SET);
+                    char* vacio = calloc(1, TAM_PAGINA);
+                    fwrite(vacio, TAM_PAGINA, 1, swapfile);
+                    fclose(swapfile);
+                    free(vacio);
+                }
+                pthread_mutex_unlock(&mutex_archivo_swap);
                 list_remove(tabla_swap, i);
                 free (entrada);
             }
