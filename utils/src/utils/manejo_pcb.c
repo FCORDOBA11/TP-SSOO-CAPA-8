@@ -1,8 +1,6 @@
 #include "manejo_pcb.h"
 
-void destruir_pcb(pcb_t* proceso){
-pthread_mutex_lock(&mutex_cola_bloqueados);
-  
+void destruir_pcb(pcb_t* proceso){  
   if(proceso) remover_pcb_de_colas(proceso);
   
   if(proceso->nombre_archivo) free(proceso->nombre_archivo);
@@ -11,5 +9,4 @@ pthread_mutex_lock(&mutex_cola_bloqueados);
     if(proceso->mt[i]) free(proceso->mt[i]);
   }
   if(proceso) free(proceso);
-  pthread_mutex_unlock(&mutex_cola_bloqueados);
 }
