@@ -15,7 +15,7 @@ int iniciar_servidor(t_log* logger, int puerto){
 	struct addrinfo hints, *servinfo;
     
 	memset(&hints, 0, sizeof(hints));
-	hints.ai_family = AF_UNSPEC;
+	hints.ai_family = AF_INET;
 	hints.ai_socktype = SOCK_STREAM;
 	hints.ai_flags = AI_PASSIVE;
 
@@ -79,7 +79,7 @@ int crear_conexion(t_log* logger, char* ip, int puerto) {
 
     // Init de hints
     memset(&hints, 0, sizeof(hints));
-    hints.ai_family = AF_UNSPEC;
+    hints.ai_family = AF_INET;
     hints.ai_socktype = SOCK_STREAM;
     // hints.ai_flags = AI_PASSIVE; // <-- solo si es de escucha
 

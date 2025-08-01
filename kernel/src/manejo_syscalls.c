@@ -75,14 +75,15 @@ void* atender_syscall(t_syscall* syscall) {
             dispositivo_io_t* dispositivo = buscar_dispositivo_io_por_nombre(dispositivos_io, syscall->dispositivo);
             if(!dispositivo){
                 log_info(kernel_log,"no existe dipositivo io");
+                pthread_mutex_lock(&mutex_cola_bloqueados);
+
                 finalizar_proceso_por_io(syscall->pid);
 
-                pthread_mutex_lock(&mutex_cola_bloqueados);
 
                 while(!list_is_empty(lista_io_en_espera)){
                     t_io_request* req = list_remove(lista_io_en_espera,0);
                     finalizar_proceso_por_io(req->pcb->pid);
-                    destruir_io_request(req);
+                    //destruir_io_request(req);
                 }
 
                 pthread_mutex_unlock(&mutex_cola_bloqueados);
@@ -330,7 +331,9 @@ void manejar_solicitud_io(int pid,int pc, char* dispositivo, int duracion, int s
     // 1. Validar que el dispositivo exista
     if (!io_existe(dispositivo)) {
         log_warning(kernel_log, "Dispositivo IO '%s' no existe. Proceso %d finaliza.", dispositivo, pid);
+        pthread_mutex_lock(&mutex_cola_bloqueados);
         finalizar_proceso_por_io(pid);
+        pthread_mutex_unlock(&mutex_cola_bloqueados);
         return;
     }
     
@@ -511,11 +514,18 @@ void* manejo_io(int socket_io){
     while(1){
         sem_wait(&nuevo_io);
 
-        t_io_request* req; //= malloc(sizeof(t_io_request));
 
         pthread_mutex_lock(&mutex_cola_bloqueados);
+        t_io_request* req = NULL; 
+
+        if(!list_is_empty(lista_io_en_espera)){
         req = list_remove(lista_io_en_espera,0);
+        }
         pthread_mutex_unlock(&mutex_cola_bloqueados);
+
+        if (req == NULL) {
+            continue; // o return, según la lógica
+        }
 
         t_paquete* paquete = crear_paquete(IO_SYS);
         agregar_a_paquete(paquete, &req->pcb->pid, sizeof(int));
@@ -528,9 +538,12 @@ void* manejo_io(int socket_io){
 
         if (!paquete_recibido){
 
-            finalizar_proceso_por_io(req->pcb->pid);
+            pthread_mutex_lock(&mutex_cola_bloqueados);
 
-            destruir_io_request(req);
+            finalizar_proceso_por_io(req->pcb->pid);
+            //pthread_mutex_unlock(&mutex_cola_bloqueados);
+
+            //destruir_io_request(req);
 
             dispositivo_io_t* dispositivo_io = buscar_dispositivo_por_socket(socket_io);
 
@@ -538,9 +551,10 @@ void* manejo_io(int socket_io){
             list_remove_element(dispositivos_io , dispositivo_io);
             destruir_dispositivo_io(dispositivo_io);
 
+
             if(list_size(dispositivos_io)==0){
 
-            pthread_mutex_lock(&mutex_cola_bloqueados);
+            //pthread_mutex_lock(&mutex_cola_bloqueados);
 
             while(!list_is_empty(lista_io_en_espera)){
                     t_io_request* req=list_remove(lista_io_en_espera,0);
@@ -548,14 +562,17 @@ void* manejo_io(int socket_io){
                     if(req->pcb){
                         finalizar_proceso_por_io(req->pcb->pid);
                     }
-                    destruir_io_request(req);
+                    //destruir_io_request(req);
             }
             
             // if(lista_io_en_espera != NULL) {
             //     list_destroy(lista_io_en_espera);
             // }
+            pthread_mutex_unlock(&mutex_dispositivos_io);
             
             pthread_mutex_unlock(&mutex_cola_bloqueados);
+
+            //continue;
 
             // pthread_mutex_lock(&mutex_dispositivos_io);
             // list_destroy(dispositivos_io);
@@ -566,7 +583,6 @@ void* manejo_io(int socket_io){
             //     destruir_io_request(req);
             // }
 
-            pthread_mutex_unlock(&mutex_dispositivos_io);
             //dispositivo_io_t* dispostivo =buscar_dispositivo_por_socket(socket_io);
             break;
         } 
@@ -632,4 +648,39 @@ void destruir_dispositivo_io(dispositivo_io_t* disp) {
 
 void destruir_io_request(t_io_request* req) {
     if(req) free(req);
+}
+
+
+void destruir_pcb(pcb_t* proceso){  
+  
+  //pthread_mutex_lock(&proceso->mutex);
+
+  if(proceso) remover_pcb_de_colas(proceso);
+
+    //pthread_mutex_lock(&mutex_cola_bloqueados);
+        remover_requests_io_de_pcb(proceso);
+    //pthread_mutex_unlock(&mutex_cola_bloqueados);
+  
+  if(proceso->nombre_archivo) free(proceso->nombre_archivo);
+  if(proceso->temporizador_rafaga_actual) free(proceso->temporizador_rafaga_actual);
+  for(int i=0;i<7;i++) {
+    if(proceso->mt[i]) free(proceso->mt[i]);
+  }
+  //pthread_mutex_unlock(&proceso->mutex);
+  
+  if(proceso) free(proceso);
+}
+
+
+void remover_requests_io_de_pcb(pcb_t* pcb) {
+    // Suponiendo lista_io_en_espera es t_list* y t_io_request tiene campo pcb
+    for (int i = 0; i < list_size(lista_io_en_espera); ) {
+        t_io_request* req = list_get(lista_io_en_espera, i);
+        if (req->pcb == pcb) {
+            t_io_request* borrada = list_remove(lista_io_en_espera, i);
+            destruir_io_request(borrada); // Libera la request (y no avanza i)
+        } else {
+            i++; // Solo avanza si no borra
+        }
+    }
 }
