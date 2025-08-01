@@ -161,6 +161,10 @@ bool cpu_tiene_socket(void* );
 void* manejo_io(int socket_io);
 int buscar_indice(pcb_t* pcb_buscado, t_list* lista);
 char* opCodeAString(op_code op);
+void destruir_io_request(t_io_request* req);
+void remover_requests_io_de_pcb(pcb_t* pcb);
+void destruir_pcb(pcb_t* proceso);
+void destruir_dispositivo_io(dispositivo_io_t* disp);
 //----------------------------------------------------------------------------
 
 #endif

@@ -572,18 +572,13 @@ void* manejo_io(int socket_io){
             destruir_dispositivo_io(dispositivo_io);
 
 
-            if(list_size(dispositivos_io)==0){
 
             //pthread_mutex_lock(&mutex_cola_bloqueados);
 
             while(!list_is_empty(lista_io_en_espera)){
                     t_io_request* req_extra = list_remove(lista_io_en_espera,0);
                     if(!req_extra) break;
-                    if(req_extra->pcb){
-                        finalizar_proceso_por_io(req->pcb->pid);
-                    } else {
-                        destruir_io_request(req_extra);
-                    }
+                    if(req_extra) destruir_io_request(req_extra);
                     //destruir_io_request(req);
             }
             
@@ -594,16 +589,7 @@ void* manejo_io(int socket_io){
             
             pthread_mutex_unlock(&mutex_cola_bloqueados);
 
-            //continue;
-
-            // pthread_mutex_lock(&mutex_dispositivos_io);
-            // list_destroy(dispositivos_io);
-            // pthread_mutex_unlpck(&mutex_dispositivos_io);
-            }
-
-            // if(list_size(dispositivos_io)!=0) {
-            //     destruir_io_request(req);
-            // }
+            if(req) destruir_io_request(req);
 
             //dispositivo_io_t* dispostivo =buscar_dispositivo_por_socket(socket_io);
             break;
@@ -617,6 +603,7 @@ void* manejo_io(int socket_io){
             eliminar_paquete(paquete_recibido);
             } else {
             eliminar_paquete(paquete_recibido);
+            destruir_io_request(req);
             break;
         }
 
@@ -631,8 +618,9 @@ void* manejo_io(int socket_io){
         pcb_t* pcb = buscar_pcb_por_pid(pid);
 
         if(!pcb) {
+            destruir_io_request(req);
             log_warning(kernel_log, "No se encontró el proceso con PID %d", pid);
-            return;
+            continue;
         }
         
         pthread_mutex_lock(&pcb->mutex);
@@ -658,8 +646,6 @@ void* manejo_io(int socket_io){
                 destruir_io_request(req);
             }
 
-        } else {
-            pthread_mutex_unlock(&pcb->mutex);
         }
 
     }
