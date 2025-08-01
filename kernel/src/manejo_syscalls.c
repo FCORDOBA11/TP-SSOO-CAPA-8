@@ -27,6 +27,11 @@ void* atender_syscall(t_syscall* syscall) {
         case EXIT_SYS:
             pcb = buscar_pcb_por_pid(syscall->pid);
 
+            if(!pcb){
+                log_warning(kernel_log, "No se encontró el proceso con PID %d", syscall->pid);
+                return;
+            }
+
             pthread_mutex_lock(&pcb->mutex);
             pcb->pc = syscall->pc;
             pthread_mutex_unlock(&pcb->mutex);
@@ -61,8 +66,9 @@ void* atender_syscall(t_syscall* syscall) {
             
             finalizar_proceso(syscall->pid);
 
-         
+            pthread_mutex_lock(&mutex_cola_bloqueados);
             destruir_pcb(pcb);
+            pthread_mutex_unlock(&mutex_cola_bloqueados);
            
             
             sem_post(&sem_corto_plazo);
@@ -100,6 +106,12 @@ void* atender_syscall(t_syscall* syscall) {
         }
         case INTERRUPCION:{
             pcb_t* pcb = buscar_pcb_por_pid(syscall->pid);
+
+            if(!pcb){
+                log_warning(kernel_log, "No se encontró el proceso con PID %d", syscall->pid);
+                return;
+            }
+
             if (pcb != NULL) {
             pthread_mutex_lock(&pcb->mutex);
             pcb->pc = syscall->pc;
@@ -247,7 +259,7 @@ pcb_t* buscar_pcb_por_pid(int pid) {
 void finalizar_proceso_por_io(int pid) {
     // Buscar el PCB del proceso en las colas activas
     pcb_t* pcb = buscar_pcb_por_pid(pid);
-    if (pcb == NULL) {
+    if (!pcb) {
         log_warning(kernel_log, "No se encontró el proceso con PID %d para finalizar.", pid);
         return;
     }
@@ -255,10 +267,11 @@ void finalizar_proceso_por_io(int pid) {
     // Cambiar el estado del proceso a EXIT o FINALIZADO
     cambiar_estado(pcb, EXIT);
     
+    int resp_fin = finalizar_proceso(pid);
+
     destruir_pcb(pcb);
  
     
-    int resp_fin = finalizar_proceso(pid);
     log_warning(kernel_log, "PID (%d) FINALIZO PROCESOS RESPUESTA %d", pid, resp_fin);
     
     sem_post(&sem_largo_plazo); // Despertar al planificador de largo plazo
@@ -322,7 +335,7 @@ void remover_pcb_de_colas(pcb_t* pcb) {
 void manejar_solicitud_io(int pid,int pc, char* dispositivo, int duracion, int socket_io) {
     pcb_t* pcb = buscar_pcb_por_pid(pid);
     
-    if (pcb == NULL) {
+    if (!pcb) {
         log_warning(kernel_log, "No se encontró el proceso con PID %d para IO.", pid);
         return;
     }
@@ -350,7 +363,7 @@ void manejar_solicitud_io(int pid,int pc, char* dispositivo, int duracion, int s
     //buscar_dispositivo_por_socket(socket_io); // Asegúrate de que el dispositivo esté inicializado
 
     io_encolar_proceso(dispositivo, pcb, duracion);
-    //io_encolar_proceso_general(dispositivo, pcb, duracion);
+
     //log_info(kernel_log, " PID - (%d) - Proceso bloqueado por IO en %s durante %d ms", pid, dispositivo, duracion);
 
     // 3. Si el dispositivo está libre, enviar la petición al módulo IO
@@ -440,9 +453,17 @@ void syscall_dump_memory(int pid,int pc) {
     op_code codigo=KERNEL;
     send(socket_memoria,&codigo,sizeof(op_code),0);
 
+    pcb_t* pcb = buscar_pcb_por_pid(pid); 
+
+    if(!pcb){
+        log_warning(kernel_log, "No se encontró el proceso con PID %d", pid);
+        return;
+    }
+
+
     if (socket_memoria == -1) {
         log_error(kernel_log, "No se pudo conectar a Memoria para DUMP_MEMORY");
-        cambiar_estado(buscar_pcb_por_pid(pid), EXIT);
+        cambiar_estado(pcb, EXIT);
         
         sem_post(&sem_largo_plazo); // Despertar al planificador de largo plazo
         finalizar_proceso(pid);
@@ -455,7 +476,6 @@ void syscall_dump_memory(int pid,int pc) {
     enviar_paquete(paquete, socket_memoria);
 
     // Bloquear el proceso mientras espera la respuesta
-    pcb_t* pcb = buscar_pcb_por_pid(pid);
     pthread_mutex_lock(&pcb->mutex);
     pcb->pc=pc;
     pthread_mutex_unlock(&pcb->mutex);
@@ -557,10 +577,12 @@ void* manejo_io(int socket_io){
             //pthread_mutex_lock(&mutex_cola_bloqueados);
 
             while(!list_is_empty(lista_io_en_espera)){
-                    t_io_request* req=list_remove(lista_io_en_espera,0);
-                    if(!req) break;
-                    if(req->pcb){
+                    t_io_request* req_extra = list_remove(lista_io_en_espera,0);
+                    if(!req_extra) break;
+                    if(req_extra->pcb){
                         finalizar_proceso_por_io(req->pcb->pid);
+                    } else {
+                        destruir_io_request(req_extra);
                     }
                     //destruir_io_request(req);
             }
@@ -607,6 +629,11 @@ void* manejo_io(int socket_io){
 
         // Pasar el proceso a READY
         pcb_t* pcb = buscar_pcb_por_pid(pid);
+
+        if(!pcb) {
+            log_warning(kernel_log, "No se encontró el proceso con PID %d", pid);
+            return;
+        }
         
         pthread_mutex_lock(&pcb->mutex);
         if (pcb) {
@@ -628,6 +655,7 @@ void* manejo_io(int socket_io){
 
             } else {
                 pthread_mutex_unlock(&pcb->mutex);
+                destruir_io_request(req);
             }
 
         } else {
@@ -654,11 +682,12 @@ void destruir_io_request(t_io_request* req) {
 void destruir_pcb(pcb_t* proceso){  
   
   //pthread_mutex_lock(&proceso->mutex);
+  if(!proceso) return;
 
-  if(proceso) remover_pcb_de_colas(proceso);
+  remover_pcb_de_colas(proceso);
 
     //pthread_mutex_lock(&mutex_cola_bloqueados);
-        remover_requests_io_de_pcb(proceso);
+remover_requests_io_de_pcb(proceso);
     //pthread_mutex_unlock(&mutex_cola_bloqueados);
   
   if(proceso->nombre_archivo) free(proceso->nombre_archivo);
@@ -668,15 +697,16 @@ void destruir_pcb(pcb_t* proceso){
   }
   //pthread_mutex_unlock(&proceso->mutex);
   
-  if(proceso) free(proceso);
+  free(proceso);
 }
 
 
 void remover_requests_io_de_pcb(pcb_t* pcb) {
     // Suponiendo lista_io_en_espera es t_list* y t_io_request tiene campo pcb
+
     for (int i = 0; i < list_size(lista_io_en_espera); ) {
         t_io_request* req = list_get(lista_io_en_espera, i);
-        if (req->pcb == pcb) {
+        if (req->pcb->pid == pcb->pid) {
             t_io_request* borrada = list_remove(lista_io_en_espera, i);
             destruir_io_request(borrada); // Libera la request (y no avanza i)
         } else {

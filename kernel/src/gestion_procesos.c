@@ -358,6 +358,10 @@ void recibir_interrupcion_y_actualizar_pcb(int socket) {
     eliminar_paquete(paquete);
 
     pcb_t* pcb = buscar_pcb_por_pid(pid);
+    if(!pcb) {
+        log_warning(kernel_log, "No se encontró el proceso con PID %d", pid);
+        return;
+    }
     if (pcb != NULL) {
         pthread_mutex_lock(&pcb->mutex);
         pcb->pc = pc;
