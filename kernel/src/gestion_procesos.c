@@ -32,6 +32,11 @@ pcb_t* crear_pcb(int tamanio,char* nombre_archivo) {
         nuevo_proceso->mt[i]=temporal_create();
         temporal_stop(nuevo_proceso->mt[i]);
     }
+
+    pthread_mutex_lock(&mutex_cola_new);
+    list_add(cola_new, nuevo_proceso);
+    pthread_mutex_unlock(&mutex_cola_new);
+    
     nuevo_proceso->mt[NEW]=temporal_create();
     nuevo_proceso->tamanio = tamanio;
     nuevo_proceso->estimacion = ESTIMACION_INICIAL;
@@ -42,9 +47,6 @@ pcb_t* crear_pcb(int tamanio,char* nombre_archivo) {
 
     pthread_mutex_init(&nuevo_proceso->mutex,NULL);
 
-    pthread_mutex_lock(&mutex_cola_new);
-    list_add(cola_new, nuevo_proceso);
-    pthread_mutex_unlock(&mutex_cola_new);
 
     log_info(kernel_log, "## (%d) Se crea el proceso - Estado: NEW", nuevo_proceso->pid);
 
@@ -84,12 +86,20 @@ void cambiar_estado(pcb_t* pcb, estado_proceso nuevo_estado) {
             pthread_mutex_unlock(&pcb->mutex);
 
 
+    // pthread_mutex_lock(&pcb->mutex);
+    //         pcb->estado = nuevo_estado;
+    //         pcb->me[nuevo_estado]++;
+    //         temporal_stop(pcb->mt[pcb->estado]);
+    //         temporal_resume(pcb->mt[nuevo_estado]);
+    // pthread_mutex_unlock(&pcb->mutex);
+
     pthread_mutex_lock(&pcb->mutex);
-            pcb->estado = nuevo_estado;
-            pcb->me[nuevo_estado]++;
-            temporal_stop(pcb->mt[pcb->estado]);
-            temporal_resume(pcb->mt[nuevo_estado]);
-    pthread_mutex_unlock(&pcb->mutex);
+int estado_anterior = pcb->estado;
+pcb->estado = nuevo_estado;
+pcb->me[nuevo_estado]++;
+if (pcb->mt[estado_anterior]) temporal_stop(pcb->mt[estado_anterior]);
+if (pcb->mt[nuevo_estado]) temporal_resume(pcb->mt[nuevo_estado]);
+pthread_mutex_unlock(&pcb->mutex);
 
     // Encolar en la nueva cola
     switch (nuevo_estado) {
