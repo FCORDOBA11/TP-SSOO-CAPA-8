@@ -7,7 +7,7 @@
 #include <sys/stat.h>
 #include <pthread.h>
 
-pthread_mutex_t mutex_archivo_dump = PTHREAD_MUTEX_INITIALIZER;
+pthread_mutex_t mutex_espacio_usuario = PTHREAD_MUTEX_INITIALIZER;
 
 
 //Buscar un proceso en la lista global por su PID
@@ -59,11 +59,10 @@ void manejo_leer_memoria(int socket_cliente, t_log* logger, t_paquete* paquete){
     }
     char* buffer = malloc(tamanio);
     
-    pthread_mutex_lock(&mutex_espacio_usuario);
+    pthread_mutex_lock(&mutex_espacio_usuario); // Bloquear el mutex antes de acceder a la memoria compartida
     void* origen = espacio_usuario + direccion_fisica;
-    pthread_mutex_unlock(&mutex_espacio_usuario);
-    
     memcpy(buffer, origen, tamanio);
+    pthread_mutex_unlock(&mutex_espacio_usuario); // Desbloquear el mutex después de completar la operación
 
 
     usleep(RETARDO_MEMORIA * 1000);
@@ -119,10 +118,10 @@ void manejo_escribir_memoria(int socket_cliente, t_log* logger, t_paquete* paque
     char* buffer = malloc(tamanio);
     memcpy(buffer, paquete->buffer->stream + offset, tamanio);
 
-    pthread_mutex_lock(&mutex_espacio_usuario);
+    pthread_mutex_lock(&mutex_espacio_usuario); // Bloquear el mutex antes de acceder a la memoria compartida
     void* destino = espacio_usuario + direccion_fisica;
     memcpy(destino, buffer, tamanio);
-    pthread_mutex_unlock(&mutex_espacio_usuario);
+    pthread_mutex_unlock(&mutex_espacio_usuario); // Desbloquear el mutex después de completar la operación
     usleep(RETARDO_MEMORIA * 1000);
 
     int ok = 0;
@@ -181,7 +180,7 @@ void manejo_memory_dump(int socket_cliente, t_log* logger, t_paquete* paquete){
         return;
     }
 
-    pthread_mutex_lock(&mutex_archivo_dump);
+    pthread_mutex_lock(&mutex_bitmap_marcos);
     for (int i = 0; i < paginas_a_dumpear; i++){
 
         pthread_mutex_lock(&proc->mutex_proc);
@@ -201,7 +200,7 @@ void manejo_memory_dump(int socket_cliente, t_log* logger, t_paquete* paquete){
         }
         pthread_mutex_unlock(&mutex_espacio_usuario);
     }
-    pthread_mutex_unlock(&mutex_archivo_dump);
+    pthread_mutex_unlock(&mutex_bitmap_marcos);
     
     fclose(dump);
     int ok = 0;

@@ -83,6 +83,5 @@ MUTEX
 
 extern pthread_mutex_t acc_lista_proc;
 extern pthread_mutex_t mutex_bitmap_marcos;
-extern pthread_mutex_t mutex_espacio_usuario;
-extern pthread_mutex_t mutex_metricas;
+
 #endif

@@ -3,6 +3,8 @@
 #include <stdlib.h>
 #include <stdlib.h>
 
+pthread_mutex_t mutex_metricas = PTHREAD_MUTEX_INITIALIZER;
+
 //Crea una estructura de metricas para un proceso asociado a su PID
 metricas_proceso* crear_metricas(int pid){
     metricas_proceso* m = malloc(sizeof(metricas_proceso));

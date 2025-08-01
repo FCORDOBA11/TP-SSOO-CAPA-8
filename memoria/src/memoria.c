@@ -24,8 +24,7 @@ char* bitmap_bits;
 void* espacio_usuario;
 pthread_mutex_t acc_lista_proc = PTHREAD_MUTEX_INITIALIZER;
 pthread_mutex_t mutex_bitmap_marcos = PTHREAD_MUTEX_INITIALIZER;
-pthread_mutex_t mutex_espacio_usuario = PTHREAD_MUTEX_INITIALIZER;
-pthread_mutex_t mutex_metricas = PTHREAD_MUTEX_INITIALIZER;
+
 
 //Inicializa el logger de memoria
 t_log* inicializar_log(void) {
@@ -268,9 +267,10 @@ int reservar_marcos_para_proceso(int cantidad_paginas, int* marcos_asignados){
     }
   }
 
-  if(marcos_libres < cantidad_paginas){ //tear down
-    pthread_mutex_unlock(&mutex_bitmap_marcos);
-    return 0;
+  if (marcos_libres < cantidad_paginas) { //tear down
+      log_error(logger, "No hay suficientes marcos libres. Se necesitan %d, pero solo hay %d disponibles", cantidad_paginas, marcos_libres);
+      pthread_mutex_unlock(&mutex_bitmap_marcos);
+      return 0;
   }
 
   for(int i = 0; i < cantidad_paginas; i++){

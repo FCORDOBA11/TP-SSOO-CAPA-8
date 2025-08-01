@@ -25,4 +25,6 @@ void inc_subidas_memoria(metricas_proceso* m);
 void inc_lecturas_memoria(metricas_proceso* m);
 void inc_escrituras_memoria(metricas_proceso* m);
 
+extern pthread_mutex_t mutex_metricas;
+
 #endif

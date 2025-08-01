@@ -76,11 +76,18 @@ bool escribir_pagina_en_swap (uint32_t pid, uint32_t pagina, void* buffer, size_
 
     pthread_mutex_lock(&mutex_archivo_swap);
     FILE* swapfile = fopen(swap_path, "rb+"); 
-    if (!swapfile){ //tear doown
+    if (!swapfile){ //tear down
         pthread_mutex_unlock(&mutex_archivo_swap);
         return false;
-    } //tear down
+    }
 
+    //limpiezaa
+    fseek(swapfile, offset, SEEK_SET); //me paro en donde voy a escribir
+    char* limpiar = calloc(1, tamanio_pagina); //buffer con 0s
+    fwrite(limpiar, tamanio_pagina, 1, swapfile); //escribe el buffer en la posicion
+    free(limpiar); //libera el char*
+
+    //escribe pagina en swap
     fseek(swapfile, offset, SEEK_SET);
     fwrite(buffer, tamanio_pagina, 1, swapfile);
     fclose(swapfile);
