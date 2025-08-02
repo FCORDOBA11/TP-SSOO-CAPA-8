@@ -261,7 +261,7 @@ void finalizar_proceso_por_io(int pid) {
     // Buscar el PCB del proceso en las colas activas
     pcb_t* pcb = buscar_pcb_por_pid(pid);
     if (!pcb) {
-        //log_warning(kernel_log, "No se encontró el proceso con PID %d para finalizar.", pid);
+        log_warning(kernel_log, "No se encontró el proceso con PID %d para finalizar.", pid);
         return;
     }
     //pthread_mutex_lock(&toqueteando_pcbs);
