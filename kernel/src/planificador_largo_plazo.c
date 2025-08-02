@@ -86,7 +86,6 @@ bool solicitar_inicio_proceso_memoria(char * nombre, int pid, int tamanio) {
 
     int respuesta = 1;
     recv(socket_memoria, &respuesta, sizeof(int), MSG_WAITALL);
-    log_info(kernel_log,"pase la respuesta de memoria %d", respuesta);
     eliminar_paquete(paquete);
     close(socket_memoria);
 
@@ -152,7 +151,6 @@ void* planificador_largo_plazo(void* _) {
                 
                 cambiar_estado(pcb, READY);
 
-                log_info(kernel_log, "Proceso %d pasó de SUSP READY a READY", pcb->pid);
             } else {
                 break;
             }
@@ -170,7 +168,6 @@ void* planificador_largo_plazo(void* _) {
                     list_remove(cola_new, 0);
                     cambiar_estado(pcb, READY);
                     
-                    log_info(kernel_log, "Proceso %d pasó de NEW a READY", pcb->pid);
                 } else {
                     
                     log_info(kernel_log, "Memoria rechazó el proceso %d, se intenta con el siguiente", pcb->pid);
@@ -318,7 +315,6 @@ void* mediano_plazo(pcb_t* pcb){
         pid_proceso = pcb->pid;
         pthread_mutex_unlock(&pcb->mutex);
 
-        log_info(kernel_log, "pid es %d del que se va a bloquear", pid_proceso);
 
         // Tercer lock: solo si vamos a modificar
         int suspender = 0;

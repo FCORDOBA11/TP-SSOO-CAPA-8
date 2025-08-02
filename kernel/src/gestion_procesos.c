@@ -107,7 +107,7 @@ void cambiar_estado(pcb_t* pcb, estado_proceso nuevo_estado) {
 
             int cant_procesos_en_ejecucion = 0;
             
-            log_warning(kernel_log, "LSITA CPUUUUUUUUUUUUUUUS EN READYUYYYYYYY, %d", list_size(lista_cpus));
+            //log_warning(kernel_log, "LSITA CPUUUUUUUUUUUUUUUS EN READYUYYYYYYY, %d", list_size(lista_cpus));
             
             pthread_mutex_lock(&mutex_lista_cpus);
             int tamanio_lista_cpus = list_size(lista_cpus);
@@ -118,9 +118,7 @@ void cambiar_estado(pcb_t* pcb, estado_proceso nuevo_estado) {
                 if(procesos_en_ejecucion[i] != NULL) cant_procesos_en_ejecucion++;
                 pthread_mutex_unlock(&mutex_exec[i]);
             }
-            log_info(kernel_log, " (%d) - Cantidad de procesos en ejecución: %d", pcb->pid, cant_procesos_en_ejecucion);
-
-             log_info(kernel_log, "----------cantidad procesos ----------------------%d", cant_procesos_en_ejecucion);
+            //log_info(kernel_log, " (%d) - Cantidad de procesos en ejecución: %d", pcb->pid, cant_procesos_en_ejecucion);
 
             
 
@@ -232,7 +230,6 @@ void* loguear_metricas_estado(pcb_t* pcb) {
 void evaluar_posible_desalojo(pcb_t* nuevo_pcb) {
     if (strcmp(ALGORITMO_CORTO_PLAZO, "SRT") != 0) return;
 
-    log_info(kernel_log, "Evaluando posible desalojo...");
     int estimacion_mayor = -1;
     int cpu_elegida = -1;
     int socket_interrupt_cpu;
@@ -251,37 +248,29 @@ void evaluar_posible_desalojo(pcb_t* nuevo_pcb) {
             return;
         }
 
-        log_info(kernel_log, "PID DE PROCESO EJECUTANDO  %d", ejecutando->pid);
 
         pthread_mutex_lock(&ejecutando->mutex);
         int tiempo_rafaga_actual = temporal_gettime(ejecutando->temporizador_rafaga_actual);
         int  estimacion_restante = ejecutando->estimacion - tiempo_rafaga_actual;
         pthread_mutex_unlock(&ejecutando->mutex);
 
-        log_info(kernel_log, "TIEMPO PASADO DE TIMESTAP %d", tiempo_rafaga_actual);
 
-        log_info(kernel_log, "estimacion post resta temporal gettime -------- %d", estimacion_restante);
         if(estimacion_restante < 0) {
-            log_info(kernel_log, "ESTIMACION RESTANTE MENOR A 0");
             estimacion_restante = 0;
             //ejecutando->estimacion =0;
         }
 
-            log_info(kernel_log, "EJECUTANDO ESTIMACION %d ESTIMACION MAYOR %d", estimacion_restante, estimacion_mayor);
             
         if (estimacion_restante > estimacion_mayor) {
             estimacion_mayor = estimacion_restante;
             cpu_elegida = i;
-            log_info(kernel_log, "----------_ENTREEE ACTUALIZAR ESTIMACION MAYOR. CPU ELETGIDA %d", cpu_elegida);
         }
-            log_info(kernel_log,"------------------ ESTIMACION MAYOR ACTUALIZADA %d", estimacion_mayor); 
 
         pthread_mutex_unlock(&mutex_exec[i]);
     }
     pthread_mutex_unlock(&mutex_lista_cpus);
 
     
-    log_info(kernel_log, "CPU ELEGIDA %d, ESTIMACION ACTUAL PCB NUEVO %d, ESTUIMACION MAYOR %d", cpu_elegida, nuevo_pcb->estimacion, estimacion_mayor);
 //2) su el nuevo tieen menor estimacion que el mayor, interrumpe
 
 
@@ -299,7 +288,6 @@ void evaluar_posible_desalojo(pcb_t* nuevo_pcb) {
         
         if (pid_a_desalojar != -1) {
             log_info(kernel_log, "## %d - Desalojado por algoritmo SJF/SRT", pid_a_desalojar);
-            log_info(kernel_log, "ENTRA PROCESOS QUE DESALOJA %d", nuevo_pcb->pid);
             pthread_mutex_lock(&mutex_lista_cpus);
             cpu_t* cpu = list_get(lista_cpus, cpu_elegida);
             socket_interrupt_cpu = cpu->sock_interr;

@@ -43,7 +43,6 @@ t_paquete* recibir_paquete_generico(int socket_cliente) {
     op_code codigo_op;
     int size;
 
-    printf("Recibiendo paquete del socket %d...\n", socket_cliente);
 
     if (recv(socket_cliente, &codigo_op, sizeof(op_code), MSG_WAITALL) <= 0) {
         printf("Error al recibir codigo de operacion del socket %d\n", socket_cliente);   

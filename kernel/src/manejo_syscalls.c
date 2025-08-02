@@ -116,7 +116,7 @@ void* atender_syscall(t_syscall* syscall) {
             if (pcb != NULL) {
             pthread_mutex_lock(&pcb->mutex);
             pcb->pc = syscall->pc;
-            log_info(kernel_log, "Interrupcion!!!!%d", syscall->pid);
+
 
             pthread_mutex_unlock(&pcb->mutex);
             
@@ -261,7 +261,7 @@ void finalizar_proceso_por_io(int pid) {
     // Buscar el PCB del proceso en las colas activas
     pcb_t* pcb = buscar_pcb_por_pid(pid);
     if (!pcb) {
-        log_warning(kernel_log, "No se encontró el proceso con PID %d para finalizar.", pid);
+        //log_warning(kernel_log, "No se encontró el proceso con PID %d para finalizar.", pid);
         return;
     }
     //pthread_mutex_lock(&toqueteando_pcbs);
@@ -274,7 +274,7 @@ void finalizar_proceso_por_io(int pid) {
     //pthread_mutex_unlock(&toqueteando_pcbs);
 
     
-    log_warning(kernel_log, "PID (%d) FINALIZO PROCESOS RESPUESTA %d", pid, resp_fin);
+    //log_warning(kernel_log, "PID (%d) FINALIZO PROCESOS RESPUESTA %d", pid, resp_fin);
     
     sem_post(&sem_largo_plazo); // Despertar al planificador de largo plazo
     sem_post(&sem_corto_plazo); // Despertar al planificador de corto plazo
