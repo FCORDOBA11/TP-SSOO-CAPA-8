@@ -66,11 +66,11 @@ void* atender_syscall(t_syscall* syscall) {
             
             finalizar_proceso(syscall->pid);
             
-            pthread_mutex_lock(&mutex_cola_bloqueados);
+            //pthread_mutex_lock(&mutex_cola_bloqueados);
             //pthread_mutex_lock(&toqueteando_pcbs);
             destruir_pcb(pcb);
             //pthread_mutex_unlock(&toqueteando_pcbs);
-            pthread_mutex_unlock(&mutex_cola_bloqueados);
+            //pthread_mutex_unlock(&mutex_cola_bloqueados);
             
             sem_post(&sem_corto_plazo);
             sem_post(&sem_largo_plazo); // Despertar al planificador de largo plazo
@@ -82,7 +82,7 @@ void* atender_syscall(t_syscall* syscall) {
             dispositivo_io_t* dispositivo = buscar_dispositivo_io_por_nombre(dispositivos_io, syscall->dispositivo);
             if(!dispositivo){
                 log_info(kernel_log,"no existe dipositivo io");
-                pthread_mutex_lock(&mutex_cola_bloqueados);
+               // pthread_mutex_lock(&mutex_cola_bloqueados);
 
                 finalizar_proceso_por_io(syscall->pid);
 
@@ -93,7 +93,7 @@ void* atender_syscall(t_syscall* syscall) {
                     //destruir_io_request(req);
                 }
 
-                pthread_mutex_unlock(&mutex_cola_bloqueados);
+               // pthread_mutex_unlock(&mutex_cola_bloqueados);
                 break;
             }
             //log_info(kernel_log, "mira flaco pid - %d |pc -%d| disp %s - dur %d | %d no joda punieta  \n",  syscall->pid,syscall->pc, syscall->dispositivo, syscall->duracion, dispositivo->socket_io);
@@ -384,9 +384,9 @@ void manejar_solicitud_io(int pid,int pc, char* dispositivo, int duracion, int s
     // 1. Validar que el dispositivo exista
     if (!io_existe(dispositivo)) {
         log_warning(kernel_log, "Dispositivo IO '%s' no existe. Proceso %d finaliza.", dispositivo, pid);
-        pthread_mutex_lock(&mutex_cola_bloqueados);
+       // pthread_mutex_lock(&mutex_cola_bloqueados);
         finalizar_proceso_por_io(pid);
-        pthread_mutex_unlock(&mutex_cola_bloqueados);
+        //pthread_mutex_unlock(&mutex_cola_bloqueados);
         return;
     }
     
@@ -739,9 +739,9 @@ void* manejo_io(int socket_io){
 //         if (!paquete_recibido) {
 //             log_error(kernel_log, "[IO] Error recibiendo respuesta del IO. Finalizando proceso PID=%d", pid);
 
-//             pthread_mutex_lock(&mutex_cola_bloqueados);
+//             //pthread_mutex_lock(&mutex_cola_bloqueados);
 //             finalizar_proceso_por_io(pid);
-//             pthread_mutex_unlock(&mutex_cola_bloqueados);
+//             //pthread_mutex_unlock(&mutex_cola_bloqueados);
 
 //             destruir_io_request(req);
 //             continue;
