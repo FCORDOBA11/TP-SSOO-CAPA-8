@@ -19,10 +19,11 @@ extern pthread_mutex_t mutex_cola_susp_ready;
 extern pthread_mutex_t mutex_creacion_de_p;
 extern pthread_mutex_t mutex_fin_conexiones_cpu;
 extern pthread_mutex_t mutex_cola_susp_blocked;
+extern pthread_mutex_t mutex_creacion_hilo;
+extern pthread_mutex_t toqueteando_pcbs;
+
+
 extern pthread_t conexions_cpus;
-extern pthread_t toqueteando_pcbs;
-
-
 extern t_list* cola_susp_ready;
 extern t_log* kernel_log;
 extern t_list* lista_cpus;
@@ -215,66 +216,139 @@ int buscar_indice(pcb_t* pcb_buscado, t_list* lista){
             return i;
         }
     }
-
+    return -1;
 }
 
 
+// void* mediano_plazo(pcb_t* pcb){
+//     if (pcb != NULL) {
+
+//         int indice = -1;
+//         pthread_mutex_lock(&mutex_cola_blocked);
+
+//         indice = buscar_indice(pcb, cola_blocked);
+//         if (indice != -1) {
+//             pthread_mutex_lock(&pcb->mutex);
+//             // Es seguro remover el PCB
+//             list_remove(cola_blocked, indice);
+//             pthread_mutex_unlock(&pcb->mutex);
+//         }
+        
+//         pthread_mutex_unlock(&mutex_cola_blocked);
+
+//         int estado_anterior;
+//         int veces_estado_blocked_anterior;
+//         int pid_proceso;
+
+//         // Primer lock/unlock: solo para lectura
+//         pthread_mutex_lock(&pcb->mutex);
+//         estado_anterior = pcb->estado;
+//         veces_estado_blocked_anterior = pcb->me[2];
+//         pthread_mutex_unlock(&pcb->mutex);
+
+//         usleep(TIEMPO_SUSPENSION * 1000);
+
+//         int estado_actual;
+//         int veces_estado_blocked_posterior;
+//         //pthread_mutex_lock(&toqueteando_pcbs);
+//         if(pcb!=NULL){ 
+//             // Segundo lock/unlock: solo para lectura
+//             pthread_mutex_lock(&pcb->mutex);
+//             estado_actual = pcb->estado;
+//             veces_estado_blocked_posterior = pcb->me[2];
+//             pid_proceso = pcb->pid;
+//             pthread_mutex_unlock(&pcb->mutex);
+
+//             log_info(kernel_log, "pid es %d del que se va a bloquear", pid_proceso);
+
+//             // Tercer lock: solo si vamos a modificar
+//             int suspender = 0;
+
+
+//             if (estado_actual == BLOCKED && estado_anterior == estado_actual &&
+//                 veces_estado_blocked_anterior == veces_estado_blocked_posterior) {
+
+//                 // Solo suspendo si la función de memoria lo permite
+//                 if (solicitar_suspencion_proceso_memoria(pid_proceso)) {
+//                     suspender = 1; // Flag para saber que hay que cambiar estado
+//                 }
+//             }
+
+//             if (suspender) {
+//                 pthread_mutex_lock(&mutex_cola_blocked);
+//                 int indice = buscar_indice(pcb, cola_blocked);
+//                 pcb = list_remove(cola_blocked, indice);
+//                 pthread_mutex_unlock(&mutex_cola_blocked);
+
+//                 cambiar_estado(pcb, SUSP_BLOKED);
+//                 sem_post(&sem_largo_plazo);
+//             } else {
+//                 // No es necesario unlock aquí, ya lo hicimos arriba
+//                 log_info(kernel_log, "No se pudo suspender el proceso o el proceso ya no está bloqueado.");
+//                 }
+//             }
+//         //pthread_mutex_unlock(&toqueteando_pcbs);
+//         }
+
+//     return NULL;
+//         }
+ 
+ 
 void* mediano_plazo(pcb_t* pcb){
     if (pcb != NULL) {
         int estado_anterior;
         int veces_estado_blocked_anterior;
-        int pid_proceso;
 
-        // Primer lock/unlock: solo para lectura
+        // Primer lock: solo para lectura
         pthread_mutex_lock(&pcb->mutex);
         estado_anterior = pcb->estado;
-        veces_estado_blocked_anterior = pcb->me[2];
+        veces_estado_blocked_anterior = pcb->me[BLOCKED];
         pthread_mutex_unlock(&pcb->mutex);
 
         usleep(TIEMPO_SUSPENSION * 1000);
 
         int estado_actual;
         int veces_estado_blocked_posterior;
-        //pthread_mutex_lock(&toqueteando_pcbs);
-        if(pcb!=NULL){ 
-            // Segundo lock/unlock: solo para lectura
-            pthread_mutex_lock(&pcb->mutex);
-            estado_actual = pcb->estado;
-            veces_estado_blocked_posterior = pcb->me[2];
-            pid_proceso = pcb->pid;
-            pthread_mutex_unlock(&pcb->mutex);
+        int pid_proceso;
 
-            log_info(kernel_log, "pid es %d del que se va a bloquear", pid_proceso);
+        // Segundo lock: solo para lectura
+        pthread_mutex_lock(&pcb->mutex);
+        estado_actual = pcb->estado;
+        veces_estado_blocked_posterior = pcb->me[BLOCKED];
+        pid_proceso = pcb->pid;
+        pthread_mutex_unlock(&pcb->mutex);
 
-            // Tercer lock: solo si vamos a modificar
-            int suspender = 0;
+        log_info(kernel_log, "pid es %d del que se va a bloquear", pid_proceso);
 
+        // Tercer lock: solo si vamos a modificar
+        int suspender = 0;
 
-            if (estado_actual == BLOCKED && estado_anterior == estado_actual &&
-                veces_estado_blocked_anterior == veces_estado_blocked_posterior) {
+        if (estado_actual == BLOCKED && estado_anterior == estado_actual &&
+            veces_estado_blocked_anterior == veces_estado_blocked_posterior) {
 
-                // Solo suspendo si la función de memoria lo permite
-                if (solicitar_suspencion_proceso_memoria(pid_proceso)) {
-                    suspender = 1; // Flag para saber que hay que cambiar estado
-                }
+            // Solo suspendo si la función de memoria lo permite
+            if (solicitar_suspencion_proceso_memoria(pid_proceso)) {
+                suspender = 1; // Flag para saber que hay que cambiar estado
             }
+        }
 
-            if (suspender) {
-                pthread_mutex_lock(&mutex_cola_blocked);
-                int indice = buscar_indice(pcb, cola_blocked);
-                pcb = list_remove(cola_blocked, indice);
-                pthread_mutex_unlock(&mutex_cola_blocked);
+        if (suspender) {
+            pthread_mutex_lock(&mutex_cola_blocked);
+            int indice = buscar_indice(pcb, cola_blocked);
+            if (indice != -1) {
+                pthread_mutex_lock(&pcb->mutex);
+                list_remove(cola_blocked, indice);
+                pthread_mutex_unlock(&pcb->mutex);
 
                 cambiar_estado(pcb, SUSP_BLOKED);
                 sem_post(&sem_largo_plazo);
-            } else {
-                // No es necesario unlock aquí, ya lo hicimos arriba
-                log_info(kernel_log, "No se pudo suspender el proceso o el proceso ya no está bloqueado.");
             }
+            pthread_mutex_unlock(&mutex_cola_blocked);
+        } else {
+            // No es necesario unlock aquí, ya lo hicimos arriba
+            log_info(kernel_log, "No se pudo suspender el proceso o el proceso ya no está bloqueado.");
         }
-        //pthread_mutex_unlock(&toqueteando_pcbs);
     }
 
     return NULL;
 }
-

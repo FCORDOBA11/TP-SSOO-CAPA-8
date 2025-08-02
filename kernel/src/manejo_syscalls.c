@@ -66,7 +66,7 @@ void* atender_syscall(t_syscall* syscall) {
             
             finalizar_proceso(syscall->pid);
             pthread_mutex_lock(&mutex_cola_bloqueados);
-            /pthread_mutex_lock(&toqueteando_pcbs);
+            //pthread_mutex_lock(&toqueteando_pcbs);
             destruir_pcb(pcb);
             //pthread_mutex_unlock(&toqueteando_pcbs);
             pthread_mutex_unlock(&mutex_cola_bloqueados);
@@ -790,14 +790,14 @@ void destruir_pcb(pcb_t* proceso){
   //pthread_mutex_lock(&proceso->mutex);
   if(!proceso) return;
 
-  pthread_mutex_lock(&proceso->mutex);
-
-  remover_pcb_de_colas(proceso);
-
-    //pthread_mutex_lock(&mutex_cola_bloqueados);
-    remover_requests_io_de_pcb(proceso);
-    //pthread_mutex_unlock(&mutex_cola_bloqueados);
   
+  remover_pcb_de_colas(proceso);
+  
+  //pthread_mutex_lock(&mutex_cola_bloqueados);
+  remover_requests_io_de_pcb(proceso);
+  //pthread_mutex_unlock(&mutex_cola_bloqueados);
+  
+  pthread_mutex_lock(&proceso->mutex);
   if(proceso->nombre_archivo) free(proceso->nombre_archivo);
   if(proceso->temporizador_rafaga_actual) free(proceso->temporizador_rafaga_actual);
   for(int i=0;i<7;i++) {

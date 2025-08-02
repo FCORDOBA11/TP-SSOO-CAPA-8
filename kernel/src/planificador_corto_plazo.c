@@ -4,6 +4,7 @@ extern char* ALGORITMO_CORTO_PLAZO;
 extern double ALFA;
 extern t_list* lista_cpus;
 extern pcb_t** procesos_en_ejecucion;
+extern pthread_mutex_t mutex_creacion_hilo;
 
 void* planificador_corto_plazo(void* args) {
     
