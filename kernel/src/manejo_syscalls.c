@@ -272,7 +272,7 @@ void finalizar_proceso_por_io(int pid) {
     destruir_pcb(pcb);
     
     //pthread_mutex_unlock(&toqueteando_pcbs);
-
+    
     
     //log_warning(kernel_log, "PID (%d) FINALIZO PROCESOS RESPUESTA %d", pid, resp_fin);
     
@@ -343,7 +343,7 @@ void remover_pcb_de_colas(pcb_t* pcb) {
         cola_blocked,
         cola_susp_ready,
         cola_susp_blocked,
-        //cola_exit
+        
     };
     pthread_mutex_t* mutexes[] = {
         &mutex_cola_new,
@@ -352,7 +352,7 @@ void remover_pcb_de_colas(pcb_t* pcb) {
         &mutex_cola_blocked,
         &mutex_cola_susp_ready,
         &mutex_cola_susp_blocked,
-        //&mutex_cola_exit
+        
     };
     int num_listas = sizeof(listas) / sizeof(listas[0]);
 
@@ -571,6 +571,7 @@ dispositivo_io_t* buscar_dispositivo_io_por_nombre(t_list* dispositivos_io, char
 }
 
 void* manejo_io(int socket_io){
+    bool last_chance=false;
     while(1){
         sem_wait(&nuevo_io);
 
@@ -610,11 +611,14 @@ void* manejo_io(int socket_io){
             pthread_mutex_lock(&mutex_dispositivos_io);
             list_remove_element(dispositivos_io , dispositivo_io);
             destruir_dispositivo_io(dispositivo_io);
+            
+            if(list_size(dispositivos_io)==0){
+                last_chance=true;//terminar_programa();
+            }
 
-
-
+            //log_warning(kernel_log,"lista de espera %d",list_size(lista_io_en_espera));
             //pthread_mutex_lock(&mutex_cola_bloqueados);
-
+            if(list_size(dispositivos_io)==0){ 
             while(!list_is_empty(lista_io_en_espera)){
                     t_io_request* req_extra = list_remove(lista_io_en_espera,0);
                     if(!req_extra) break;
@@ -622,7 +626,9 @@ void* manejo_io(int socket_io){
                     if(req_extra) destruir_io_request(req_extra);
                     //destruir_io_request(req);
             }
-            
+            }
+            //log_warning(kernel_log,"lista de espera %d",list_size(lista_io_en_espera));
+
             // if(lista_io_en_espera != NULL) {
             //     list_destroy(lista_io_en_espera);
             // }
@@ -690,8 +696,11 @@ void* manejo_io(int socket_io){
         }
 
     }
-    
-
+    if(last_chance){ 
+    sleep(3);
+    sem_post(&sem_largo_plazo); 
+    sem_post(&sem_corto_plazo);
+    }
 }
 
 // void* manejo_io(int socket_io) {
