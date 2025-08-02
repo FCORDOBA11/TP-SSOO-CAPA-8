@@ -699,7 +699,7 @@ void* manejo_io(int socket_io){
     if(last_chance){ 
     sleep(5);
     sem_post(&sem_largo_plazo); 
-    //sem_post(&sem_corto_plazo);
+    sem_post(&sem_corto_plazo);
     }
 }
 
