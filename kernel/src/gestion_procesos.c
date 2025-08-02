@@ -34,9 +34,6 @@ pcb_t* crear_pcb(int tamanio,char* nombre_archivo) {
         temporal_stop(nuevo_proceso->mt[i]);
     }
 
-    pthread_mutex_lock(&mutex_cola_new);
-    list_add(cola_new, nuevo_proceso);
-    pthread_mutex_unlock(&mutex_cola_new);
     
     nuevo_proceso->mt[NEW]=temporal_create();
     nuevo_proceso->tamanio = tamanio;
@@ -45,9 +42,12 @@ pcb_t* crear_pcb(int tamanio,char* nombre_archivo) {
     nuevo_proceso->estimacion_anterior = 0;
     nuevo_proceso->temporizador_rafaga_actual = temporal_create();
     temporal_stop(nuevo_proceso->temporizador_rafaga_actual);
-
+    
     pthread_mutex_init(&nuevo_proceso->mutex,NULL);
-
+    
+    pthread_mutex_lock(&mutex_cola_new);
+    list_add(cola_new, nuevo_proceso);
+    pthread_mutex_unlock(&mutex_cola_new);
 
     log_info(kernel_log, "## (%d) Se crea el proceso - Estado: NEW", nuevo_proceso->pid);
 
@@ -76,31 +76,20 @@ void cambiar_estado(pcb_t* pcb, estado_proceso nuevo_estado) {
 
 
             pthread_mutex_lock(&pcb->mutex);
-
+            
             if(nuevo_estado == pcb->estado) {
                 pthread_mutex_unlock(&pcb->mutex);
                 return;
             }
             log_info(kernel_log, "## (%d) Pasa del estado %s al estado %s", pcb->pid, estado_proceso_a_string(pcb->estado), estado_proceso_a_string(nuevo_estado));
             
-
+            
+            int estado_anterior = pcb->estado;
+            pcb->estado = nuevo_estado;
+            pcb->me[nuevo_estado]++;
+            if (pcb->mt[estado_anterior]) temporal_stop(pcb->mt[estado_anterior]);
+            if (pcb->mt[nuevo_estado]) temporal_resume(pcb->mt[nuevo_estado]);
             pthread_mutex_unlock(&pcb->mutex);
-
-
-    // pthread_mutex_lock(&pcb->mutex);
-    //         pcb->estado = nuevo_estado;
-    //         pcb->me[nuevo_estado]++;
-    //         temporal_stop(pcb->mt[pcb->estado]);
-    //         temporal_resume(pcb->mt[nuevo_estado]);
-    // pthread_mutex_unlock(&pcb->mutex);
-
-    pthread_mutex_lock(&pcb->mutex);
-int estado_anterior = pcb->estado;
-pcb->estado = nuevo_estado;
-pcb->me[nuevo_estado]++;
-if (pcb->mt[estado_anterior]) temporal_stop(pcb->mt[estado_anterior]);
-if (pcb->mt[nuevo_estado]) temporal_resume(pcb->mt[nuevo_estado]);
-pthread_mutex_unlock(&pcb->mutex);
 
     // Encolar en la nueva cola
     switch (nuevo_estado) {
@@ -117,19 +106,19 @@ pthread_mutex_unlock(&pcb->mutex);
             pthread_mutex_unlock(&mutex_cola_ready);
 
             int cant_procesos_en_ejecucion = 0;
-            log_info(kernel_log, " (%d) - Cantidad de procesos en ejecución: %d", pcb->pid, cant_procesos_en_ejecucion);
-
+            
             log_warning(kernel_log, "LSITA CPUUUUUUUUUUUUUUUS EN READYUYYYYYYY, %d", list_size(lista_cpus));
-
+            
             pthread_mutex_lock(&mutex_lista_cpus);
             int tamanio_lista_cpus = list_size(lista_cpus);
             pthread_mutex_unlock(&mutex_lista_cpus);
-
+            
             for(int i=0;i < tamanio_lista_cpus;i++){
                 pthread_mutex_lock(&mutex_exec[i]);
                 if(procesos_en_ejecucion[i] != NULL) cant_procesos_en_ejecucion++;
                 pthread_mutex_unlock(&mutex_exec[i]);
             }
+            log_info(kernel_log, " (%d) - Cantidad de procesos en ejecución: %d", pcb->pid, cant_procesos_en_ejecucion);
 
              log_info(kernel_log, "----------cantidad procesos ----------------------%d", cant_procesos_en_ejecucion);
 

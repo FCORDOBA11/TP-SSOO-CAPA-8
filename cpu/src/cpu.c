@@ -106,7 +106,6 @@ void* conectar_kernel_dispatch(void* args) {
         continue;
       }
 
-
       char* instruccion_recibida = recibir_instruccion_de_memoria(socket_memoria, pc_pid_proceso->pc, pc_pid_proceso->pid);
       // a modo debug
 
@@ -115,7 +114,6 @@ void* conectar_kernel_dispatch(void* args) {
       // FASE DECODE
       instruccion_t* instruccion_decodificada = decodificar_instruccion(instruccion_recibida);
       free(instruccion_recibida);
-
 
       if (!instruccion_decodificada) {
         log_error(data->logger, "Error al decodificar instrucción.");
@@ -127,7 +125,14 @@ void* conectar_kernel_dispatch(void* args) {
       //log_info(data->logger, "Instrucción decodificada: %s", instruccion_a_string(instruccion_decodificada->tipo_instruccion));
 
       // FASE EXECUTE
+        
       ejecutar_instruccion(instruccion_decodificada, socket_memoria, socket_dispatch, pc_pid_proceso, data);
+
+      if (instruccion_decodificada->tipo_instruccion == EXIT_SYS) {
+        proceso_activo = false;
+        break;
+    }
+
       // CHEQUEAR INTERRUPCIONES
       pthread_mutex_lock(&mutex_interrupcion);
       bool interrumpir = hay_interrupcion && (pid_interrumpido == pc_pid_proceso->pid);
@@ -135,35 +140,37 @@ void* conectar_kernel_dispatch(void* args) {
         hay_interrupcion = false;
       }
       pthread_mutex_unlock(&mutex_interrupcion);
-
+      
       if (interrumpir) {
         if (!(limpiar_cache_tlb)) {
           limpiar_cache(pc_pid_proceso->pid, socket_memoria, data);
           limpiar_tlb(data->config->entradas_tlb);
           limpiar_cache_tlb = true;
         }
-      
+        
         // enviar PID y PC al kernel para notificar interrupción
         t_paquete* paquete = crear_paquete(INTERRUPCION);
         // PID Y PC
         agregar_a_paquete(paquete, &pc_pid_proceso->pid, sizeof(int));
         agregar_a_paquete(paquete, &pc_pid_proceso->pc, sizeof(int));
-
+        
         enviar_paquete(paquete, socket_dispatch);
         eliminar_paquete(paquete);
-
+        
         proceso_activo = false;
         
       }
-
+      
+      
       // revisar si fue syscall
       if (instruccion_decodificada->tipo_instruccion == EXIT_SYS || instruccion_decodificada->tipo_instruccion == IO_SYS ||
-        instruccion_decodificada->tipo_instruccion == INIT_PROC_SYS || instruccion_decodificada->tipo_instruccion == DUMP_MEMORY_SYS) {
+      instruccion_decodificada->tipo_instruccion == INIT_PROC_SYS || instruccion_decodificada->tipo_instruccion == DUMP_MEMORY_SYS) {
         proceso_activo = false;
       }
-
+      
       // LIBERAR RECURSOS
       free(instruccion_decodificada); // puntero instruccion
+
     }
     free(pc_pid_proceso);
   }
@@ -236,6 +243,9 @@ void ejecutar_instruccion(instruccion_t* inst_dec, int socket_memoria, int socke
     codigo_operacion = IO_SYS;
     pc_pid_proceso->pc++;
 
+    limpiar_cache(pc_pid_proceso->pid, socket_memoria, data);
+    limpiar_tlb(data->config->entradas_tlb);
+    limpiar_cache_tlb = true;
     
     paquete = crear_paquete(codigo_operacion);
     // pid y pc
@@ -254,9 +264,6 @@ void ejecutar_instruccion(instruccion_t* inst_dec, int socket_memoria, int socke
     
     eliminar_paquete(paquete);
     
-    limpiar_cache(pc_pid_proceso->pid, socket_memoria, data);
-    limpiar_tlb(data->config->entradas_tlb);
-    limpiar_cache_tlb = true;
     break;
 
   case INIT_PROC_SYS:
@@ -295,7 +302,6 @@ void ejecutar_instruccion(instruccion_t* inst_dec, int socket_memoria, int socke
     enviar_paquete(paquete, socket_dispatch);
     eliminar_paquete(paquete);
 
-
     break;
 
   case EXIT_SYS:
@@ -316,6 +322,8 @@ void ejecutar_instruccion(instruccion_t* inst_dec, int socket_memoria, int socke
 
   default:
     log_error(data->logger, "Instrucción inválida");
+    eliminar_paquete(paquete);
+    break;
   }
   return;
 }
@@ -917,7 +925,6 @@ int conectar_y_hacer_handshake_con_kernel(argumentos_conexion_cpu* data) {
   return socket;
 }
 
-
 pc_pid_proceso_t* recibir_pc_pid(int socket, argumentos_conexion_cpu* data) {
   t_paquete* paquete = recibir_paquete_generico(socket);
   if (!paquete) {
@@ -934,7 +941,6 @@ pc_pid_proceso_t* recibir_pc_pid(int socket, argumentos_conexion_cpu* data) {
 
   return pc_pid_proceso;
 }
-
 
 char* formatear_argumentos(instruccion_t* instruccion) {
   if (!instruccion || !instruccion->argumentos || instruccion->cantidad_argumentos == 0)

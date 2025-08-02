@@ -35,7 +35,6 @@ void* atender_syscall(t_syscall* syscall) {
             pthread_mutex_lock(&pcb->mutex);
             pcb->pc = syscall->pc;
             pthread_mutex_unlock(&pcb->mutex);
-
             
             
             cambiar_estado(pcb, EXIT);
@@ -43,28 +42,30 @@ void* atender_syscall(t_syscall* syscall) {
             
             // Limpiar procesos_en_ejecucion para este proceso
             pthread_mutex_lock(&mutex_lista_cpus);
-
+            
             for(int i = 0; i < list_size(lista_cpus); i++) {
-
+                
                 pthread_mutex_lock(&mutex_exec[i]);
-
+                
                 if(procesos_en_ejecucion[i] != NULL && procesos_en_ejecucion[i]->pid == syscall->pid) {
-
+                    
                     procesos_en_ejecucion[i] = NULL;
                     pthread_mutex_unlock(&mutex_exec[i]);
                     break;
-
+                    
                 }
-
+                
                 pthread_mutex_unlock(&mutex_exec[i]);
             }
-
+            
             pthread_mutex_unlock(&mutex_lista_cpus);
 
-
+            
+            
             log_info(kernel_log, "## Proceso %d finalizado por syscall EXIT", syscall->pid);
             
             finalizar_proceso(syscall->pid);
+            
             pthread_mutex_lock(&mutex_cola_bloqueados);
             //pthread_mutex_lock(&toqueteando_pcbs);
             destruir_pcb(pcb);
@@ -668,9 +669,9 @@ void* manejo_io(int socket_io){
             if(pcb->estado==BLOCKED){ 
             pthread_mutex_unlock(&pcb->mutex);
 
-            cambiar_estado(pcb, READY);
             //sem_post(&sem_corto_plazo); // Despertar al planificador de corto plazo
             log_info(kernel_log, "## (%d) finalizó IO y pasa a READY", pcb->pid);
+            cambiar_estado(pcb, READY);
             //log_info(kernel_log, " (%d) Proceso desbloqueado por IO en %s", pid, req->dispositivo);
             destruir_io_request(req);
             }else if (pcb->estado==SUSP_BLOKED){
@@ -786,29 +787,27 @@ void destruir_io_request(t_io_request* req) {
 
 
 void destruir_pcb(pcb_t* proceso){  
-  
-  //pthread_mutex_lock(&proceso->mutex);
-  if(!proceso) return;
+    if(!proceso) return;
 
-  
-  remover_pcb_de_colas(proceso);
-  
-  //pthread_mutex_lock(&mutex_cola_bloqueados);
-  remover_requests_io_de_pcb(proceso);
-  //pthread_mutex_unlock(&mutex_cola_bloqueados);
-  
-  pthread_mutex_lock(&proceso->mutex);
-  if(proceso->nombre_archivo) free(proceso->nombre_archivo);
-  if(proceso->temporizador_rafaga_actual) free(proceso->temporizador_rafaga_actual);
-  for(int i=0;i<7;i++) {
-    if(proceso->mt[i]) free(proceso->mt[i]);
-  }
+    // Tomá el lock antes de liberar recursos internos
+    pthread_mutex_lock(&proceso->mutex);
 
-  pthread_mutex_unlock(&proceso->mutex);
-  pthread_mutex_destroy(&proceso->mutex);
-  //pthread_mutex_unlock(&proceso->mutex);
-  
-  free(proceso);
+    if(proceso->nombre_archivo) free(proceso->nombre_archivo);
+
+    if(proceso->temporizador_rafaga_actual) temporal_destroy(proceso->temporizador_rafaga_actual);
+
+    for(int i=0; i<7; i++) {
+        if(proceso->mt[i]) temporal_destroy(proceso->mt[i]);
+    }
+
+    pthread_mutex_unlock(&proceso->mutex);
+
+    // Remové el PCB de todas las colas y requests (estas funciones NO deben usar el mutex del PCB después de destruirlo)
+    remover_pcb_de_colas(proceso);
+    remover_requests_io_de_pcb(proceso);
+
+    // Ahora es seguro destruir el mutex y liberar el PCB
+    free(proceso);
 }
 
 

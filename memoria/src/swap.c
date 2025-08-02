@@ -1,4 +1,5 @@
 #include "swap.h"
+#include "memoria_usuario.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -10,6 +11,7 @@ static size_t swap_size = 0;
 
 pthread_mutex_t mutex_tabla_swap = PTHREAD_MUTEX_INITIALIZER;
 pthread_mutex_t mutex_archivo_swap = PTHREAD_MUTEX_INITIALIZER;
+extern pthread_mutex_t mutex_espacio_usuario;
 
 //Inicializa el archivo de swap y la tabla de swap
 bool inicializar_swap (const char* path, int tamanio){
@@ -27,8 +29,10 @@ bool inicializar_swap (const char* path, int tamanio){
 void finalizar_swap(void) {
     if (swap_path) free(swap_path);
     if (tabla_swap) {
+        pthread_mutex_lock(&mutex_tabla_swap);
         list_destroy_and_destroy_elements(tabla_swap, free);
         tabla_swap = NULL;
+        pthread_mutex_unlock(&mutex_tabla_swap);
     }
 }
 
@@ -74,6 +78,7 @@ bool escribir_pagina_en_swap (uint32_t pid, uint32_t pagina, void* buffer, size_
     uint32_t offset = buscar_offset_libre(tamanio_pagina);
     if (offset == (uint32_t)-1) return false;     //tear down
 
+    
     pthread_mutex_lock(&mutex_archivo_swap);
     FILE* swapfile = fopen(swap_path, "rb+"); 
     if (!swapfile){ //tear down
@@ -81,11 +86,14 @@ bool escribir_pagina_en_swap (uint32_t pid, uint32_t pagina, void* buffer, size_
         return false;
     }
 
-    //escribe pagina en swap
+    //escribe pagina de espacio usuario en swap
+    pthread_mutex_lock(&mutex_espacio_usuario);
     fseek(swapfile, offset, SEEK_SET);
     fwrite(buffer, tamanio_pagina, 1, swapfile);
     fclose(swapfile);
+    pthread_mutex_unlock(&mutex_espacio_usuario);
     pthread_mutex_unlock(&mutex_archivo_swap);
+    
 
     pthread_mutex_lock(&mutex_tabla_swap);
     for (int i = list_size(tabla_swap) - 1; i >= 0; i--) {
@@ -119,7 +127,9 @@ bool leer_pagina_de_swap (uint32_t pid, uint32_t pagina, void* buffer, size_t ta
         return false;     //tear down
     }
     fseek(swapfile, offset, SEEK_SET);
+    pthread_mutex_lock(&mutex_espacio_usuario);
     fread(buffer, tamanio_pagina, 1, swapfile);
+    pthread_mutex_unlock(&mutex_espacio_usuario);
     fclose(swapfile);
     pthread_mutex_unlock(&mutex_archivo_swap);
 

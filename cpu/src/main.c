@@ -23,15 +23,15 @@ int main(int argc, char* argv[]){
     pthread_t hilo_dispatch, hilo_interrupt;
     argumentos_conexion_cpu* argumentos_dispatch = cargar_argumentos_cpu(cpu_config, cpu_log, identificador_cpu, "DISPATCH");
     // argumentos_conexion* argumentos_dispatch = cargar_argumentos(IP_KERNEL, cpu_log, PUERTO_KERNEL_DISPATCH, identificador_cpu, "DISPATCH");
-    pthread_mutex_lock(&mutex_creacion_hilo);
+    //pthread_mutex_lock(&mutex_creacion_hilo);
     pthread_create(&hilo_dispatch, NULL, conectar_kernel_dispatch, argumentos_dispatch);
-    pthread_mutex_unlock(&mutex_creacion_hilo);
+    //pthread_mutex_unlock(&mutex_creacion_hilo);
 
     argumentos_conexion_cpu* interrupt = cargar_argumentos_cpu(cpu_config, cpu_log, identificador_cpu, "INTERRUPT");
     // argumentos_conexion* interrupt = cargar_argumentos(IP_KERNEL, cpu_log, PUERTO_KERNEL_INTERRUPT, identificador_cpu, "INTERRUPT");
-    pthread_mutex_lock(&mutex_creacion_hilo);
+    //pthread_mutex_lock(&mutex_creacion_hilo);
     pthread_create(&hilo_interrupt, NULL, conectar_kernel_interrupt, interrupt);
-    pthread_mutex_unlock(&mutex_creacion_hilo);
+    //pthread_mutex_unlock(&mutex_creacion_hilo);
 
     pthread_join(hilo_dispatch, NULL);
     pthread_join(hilo_interrupt, NULL);

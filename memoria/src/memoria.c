@@ -132,7 +132,9 @@ void destruir_estructuras (void){
   destruir_espacio_usuario();
   bitarray_destroy(bitmap_marcos);
   free(bitmap_bits);
+  pthread_mutex_lock(&acc_lista_proc);
   list_destroy_and_destroy_elements(lista_procesos, destruir_proceso_completo);
+  pthread_mutex_unlock(&acc_lista_proc);
   finalizar_swap();
 }
 
