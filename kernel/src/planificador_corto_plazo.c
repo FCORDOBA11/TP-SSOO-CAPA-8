@@ -100,15 +100,18 @@ void* planificador_corto_plazo(void* args) {
         op_code tipo_de_respuesta = respuesta->tipo;
         int pc_respuesta = respuesta->pc;
 
-        pthread_t hilo_syscall;
-        pthread_create(&hilo_syscall,NULL,atender_syscall, respuesta);
-        pthread_detach(hilo_syscall);
-
-
         if(tipo_de_respuesta == INIT_PROC_SYS) {
             pthread_mutex_lock(&pcb->mutex);
             pcb->pc = pc_respuesta;
             pthread_mutex_unlock(&pcb->mutex);
+        }
+        pthread_mutex_lock(&mutex_creacion_hilo);
+        pthread_t hilo_syscall;
+        pthread_create(&hilo_syscall,NULL,atender_syscall, respuesta);
+        pthread_detach(hilo_syscall);
+        pthread_mutex_unlock(&mutex_creacion_hilo);
+
+        if(tipo_de_respuesta == INIT_PROC_SYS) {
             
             goto inict_proc;
             //cambiar_estado(pcb, READY);

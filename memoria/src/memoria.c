@@ -17,6 +17,7 @@ int RETARDO_SWAP;
 char* LOG_LEVEL;
 char* DUMP_PATH;
 char* PATH_INSTRUCCIONES;
+int server_fd; //logica nueva
 
 t_list* lista_procesos;
 t_bitarray* bitmap_marcos;
@@ -158,19 +159,17 @@ void* hilo_cliente(void* arg){
   return NULL;
 }
 
+void cargar_datos(int puerto, t_log* logger, data* datos){ //logica nueva
+  datos->puerto = puerto;
+  datos->logger = logger;
+}
+
 //Lanza el servidor multihilo, acepta conexiones y crea hilos para cada cliente
-void servidor_multihilo(int puerto, t_log* logger){
-  /*int server_fd = socket(AF_INET, SOCK_STREAM, 0);
-  struct sockaddr_in direccion = {0};
-  direccion.sin_family = AF_INET;
-  direccion.sin_addr.s_addr = INADDR_ANY;
-  direccion.sin_port = htons(puerto);
+void* servidor_multihilo(data* datos){
 
-  bind (server_fd, (struct sockaddr*)&direccion, sizeof(direccion));
-  listen (server_fd, SOMAXCONN);
-
-  log_info(logger, "Servidor escuchando en puerto %d", puerto);*/
-  int server_fd = iniciar_servidor(logger,puerto);
+  t_log* logger = datos->logger;
+  int puerto = datos->puerto;
+  server_fd = iniciar_servidor(logger,puerto); //logica nueva
 
   while (1){
     int socket_cliente = accept(server_fd, NULL, NULL);

@@ -7,7 +7,7 @@ extern pthread_mutex_t mutex_cola_bloqueados;
 extern sem_t nuevo_io;
 extern t_list* lista_cpus;
 extern pcb_t** procesos_en_ejecucion;
-
+extern pthread_t toqueteando_pcbs;
 
 void* atender_syscall(t_syscall* syscall) {
     pcb_t* pcb;//= malloc(sizeof(pcb_t));
@@ -65,11 +65,11 @@ void* atender_syscall(t_syscall* syscall) {
             log_info(kernel_log, "## Proceso %d finalizado por syscall EXIT", syscall->pid);
             
             finalizar_proceso(syscall->pid);
-
             pthread_mutex_lock(&mutex_cola_bloqueados);
+            /pthread_mutex_lock(&toqueteando_pcbs);
             destruir_pcb(pcb);
+            //pthread_mutex_unlock(&toqueteando_pcbs);
             pthread_mutex_unlock(&mutex_cola_bloqueados);
-           
             
             sem_post(&sem_corto_plazo);
             sem_post(&sem_largo_plazo); // Despertar al planificador de largo plazo
@@ -118,7 +118,7 @@ void* atender_syscall(t_syscall* syscall) {
             log_info(kernel_log, "Interrupcion!!!!%d", syscall->pid);
 
             pthread_mutex_unlock(&pcb->mutex);
-
+            
             cambiar_estado(pcb, READY);
             }
 
@@ -249,7 +249,7 @@ pcb_t* buscar_pcb_por_pid(int pid) {
     if ((pcb = buscar_en_lista(cola_ready,&mutex_cola_ready,pid))) return pcb;
     if ((pcb = buscar_en_lista(cola_exec,&mutex_cola_exec ,pid))) return pcb;
     if ((pcb = buscar_en_lista(cola_blocked,&mutex_cola_blocked, pid))) return pcb;
-    if ((pcb = buscar_en_lista(cola_exit,&mutex_cola_exit,pid))) return pcb;
+    //if ((pcb = buscar_en_lista(cola_exit,&mutex_cola_exit,pid))) return pcb;
     if ((pcb = buscar_en_lista(cola_susp_ready,&mutex_cola_susp_ready,pid))) return pcb;
     if ((pcb = buscar_en_lista(cola_susp_blocked,&mutex_cola_susp_blocked, pid))) return pcb;
 
@@ -263,14 +263,15 @@ void finalizar_proceso_por_io(int pid) {
         log_warning(kernel_log, "No se encontró el proceso con PID %d para finalizar.", pid);
         return;
     }
+    //pthread_mutex_lock(&toqueteando_pcbs);
 
     // Cambiar el estado del proceso a EXIT o FINALIZADO
     cambiar_estado(pcb, EXIT);
-    
     int resp_fin = finalizar_proceso(pid);
-
     destruir_pcb(pcb);
- 
+    
+    //pthread_mutex_unlock(&toqueteando_pcbs);
+
     
     log_warning(kernel_log, "PID (%d) FINALIZO PROCESOS RESPUESTA %d", pid, resp_fin);
     
@@ -341,7 +342,7 @@ void remover_pcb_de_colas(pcb_t* pcb) {
         cola_blocked,
         cola_susp_ready,
         cola_susp_blocked,
-        cola_exit
+        //cola_exit
     };
     pthread_mutex_t* mutexes[] = {
         &mutex_cola_new,
@@ -350,7 +351,7 @@ void remover_pcb_de_colas(pcb_t* pcb) {
         &mutex_cola_blocked,
         &mutex_cola_susp_ready,
         &mutex_cola_susp_blocked,
-        &mutex_cola_exit
+        //&mutex_cola_exit
     };
     int num_listas = sizeof(listas) / sizeof(listas[0]);
 
@@ -616,6 +617,7 @@ void* manejo_io(int socket_io){
             while(!list_is_empty(lista_io_en_espera)){
                     t_io_request* req_extra = list_remove(lista_io_en_espera,0);
                     if(!req_extra) break;
+                    finalizar_proceso_por_io(req_extra->pcb);
                     if(req_extra) destruir_io_request(req_extra);
                     //destruir_io_request(req);
             }

@@ -8,6 +8,7 @@
 #include <pthread.h>
 
 pthread_mutex_t mutex_espacio_usuario = PTHREAD_MUTEX_INITIALIZER;
+pthread_mutex_t mutex_archivo_dump = PTHREAD_MUTEX_INITIALIZER;
 
 
 //Buscar un proceso en la lista global por su PID
@@ -180,7 +181,7 @@ void manejo_memory_dump(int socket_cliente, t_log* logger, t_paquete* paquete){
         return;
     }
 
-    pthread_mutex_lock(&mutex_bitmap_marcos);
+    pthread_mutex_lock(&mutex_archivo_dump);
     for (int i = 0; i < paginas_a_dumpear; i++){
 
         pthread_mutex_lock(&proc->mutex_proc);
@@ -200,7 +201,7 @@ void manejo_memory_dump(int socket_cliente, t_log* logger, t_paquete* paquete){
         }
         pthread_mutex_unlock(&mutex_espacio_usuario);
     }
-    pthread_mutex_unlock(&mutex_bitmap_marcos);
+    pthread_mutex_unlock(&mutex_archivo_dump);
     
     fclose(dump);
     int ok = 0;
@@ -355,51 +356,3 @@ void manejo_solicitud_marco(int socket_cliente, t_log* logger, t_paquete* paquet
     send(socket_cliente, &fail, sizeof(int), 0);
     log_error(logger, "Error navegando estructura multinivel para PID %d", solicitud.pid);
 }
-
-/* void manejo_pagina_cache_actualizada(int socket_cliente, t_log* logger, t_paquete* paquete){
-    int pid, pagina, marco;
-    int offset = 0;
-    memcpy(&pid, paquete->buffer->stream + offset, sizeof(int));
-    offset += sizeof(int);
-    memcpy(&pagina, paquete->buffer->stream + offset, sizeof(int));
-    offset += sizeof(int);
-    memcpy(&marco, paquete->buffer->stream + offset, sizeof(int));
-    offset += sizeof(int);
-
-
-    proceso_mem* proc = buscar_proceso_por_pid(pid);
-    if (!proc) { //tear down
-        int fail = -1;
-        send(socket_cliente, &fail, sizeof(int), 0);
-        log_error(logger, "No se encontro el proceso PID %d para actualizacion de pagina en cache", pid);
-        return;
-    }
-
-    if(pagina < 0 || pagina >= proc->cantidad_paginas) { //tera down
-        int fail = -2;
-        send(socket_cliente, &fail, sizeof(int), 0);
-        log_error(logger, "Pagina %d fuera de rango para PID %d", pagina, pid);
-        return;
-    }
-
-    int total_marcos = TAM_MEMORIA / TAM_PAGINA;
-    if(marco < 0 || marco >= total_marcos){
-        int fail = -3;
-        send(socket_cliente, &fail, sizeof(int), 0);
-        log_error(logger, "Marco %d fuera de rango para PID %d", marco, pid);
-        return;
-    }
-
-    //actualizar cache
-    char* datos_pagina = malloc(TAM_PAGINA);
-    memcpy(datos_pagina, espacio_usuario + (marco * TAM_PAGINA), TAM_PAGINA);
-    void* destino = espacio_usuario + (pagina * TAM_PAGINA);
-    memcpy(destino, datos_pagina, TAM_PAGINA);
-    proc->marcos_asignados[pagina] = marco;
-    free(datos_pagina);
-    inc_escrituras_memoria(proc->metricas); //metricas
-
-    int ok = 0;
-    send(socket_cliente, &ok, sizeof(int), 0);
-    log_info(logger, "## PID: %d - Cache actualizada - Pagina: %d - Marco: %d", pid, pagina, marco);
-} */

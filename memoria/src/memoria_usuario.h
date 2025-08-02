@@ -23,5 +23,6 @@ void manejo_solicitud_marco(int socket_cliente, t_log* logger, t_paquete* paquet
 MUTEX
 */
 extern pthread_mutex_t mutex_espacio_usuario;
+extern pthread_mutex_t mutex_archivo_dump;
 
 #endif

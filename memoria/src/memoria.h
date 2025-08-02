@@ -14,6 +14,11 @@
 #include "swap.h"
 #include "../src/utils/protocolo.h"
 
+typedef struct {
+    int puerto;
+    t_log* logger;
+} data;
+
 typedef struct{
   int socket_cliente;
   t_log* logger;
@@ -42,6 +47,7 @@ extern int RETARDO_SWAP;
 extern char* LOG_LEVEL;
 extern char* DUMP_PATH;
 extern char* PATH_INSTRUCCIONES;
+extern int server_fd; //logica nueva
 
 extern t_list* lista_procesos;
 extern t_bitarray* bitmap_marcos;
@@ -57,7 +63,8 @@ void destruir_espacio_usuario(void);
 void inicializar_estructuras(t_log* logger);
 void destruir_estructuras(void);
 
-void servidor_multihilo (int puerto, t_log* logger);
+void cargar_datos(int puerto, t_log* logger, data* datos); //logica nueva
+void* servidor_multihilo (data* datos); //logica nueva
 void* hilo_cliente (void* arg);
 int atender_peticion(int socket_cliente, t_log* logger);
 char** cargar_instrucciones(char* nombreProc, int* cantidad, t_log* logger);

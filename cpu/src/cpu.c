@@ -140,6 +140,7 @@ void* conectar_kernel_dispatch(void* args) {
         if (!(limpiar_cache_tlb)) {
           limpiar_cache(pc_pid_proceso->pid, socket_memoria, data);
           limpiar_tlb(data->config->entradas_tlb);
+          limpiar_cache_tlb = true;
         }
       
         // enviar PID y PC al kernel para notificar interrupción
@@ -164,7 +165,6 @@ void* conectar_kernel_dispatch(void* args) {
       // LIBERAR RECURSOS
       free(instruccion_decodificada); // puntero instruccion
     }
-    log_info(data->logger, " Proceso finalizado ");
     free(pc_pid_proceso);
   }
 
@@ -236,10 +236,7 @@ void ejecutar_instruccion(instruccion_t* inst_dec, int socket_memoria, int socke
     codigo_operacion = IO_SYS;
     pc_pid_proceso->pc++;
 
-    limpiar_cache(pc_pid_proceso->pid, socket_memoria, data);
-    limpiar_tlb(data->config->entradas_tlb);
-    limpiar_cache_tlb = true;
-
+    
     paquete = crear_paquete(codigo_operacion);
     // pid y pc
     agregar_a_paquete(paquete, &(pc_pid_proceso->pid), sizeof(int));
@@ -254,9 +251,12 @@ void ejecutar_instruccion(instruccion_t* inst_dec, int socket_memoria, int socke
     int duracion = atoi(inst_dec->argumentos[1]);
     agregar_a_paquete(paquete, &duracion, sizeof(int));
     enviar_paquete(paquete, socket_dispatch);
-
+    
     eliminar_paquete(paquete);
-
+    
+    limpiar_cache(pc_pid_proceso->pid, socket_memoria, data);
+    limpiar_tlb(data->config->entradas_tlb);
+    limpiar_cache_tlb = true;
     break;
 
   case INIT_PROC_SYS:
@@ -285,15 +285,16 @@ void ejecutar_instruccion(instruccion_t* inst_dec, int socket_memoria, int socke
     codigo_operacion = DUMP_MEMORY_SYS;
     pc_pid_proceso->pc++;
 
+    limpiar_cache(pc_pid_proceso->pid, socket_memoria, data);
+    limpiar_tlb(data->config->entradas_tlb);
+    limpiar_cache_tlb = true;
+
     paquete = crear_paquete(codigo_operacion);
     agregar_a_paquete(paquete, &(pc_pid_proceso->pid), sizeof(int));
     agregar_a_paquete(paquete, &(pc_pid_proceso->pc), sizeof(int));
     enviar_paquete(paquete, socket_dispatch);
     eliminar_paquete(paquete);
 
-    limpiar_cache(pc_pid_proceso->pid, socket_memoria, data);
-    limpiar_tlb(data->config->entradas_tlb);
-    limpiar_cache_tlb = true;
 
     break;
 

@@ -10,6 +10,7 @@ extern char* ALGORITMO_CORTO_PLAZO;
 extern pcb_t** procesos_en_ejecucion;
 extern double rafaga_real;
 extern pthread_mutex_t mutex_pid_actual;
+extern pthread_mutex_t mutex_creacion_hilo;
 
 extern int ESTIMACION_INICIAL;
 
@@ -76,12 +77,12 @@ void cambiar_estado(pcb_t* pcb, estado_proceso nuevo_estado) {
 
             pthread_mutex_lock(&pcb->mutex);
 
-            log_info(kernel_log, "## (%d) Pasa del estado %s al estado %s", pcb->pid, estado_proceso_a_string(pcb->estado), estado_proceso_a_string(nuevo_estado));
-            
             if(nuevo_estado == pcb->estado) {
                 pthread_mutex_unlock(&pcb->mutex);
                 return;
             }
+            log_info(kernel_log, "## (%d) Pasa del estado %s al estado %s", pcb->pid, estado_proceso_a_string(pcb->estado), estado_proceso_a_string(nuevo_estado));
+            
 
             pthread_mutex_unlock(&pcb->mutex);
 
@@ -150,8 +151,12 @@ pthread_mutex_unlock(&pcb->mutex);
 
 
             pthread_t hilo_mediano;
+
+
+            pthread_mutex_lock(&mutex_creacion_hilo);
             pthread_create(&hilo_mediano, NULL, mediano_plazo, pcb);
             pthread_detach(&hilo_mediano);
+            pthread_mutex_unlock(&mutex_creacion_hilo);
             break;
 
         case SUSP_READY:
@@ -167,9 +172,9 @@ pthread_mutex_unlock(&pcb->mutex);
             break;
         case EXIT:
                       
-            pthread_mutex_lock(&mutex_cola_exit);
+            /*pthread_mutex_lock(&mutex_cola_exit);
             list_add(cola_exit, pcb);
-            pthread_mutex_unlock(&mutex_cola_exit);
+            pthread_mutex_unlock(&mutex_cola_exit);*/
 
             loguear_metricas_estado(pcb);
 

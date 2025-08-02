@@ -47,7 +47,8 @@ pthread_mutex_t mutex_cola_bloqueados;
 pthread_mutex_t mutex_creacion_de_p;
 pthread_mutex_t mutex_lista_cpus;
 pthread_mutex_t mutex_pid_actual;
-
+pthread_mutex_t toqueteando_pcbs;
+pthread_mutex_t mutex_creacion_hilo;
 
 
 sem_t sem_largo_plazo;

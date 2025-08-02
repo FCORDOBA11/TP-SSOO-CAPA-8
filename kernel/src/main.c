@@ -23,6 +23,9 @@ void* conectarconmemoria(void* args);
 void* crear_hilo_modulo_io(void* arg);
 extern pthread_mutex_t mutex_pid_actual;
 void* crear_conexiones_cpu(void*);
+extern pthread_mutex_t toqueteando_pcbs;
+extern pthread_mutex_t mutex_creacion_hilo;
+
 
 int main(int argc, char* argv[]) {
     if(argc != 4){
@@ -71,6 +74,8 @@ int main(int argc, char* argv[]) {
     pthread_mutex_init(&mutex_cola_bloqueados, NULL);
     pthread_mutex_init(&mutex_lista_cpus, NULL);
     pthread_mutex_init(&mutex_pid_actual, NULL);
+    pthread_mutex_init(&toqueteando_pcbs,NULL);
+    pthread_mutex_init(&mutex_creacion_hilo,NULL);
 
     // Inicializar sistema IO V2
     //inicializar_io_v2();
@@ -101,9 +106,12 @@ int main(int argc, char* argv[]) {
     
     /*pthread_t hilo_planificador_corto;
     pthread_create(&hilo_planificador_corto, NULL, planificador_corto_plazo, NULL);*/
+
+    pthread_mutex_lock(&mutex_creacion_hilo);
     pthread_t hilo_planificador_largo;
     pthread_create(&hilo_planificador_largo, NULL, planificador_largo_plazo, NULL);
     pthread_detach(&hilo_planificador_largo);
+    pthread_mutex_unlock(&mutex_creacion_hilo);
 
     argumentos_conexion* memoria = cargar_argumentos(IP_MEMORIA,kernel_log,PUERTO_MEMORIA, "", "CONEXION_MEMORIA");
 
@@ -118,14 +126,18 @@ int main(int argc, char* argv[]) {
     pthread_create(&hilo_interrupt,NULL, crear_hilo_modulo,interrupt);*/
 
 
+    pthread_mutex_lock(&mutex_creacion_hilo);
     pthread_create(&conexions_cpus,NULL, crear_conexiones_cpu,NULL);
+    pthread_detach(&conexions_cpus);
+    pthread_mutex_unlock(&mutex_creacion_hilo);
 
-    //pthread_detach(&conexions_cpus);
     
     pthread_t hilo_IO;
     argumentos_conexion* IO = cargar_argumentos("",kernel_log,PUERTO_ESCUCHA_IO,"","conexion con ios");
+    pthread_mutex_lock(&mutex_creacion_hilo);
     pthread_create(&hilo_IO, NULL, crear_hilo_modulo_io,IO);
     pthread_detach(&hilo_IO);
+    pthread_mutex_unlock(&mutex_creacion_hilo);
     //printf("Hilos de conexión creados y esperando conexiones...\n");
     /* pthread_join(hilo_memoria,NULL); */
     /*pthread_join(hilo_interrupt,NULL);
@@ -188,8 +200,11 @@ void* crear_hilo_modulo_io(void* arg){
         pthread_mutex_unlock(&mutex_dispositivos_io);
     //
     pthread_t hilo_io;
+    pthread_mutex_lock(&mutex_creacion_hilo);
     pthread_create(&hilo_io, NULL, manejo_io,dispositivo_io->socket_io);
     pthread_detach(&hilo_io);
+    pthread_mutex_unlock(&mutex_creacion_hilo);
+
     
     }
     //poner swich

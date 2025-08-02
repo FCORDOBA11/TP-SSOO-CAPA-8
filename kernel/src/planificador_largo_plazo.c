@@ -20,6 +20,7 @@ extern pthread_mutex_t mutex_creacion_de_p;
 extern pthread_mutex_t mutex_fin_conexiones_cpu;
 extern pthread_mutex_t mutex_cola_susp_blocked;
 extern pthread_t conexions_cpus;
+extern pthread_t toqueteando_pcbs;
 
 
 extern t_list* cola_susp_ready;
@@ -54,8 +55,12 @@ void esperar_inicio_planificacion() {
         pthread_mutex_unlock(&mutex_lista_cpus);
         cpu_data->soket_dispch = cpu->sock_disp;
         cpu_data->id_cpu = cpu->id;
+        
+        pthread_mutex_lock(&mutex_creacion_hilo);
         pthread_create(&hilo_planificador_corto, NULL, planificador_corto_plazo,cpu_data);
         pthread_detach(hilo_planificador_corto);
+        pthread_mutex_unlock(&mutex_creacion_hilo);
+
         procesos_en_ejecucion[i] = NULL;
         
     }
@@ -230,41 +235,44 @@ void* mediano_plazo(pcb_t* pcb){
 
         int estado_actual;
         int veces_estado_blocked_posterior;
+        //pthread_mutex_lock(&toqueteando_pcbs);
+        if(pcb!=NULL){ 
+            // Segundo lock/unlock: solo para lectura
+            pthread_mutex_lock(&pcb->mutex);
+            estado_actual = pcb->estado;
+            veces_estado_blocked_posterior = pcb->me[2];
+            pid_proceso = pcb->pid;
+            pthread_mutex_unlock(&pcb->mutex);
 
-        // Segundo lock/unlock: solo para lectura
-        pthread_mutex_lock(&pcb->mutex);
-        estado_actual = pcb->estado;
-        veces_estado_blocked_posterior = pcb->me[2];
-        pid_proceso = pcb->pid;
-        pthread_mutex_unlock(&pcb->mutex);
+            log_info(kernel_log, "pid es %d del que se va a bloquear", pid_proceso);
 
-        log_info(kernel_log, "pid es %d del que se va a bloquear", pid_proceso);
-
-        // Tercer lock: solo si vamos a modificar
-        int suspender = 0;
+            // Tercer lock: solo si vamos a modificar
+            int suspender = 0;
 
 
-        if (estado_actual == BLOCKED && estado_anterior == estado_actual &&
-            veces_estado_blocked_anterior == veces_estado_blocked_posterior) {
+            if (estado_actual == BLOCKED && estado_anterior == estado_actual &&
+                veces_estado_blocked_anterior == veces_estado_blocked_posterior) {
 
-            // Solo suspendo si la función de memoria lo permite
-            if (solicitar_suspencion_proceso_memoria(pid_proceso)) {
-                suspender = 1; // Flag para saber que hay que cambiar estado
+                // Solo suspendo si la función de memoria lo permite
+                if (solicitar_suspencion_proceso_memoria(pid_proceso)) {
+                    suspender = 1; // Flag para saber que hay que cambiar estado
+                }
+            }
+
+            if (suspender) {
+                pthread_mutex_lock(&mutex_cola_blocked);
+                int indice = buscar_indice(pcb, cola_blocked);
+                pcb = list_remove(cola_blocked, indice);
+                pthread_mutex_unlock(&mutex_cola_blocked);
+
+                cambiar_estado(pcb, SUSP_BLOKED);
+                sem_post(&sem_largo_plazo);
+            } else {
+                // No es necesario unlock aquí, ya lo hicimos arriba
+                log_info(kernel_log, "No se pudo suspender el proceso o el proceso ya no está bloqueado.");
             }
         }
-
-        if (suspender) {
-            pthread_mutex_lock(&mutex_cola_blocked);
-            int indice = buscar_indice(pcb, cola_blocked);
-            pcb = list_remove(cola_blocked, indice);
-            pthread_mutex_unlock(&mutex_cola_blocked);
-
-            cambiar_estado(pcb, SUSP_BLOKED);
-            sem_post(&sem_largo_plazo);
-        } else {
-            // No es necesario unlock aquí, ya lo hicimos arriba
-            log_info(kernel_log, "No se pudo suspender el proceso o el proceso ya no está bloqueado.");
-        }
+        //pthread_mutex_unlock(&toqueteando_pcbs);
     }
 
     return NULL;
