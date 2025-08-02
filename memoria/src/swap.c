@@ -81,12 +81,6 @@ bool escribir_pagina_en_swap (uint32_t pid, uint32_t pagina, void* buffer, size_
         return false;
     }
 
-    //limpiezaa
-    fseek(swapfile, offset, SEEK_SET); //me paro en donde voy a escribir
-    char* limpiar = calloc(1, tamanio_pagina); //buffer con 0s
-    fwrite(limpiar, tamanio_pagina, 1, swapfile); //escribe el buffer en la posicion
-    free(limpiar); //libera el char*
-
     //escribe pagina en swap
     fseek(swapfile, offset, SEEK_SET);
     fwrite(buffer, tamanio_pagina, 1, swapfile);

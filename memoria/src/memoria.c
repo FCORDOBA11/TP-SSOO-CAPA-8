@@ -268,7 +268,6 @@ int reservar_marcos_para_proceso(int cantidad_paginas, int* marcos_asignados){
   }
 
   if (marcos_libres < cantidad_paginas) { //tear down
-      log_error(logger, "No hay suficientes marcos libres. Se necesitan %d, pero solo hay %d disponibles", cantidad_paginas, marcos_libres);
       pthread_mutex_unlock(&mutex_bitmap_marcos);
       return 0;
   }
