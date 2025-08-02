@@ -14,6 +14,7 @@ t_list* CACHE = NULL;
 t_list* TLB = NULL;
 // PARA LRU TLB
 uint64_t global_timestamp = 0;
+bool limpiar_cache_tlb = false;
 
 t_log* inicializar_cpu_log(char* identificador_cpu) {
   char log_identificador_cpu[64];
