@@ -1214,7 +1214,7 @@ void limpiar_cache(int pid, int socket_memoria, argumentos_conexion_cpu* data) {
     entrada_cache_t* entrada_cache = list_remove(CACHE, 0);
     if (entrada_cache->modificado && entrada_cache->contenido != NULL) {
       uint32_t dir_fisica = entrada_cache->pagina * data->config->tam_pagina;
-      log_info(data->logger, "PID: %d - Cache Replace antes de limpiar - CONTENIDO: %s", pid, entrada_cache->contenido);
+      //log_info(data->logger, "PID: %d - Cache Replace antes de limpiar - CONTENIDO: %s", pid, entrada_cache->contenido);
       enviar_pagina_a_memoria(dir_fisica, entrada_cache->contenido, socket_memoria, pid, data);
     }
 
